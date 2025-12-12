@@ -1,0 +1,298 @@
+import { useState } from 'react';
+import {
+  StyleSheet,
+  Text,
+  View,
+  ScrollView,
+  TextInput,
+  TouchableOpacity,
+  Image,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Search, MapPin, Star } from 'lucide-react-native';
+import { router } from 'expo-router';
+import * as Haptics from 'expo-haptics';
+
+import Colors from '@/constants/colors';
+import { venues, sports } from '@/mocks/venues';
+
+export default function ExploreScreen() {
+  const [selectedSport, setSelectedSport] = useState('All');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const filteredVenues = venues.filter((venue) => {
+    const matchesSport = selectedSport === 'All' || venue.sport === selectedSport;
+    const matchesSearch =
+      venue.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      venue.location.toLowerCase().includes(searchQuery.toLowerCase());
+    return matchesSport && matchesSearch;
+  });
+
+  return (
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <ScrollView showsVerticalScrollIndicator={false}>
+        <View style={styles.header}>
+          <Text style={styles.greeting}>Find Your</Text>
+          <Text style={styles.title}>Perfect Venue</Text>
+        </View>
+
+        <View style={styles.searchContainer}>
+          <Search color={Colors.light.secondaryText} size={20} />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search venues, sports..."
+            placeholderTextColor={Colors.light.secondaryText}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+          />
+        </View>
+
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.categoriesContainer}
+          contentContainerStyle={styles.categoriesContent}
+        >
+          {sports.map((sport) => (
+            <TouchableOpacity
+              key={sport.id}
+              style={[
+                styles.categoryChip,
+                selectedSport === sport.name && styles.categoryChipActive,
+              ]}
+              onPress={() => setSelectedSport(sport.name)}
+            >
+              <Text style={styles.categoryIcon}>{sport.icon}</Text>
+              <Text
+                style={[
+                  styles.categoryText,
+                  selectedSport === sport.name && styles.categoryTextActive,
+                ]}
+              >
+                {sport.name}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>
+              {selectedSport === 'All' ? 'All Venues' : `${selectedSport} Venues`}
+            </Text>
+            <Text style={styles.sectionCount}>
+              {filteredVenues.length} {filteredVenues.length === 1 ? 'venue' : 'venues'}
+            </Text>
+          </View>
+
+          {filteredVenues.map((venue) => (
+            <TouchableOpacity
+              key={venue.id}
+              style={styles.venueCard}
+              activeOpacity={0.7}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                router.push(`/venue/${venue.id}`);
+              }}
+            >
+              <Image source={{ uri: venue.image }} style={styles.venueImage} />
+              <View style={styles.venueInfo}>
+                <View style={styles.venueHeader}>
+                  <Text style={styles.venueName}>{venue.name}</Text>
+                  <View style={styles.ratingContainer}>
+                    <Star color="#FFB800" size={14} fill="#FFB800" />
+                    <Text style={styles.rating}>{venue.rating}</Text>
+                  </View>
+                </View>
+                <View style={styles.venueLocation}>
+                  <MapPin color={Colors.light.secondaryText} size={14} />
+                  <Text style={styles.locationText}>{venue.location}</Text>
+                  <Text style={styles.distance}>• {venue.distance}</Text>
+                </View>
+                <View style={styles.venueFooter}>
+                  <View style={styles.sportBadge}>
+                    <Text style={styles.sportBadgeText}>{venue.sport}</Text>
+                  </View>
+                  <Text style={styles.price}>₹{venue.price}/hr</Text>
+                </View>
+              </View>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        <View style={styles.bottomSpacing} />
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: Colors.light.background,
+  },
+  header: {
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 16,
+  },
+  greeting: {
+    fontSize: 16,
+    color: Colors.light.secondaryText,
+    fontWeight: '500',
+  },
+  title: {
+    fontSize: 32,
+    fontWeight: '700',
+    color: Colors.light.text,
+    marginTop: 4,
+  },
+  searchContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.light.card,
+    marginHorizontal: 20,
+    paddingHorizontal: 16,
+    height: 52,
+    borderRadius: 12,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+  },
+  searchInput: {
+    flex: 1,
+    marginLeft: 12,
+    fontSize: 16,
+    color: Colors.light.text,
+  },
+  categoriesContainer: {
+    marginBottom: 24,
+  },
+  categoriesContent: {
+    paddingHorizontal: 20,
+    gap: 12,
+  },
+  categoryChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 20,
+    backgroundColor: Colors.light.card,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+    gap: 6,
+  },
+  categoryChipActive: {
+    backgroundColor: Colors.light.primary,
+    borderColor: Colors.light.primary,
+  },
+  categoryIcon: {
+    fontSize: 18,
+  },
+  categoryText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.light.text,
+  },
+  categoryTextActive: {
+    color: '#FFFFFF',
+  },
+  section: {
+    paddingHorizontal: 20,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  sectionTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: Colors.light.text,
+  },
+  sectionCount: {
+    fontSize: 14,
+    color: Colors.light.secondaryText,
+    fontWeight: '500',
+  },
+  venueCard: {
+    backgroundColor: Colors.light.card,
+    borderRadius: 16,
+    marginBottom: 16,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+  },
+  venueImage: {
+    width: '100%',
+    height: 180,
+    backgroundColor: '#E5E5EA',
+  },
+  venueInfo: {
+    padding: 16,
+  },
+  venueHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 8,
+  },
+  venueName: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: Colors.light.text,
+    flex: 1,
+    marginRight: 8,
+  },
+  ratingContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  rating: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.light.text,
+  },
+  venueLocation: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+    gap: 4,
+  },
+  locationText: {
+    fontSize: 14,
+    color: Colors.light.secondaryText,
+    marginLeft: 4,
+  },
+  distance: {
+    fontSize: 14,
+    color: Colors.light.secondaryText,
+  },
+  venueFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  sportBadge: {
+    backgroundColor: Colors.light.background,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  sportBadgeText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Colors.light.primary,
+  },
+  price: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: Colors.light.primary,
+  },
+  bottomSpacing: {
+    height: 20,
+  },
+});
