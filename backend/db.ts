@@ -61,26 +61,15 @@ export async function query<T = any>(sql: string, vars?: Record<string, any>): P
 }
 
 export async function create<T = any>(table: string, data: Record<string, any>): Promise<T> {
-  const cfg = await connectDB();
+  const keys = Object.keys(data);
+  const sql = `CREATE ${table} SET ${keys.map(key => `${key} = $${key}`).join(', ')}`;
   
-  const response = await fetch(`${cfg.endpoint}/key/${table}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-      'NS': cfg.namespace,
-      'DB': cfg.database,
-      'Authorization': `Bearer ${cfg.token}`,
-    },
-    body: JSON.stringify(data),
-  });
-
-  if (!response.ok) {
-    const error = await response.text();
-    console.error('Database create error:', error);
-    throw new Error(`Database error: ${error}`);
+  const results = await query<T[]>(sql, data);
+  
+  const firstResult = results[0];
+  if (!firstResult?.result || !Array.isArray(firstResult.result) || firstResult.result.length === 0) {
+    throw new Error('Failed to create record');
   }
-
-  const result = await response.json();
-  return result[0];
+  
+  return firstResult.result[0];
 }
