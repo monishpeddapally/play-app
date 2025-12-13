@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { publicProcedure } from "../../create-context";
 import { TRPCError } from "@trpc/server";
-import { users } from "./register";
+import { connectDB } from "@/backend/db";
 
 const JWT_SECRET = process.env.JWT_SECRET || "your-secret-key-change-in-production";
 
@@ -17,14 +17,23 @@ export const loginProcedure = publicProcedure
   .mutation(async ({ input }) => {
     console.log("Login attempt:", input.email);
 
-    const user = users.get(input.email);
+    const db = await connectDB();
 
-    if (!user) {
+    const result = await db.query<any[][]>(
+      "SELECT * FROM users WHERE email = $email",
+      { email: input.email }
+    );
+
+    const users = result[0];
+
+    if (!users || !Array.isArray(users) || users.length === 0) {
       throw new TRPCError({
         code: "UNAUTHORIZED",
         message: "Invalid email or password",
       });
     }
+
+    const user = users[0];
 
     const isValidPassword = await bcrypt.compare(input.password, user.password);
 
@@ -46,10 +55,10 @@ export const loginProcedure = publicProcedure
     return {
       token,
       user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        stats: user.stats,
+        id: String(user.id),
+        name: String(user.name),
+        email: String(user.email),
+        stats: user.stats as { games: number; hours: number; level: string },
       },
     };
   });

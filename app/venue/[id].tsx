@@ -155,8 +155,10 @@ export default function VenueDetailsScreen() {
       setShowAuthModal(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       await completeBooking();
-    } catch {
-      Alert.alert('Error', 'Failed to sign in. Please try again.');
+    } catch (error: any) {
+      console.error('Error signing in:', error);
+      const message = error?.message || 'Failed to sign in. Please try again.';
+      Alert.alert('Error signing in', message);
     } finally {
       setAuthLoading(false);
     }
@@ -174,8 +176,10 @@ export default function VenueDetailsScreen() {
       setShowAuthModal(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       await completeBooking();
-    } catch {
-      Alert.alert('Error', 'Failed to sign up. Please try again.');
+    } catch (error: any) {
+      console.error('Error signing up:', error);
+      const message = error?.message || 'Failed to sign up. Please try again.';
+      Alert.alert('Error signing up', message);
     } finally {
       setAuthLoading(false);
     }
