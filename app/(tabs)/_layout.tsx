@@ -1,78 +1,132 @@
 import { Tabs } from "expo-router";
 import { Store, User, Calendar } from "lucide-react-native";
-import React from "react";
-import { Platform, StyleSheet } from "react-native";
+import React, { useEffect, useRef } from "react";
+import { StyleSheet, View, Animated, Dimensions } from "react-native";
 import { GlassView } from "expo-glass-effect";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 
 import Colors from "@/constants/colors";
 
-export default function TabLayout() {
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+
+function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+  const translateX = useRef(new Animated.Value(0)).current;
+  
+  const TAB_BAR_PADDING = 20;
+  const TAB_BAR_WIDTH = SCREEN_WIDTH - (TAB_BAR_PADDING * 2);
+  const TAB_COUNT = 3;
+  const TAB_WIDTH = TAB_BAR_WIDTH / TAB_COUNT;
+  const INDICATOR_MARGIN = 8;
+  const INDICATOR_WIDTH = TAB_WIDTH - (INDICATOR_MARGIN * 2);
+
+  useEffect(() => {
+    Animated.spring(translateX, {
+      toValue: state.index * TAB_WIDTH + INDICATOR_MARGIN,
+      useNativeDriver: true,
+      damping: 20,
+      stiffness: 200,
+    }).start();
+  }, [state.index, TAB_WIDTH, translateX]);
 
   return (
-    <Tabs
-      screenOptions={{
-        tabBarActiveTintColor: Colors.light.primary,
-        headerShown: false,
-        tabBarStyle: {
-          position: 'absolute',
+    <View
+      style={[
+        styles.tabBarContainer,
+        {
           bottom: insets.bottom + 16,
-          left: 16,
-          right: 16,
-          height: 72,
-          borderRadius: 24,
-          paddingBottom: 10,
-          paddingTop: 10,
-          borderTopWidth: 0,
-          elevation: 0,
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 10 },
-          shadowOpacity: 0.15,
-          shadowRadius: 30,
-          ...(Platform.OS === 'ios' ? {
-            backgroundColor: 'transparent',
-          } : {
-            backgroundColor: 'rgba(255, 255, 255, 0.85)',
-          }),
+          left: TAB_BAR_PADDING,
+          right: TAB_BAR_PADDING,
         },
-        tabBarLabelStyle: {
-          fontSize: 11,
-          fontWeight: '600',
-          marginTop: 4,
-        },
-        tabBarIconStyle: {
-          marginBottom: 0,
-        },
-        tabBarBackground: () => (
-          Platform.OS === 'ios' ? (
-            <GlassView
-              style={StyleSheet.absoluteFill}
-              glassEffectStyle="regular"
-            />
-          ) : null
-        ),
+      ]}
+    >
+      <GlassView
+        style={StyleSheet.absoluteFill}
+        glassEffectStyle="regular"
+      />
+      
+      <Animated.View
+        style={[
+          styles.indicator,
+          {
+            width: INDICATOR_WIDTH,
+            transform: [{ translateX }],
+          },
+        ]}
+      >
+        <GlassView
+          style={StyleSheet.absoluteFill}
+          glassEffectStyle="regular"
+        />
+      </Animated.View>
+
+      <View style={styles.tabsRow}>
+        {state.routes.slice(0, 3).map((route, index) => {
+          const { options } = descriptors[route.key];
+          const isFocused = state.index === index;
+
+          const onPress = () => {
+            const event = navigation.emit({
+              type: 'tabPress',
+              target: route.key,
+              canPreventDefault: true,
+            });
+
+            if (!isFocused && !event.defaultPrevented) {
+              navigation.navigate(route.name);
+            }
+          };
+
+          let IconComponent = Store;
+          if (index === 1) IconComponent = Calendar;
+          if (index === 2) IconComponent = User;
+
+          const color = isFocused ? Colors.light.primary : '#8E8E93';
+
+          return (
+            <View key={route.key} style={styles.tab} onTouchEnd={onPress}>
+              <IconComponent color={color} size={28} strokeWidth={2.5} />
+              <Animated.Text
+                style={[
+                  styles.tabLabel,
+                  { color },
+                ]}
+              >
+                {options.title}
+              </Animated.Text>
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+export default function TabLayout() {
+  return (
+    <Tabs
+      tabBar={(props) => <CustomTabBar {...props} />}
+      screenOptions={{
+        headerShown: false,
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
           title: "Venues",
-          tabBarIcon: ({ color, size }) => <Store color={color} size={22} />,
         }}
       />
       <Tabs.Screen
         name="bookings"
         options={{
           title: "Bookings",
-          tabBarIcon: ({ color, size }) => <Calendar color={color} size={22} />,
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
           title: "Profile",
-          tabBarIcon: ({ color, size }) => <User color={color} size={22} />,
         }}
       />
       <Tabs.Screen
@@ -84,3 +138,40 @@ export default function TabLayout() {
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  tabBarContainer: {
+    position: 'absolute',
+    height: 80,
+    borderRadius: 28,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.12,
+    shadowRadius: 25,
+    elevation: 8,
+  },
+  indicator: {
+    position: 'absolute',
+    height: 64,
+    top: 8,
+    borderRadius: 20,
+    overflow: 'hidden',
+  },
+  tabsRow: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  tab: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 8,
+  },
+  tabLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 6,
+  },
+});
