@@ -22,9 +22,9 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
     Animated.spring(translateX, {
       toValue: state.index * TAB_WIDTH + INDICATOR_MARGIN,
       useNativeDriver: true,
-      damping: 20,
-      stiffness: 180,
-      mass: 1,
+      damping: 12,
+      stiffness: 350,
+      mass: 0.5,
     }).start();
   }, [state.index, TAB_WIDTH, translateX]);
 
@@ -39,7 +39,7 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
         },
       ]}
     >
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: '#FFFFFF' }]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255, 255, 255, 0.85)' }]} />
       
       <Animated.View
         style={[
@@ -50,7 +50,7 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
           },
         ]}
       >
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: '#E8F5F1' }]} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(232, 245, 241, 0.7)' }]} />
       </Animated.View>
 
       <View style={styles.tabsRow}>
@@ -137,11 +137,11 @@ const styles = StyleSheet.create({
     height: 68,
     borderRadius: 34,
     overflow: 'hidden',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: 'rgba(255, 255, 255, 0.85)',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.12,
-    shadowRadius: 25,
+    shadowOpacity: 0.08,
+    shadowRadius: 20,
     elevation: 8,
   },
   indicator: {
@@ -150,8 +150,8 @@ const styles = StyleSheet.create({
     top: 6,
     borderRadius: 28,
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: '#10B981',
+    borderWidth: 0.5,
+    borderColor: 'rgba(16, 185, 129, 0.3)',
     shadowColor: '#10B981',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.3,
