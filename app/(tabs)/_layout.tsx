@@ -23,9 +23,9 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
     Animated.spring(translateX, {
       toValue: state.index * TAB_WIDTH + INDICATOR_MARGIN,
       useNativeDriver: true,
-      damping: 15,
-      stiffness: 300,
-      mass: 0.8,
+      damping: 12,
+      stiffness: 400,
+      mass: 0.6,
     }).start();
   }, [state.index, TAB_WIDTH, translateX]);
 
@@ -40,7 +40,7 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
         },
       ]}
     >
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255, 255, 255, 0.9)' }]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255, 255, 255, 0.98)' }]} />
       <GlassView
         style={StyleSheet.absoluteFill}
         glassEffectStyle="regular"
@@ -55,7 +55,7 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
           },
         ]}
       >
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255, 255, 255, 0.6)' }]} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255, 255, 255, 0.9)' }]} />
         <GlassView
           style={StyleSheet.absoluteFill}
           glassEffectStyle="regular"
@@ -83,11 +83,11 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
           if (index === 1) IconComponent = Calendar;
           if (index === 2) IconComponent = User;
 
-          const color = isFocused ? '#10B981' : '#000000';
+          const color = isFocused ? '#10B981' : '#1F2937';
 
           return (
             <View key={route.key} style={styles.tab} onTouchEnd={onPress}>
-              <IconComponent color={color} size={28} strokeWidth={2.5} />
+              <IconComponent color={color} size={30} strokeWidth={2.5} />
               <Animated.Text
                 style={[
                   styles.tabLabel,
@@ -144,7 +144,7 @@ const styles = StyleSheet.create({
   tabBarContainer: {
     position: 'absolute',
     height: 80,
-    borderRadius: 36,
+    borderRadius: 42,
     overflow: 'hidden',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 10 },
@@ -156,7 +156,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     height: 64,
     top: 8,
-    borderRadius: 28,
+    borderRadius: 32,
     overflow: 'hidden',
   },
   tabsRow: {
