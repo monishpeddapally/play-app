@@ -38,18 +38,25 @@ export async function connectDB() {
 export async function query<T = any>(sql: string, vars?: Record<string, any>): Promise<SurrealResponse<T>[]> {
   const cfg = await connectDB();
   
-  const body = vars ? { query: sql, vars } : sql;
+  let processedSql = sql;
+  if (vars) {
+    for (const [key, value] of Object.entries(vars)) {
+      const placeholder = `${key}`;
+      const jsonValue = JSON.stringify(value);
+      processedSql = processedSql.replace(new RegExp(`\\${placeholder}`, 'g'), jsonValue);
+    }
+  }
   
   const response = await fetch(`${cfg.endpoint}/sql`, {
     method: 'POST',
     headers: {
-      'Content-Type': 'application/json',
+      'Content-Type': 'text/plain',
       'Accept': 'application/json',
       'NS': cfg.namespace,
       'DB': cfg.database,
       'Authorization': `Bearer ${cfg.token}`,
     },
-    body: typeof body === 'string' ? body : JSON.stringify(body),
+    body: processedSql,
   });
 
   if (!response.ok) {
@@ -87,9 +94,22 @@ export async function initializeDB() {
 
 export async function create<T = any>(table: string, data: Record<string, any>): Promise<T> {
   const keys = Object.keys(data);
-  const sql = `CREATE ${table} SET ${keys.map(key => `${key} = ${key}`).join(', ')}`;
+  const values = keys.map(key => {
+    const value = data[key];
+    if (typeof value === 'string') {
+      return `${key} = "${value.replace(/"/g, '\\"')}"`;
+    } else if (typeof value === 'object') {
+      return `${key} = ${JSON.stringify(value)}`;
+    } else {
+      return `${key} = ${value}`;
+    }
+  }).join(', ');
   
-  const results = await query<T[]>(sql, data);
+  const sql = `CREATE ${table} SET ${values};`;
+  
+  console.log('Executing SQL:', sql);
+  
+  const results = await query<T[]>(sql);
   
   const firstResult = results[0];
   if (!firstResult?.result || !Array.isArray(firstResult.result) || firstResult.result.length === 0) {
