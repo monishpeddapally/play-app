@@ -14,18 +14,16 @@ import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 
 import Colors from '@/constants/colors';
-import { venues, sports } from '@/mocks/venues';
+import { venues } from '@/mocks/venues';
 
 export default function ExploreScreen() {
-  const [selectedSport, setSelectedSport] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
 
   const filteredVenues = venues.filter((venue) => {
-    const matchesSport = selectedSport === 'All' || venue.sport === selectedSport;
     const matchesSearch =
       venue.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       venue.location.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesSport && matchesSearch;
+    return matchesSearch;
   });
 
   return (
@@ -40,46 +38,16 @@ export default function ExploreScreen() {
           <Search color={Colors.light.secondaryText} size={20} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search venues, sports..."
+            placeholder="Search venues..."
             placeholderTextColor={Colors.light.secondaryText}
             value={searchQuery}
             onChangeText={setSearchQuery}
           />
         </View>
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.categoriesContainer}
-          contentContainerStyle={styles.categoriesContent}
-        >
-          {sports.map((sport) => (
-            <TouchableOpacity
-              key={sport.id}
-              style={[
-                styles.categoryChip,
-                selectedSport === sport.name && styles.categoryChipActive,
-              ]}
-              onPress={() => setSelectedSport(sport.name)}
-            >
-              <Text style={styles.categoryIcon}>{sport.icon}</Text>
-              <Text
-                style={[
-                  styles.categoryText,
-                  selectedSport === sport.name && styles.categoryTextActive,
-                ]}
-              >
-                {sport.name}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>
-              {selectedSport === 'All' ? 'All Venues' : `${selectedSport} Venues`}
-            </Text>
+            <Text style={styles.sectionTitle}>All Venues</Text>
             <Text style={styles.sectionCount}>
               {filteredVenues.length} {filteredVenues.length === 1 ? 'venue' : 'venues'}
             </Text>
@@ -168,49 +136,6 @@ const styles = StyleSheet.create({
     marginLeft: 12,
     fontSize: 16,
     color: Colors.light.text,
-  },
-  categoriesContainer: {
-    marginBottom: 24,
-  },
-  categoriesContent: {
-    paddingHorizontal: 20,
-    gap: 12,
-  },
-  categoryChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-    borderRadius: 24,
-    backgroundColor: 'rgba(255, 255, 255, 0.85)',
-    borderWidth: 1,
-    borderColor: 'rgba(0, 0, 0, 0.08)',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 2,
-    gap: 6,
-  },
-  categoryChipActive: {
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
-    borderWidth: 2,
-    borderColor: Colors.light.primary,
-    shadowColor: Colors.light.primary,
-    shadowOpacity: 0.2,
-    shadowRadius: 12,
-    elevation: 4,
-  },
-  categoryIcon: {
-    fontSize: 18,
-  },
-  categoryText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#000000',
-  },
-  categoryTextActive: {
-    color: Colors.light.primary,
   },
   section: {
     paddingHorizontal: 20,
