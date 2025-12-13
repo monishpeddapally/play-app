@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import {
   StyleSheet,
   Text,
@@ -24,6 +24,8 @@ import {
   User,
   Mail,
   Lock,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 
@@ -39,8 +41,10 @@ export default function VenueDetailsScreen() {
   const { isSignedIn, signIn, signUp, continueAsGuest } = useUser();
 
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
-  const [selectedDate, setSelectedDate] = useState('Today, 15 Dec');
+  const [selectedDate, setSelectedDate] = useState(new Date());
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [showCalendarModal, setShowCalendarModal] = useState(false);
+  const [calendarMonth, setCalendarMonth] = useState(new Date());
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   const [authLoading, setAuthLoading] = useState(false);
   
@@ -49,6 +53,27 @@ export default function VenueDetailsScreen() {
   const [signUpName, setSignUpName] = useState('');
   const [signUpEmail, setSignUpEmail] = useState('');
   const [signUpPassword, setSignUpPassword] = useState('');
+
+  const calendarDays = useMemo(() => {
+    const year = calendarMonth.getFullYear();
+    const month = calendarMonth.getMonth();
+    const firstDay = new Date(year, month, 1);
+    const lastDay = new Date(year, month + 1, 0);
+    const startingDayOfWeek = firstDay.getDay();
+    const daysInMonth = lastDay.getDate();
+
+    const days: (Date | null)[] = [];
+
+    for (let i = 0; i < startingDayOfWeek; i++) {
+      days.push(null);
+    }
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      days.push(new Date(year, month, day));
+    }
+
+    return days;
+  }, [calendarMonth]);
 
   if (!venue) {
     return (
@@ -90,7 +115,7 @@ export default function VenueDetailsScreen() {
       await addBooking({
         venueName: venue.name,
         sport: venue.sport,
-        date: selectedDate,
+        date: formatDisplayDate(selectedDate),
         time: `${slot.time} - ${getEndTime(slot.time)}`,
         price: venue.price,
       });
@@ -169,8 +194,145 @@ export default function VenueDetailsScreen() {
     return `${nextHour}:00 ${isPM ? 'PM' : 'AM'}`;
   };
 
+  const formatDisplayDate = (date: Date) => {
+    const today = new Date();
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+
+    if (date.toDateString() === today.toDateString()) {
+      return `Today, ${date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
+    } else if (date.toDateString() === tomorrow.toDateString()) {
+      return `Tomorrow, ${date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
+    } else {
+      return date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+    }
+  };
+
+  const handlePreviousMonth = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1));
+  };
+
+  const handleNextMonth = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1));
+  };
+
+  const handleDateSelect = (date: Date) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setSelectedDate(date);
+    setSelectedSlot(null);
+    setTimeout(() => {
+      setShowCalendarModal(false);
+    }, 200);
+  };
+
+  const isDateDisabled = (date: Date) => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return date < today;
+  };
+
+  const isDateSelected = (date: Date) => {
+    return date.toDateString() === selectedDate.toDateString();
+  };
+
+  const isToday = (date: Date) => {
+    const today = new Date();
+    return date.toDateString() === today.toDateString();
+  };
+
   return (
     <View style={styles.container}>
+      <Modal
+        visible={showCalendarModal}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setShowCalendarModal(false)}
+      >
+        <SafeAreaView style={styles.calendarModalContainer} edges={['top', 'bottom']}>
+          <View style={styles.calendarHeader}>
+            <TouchableOpacity
+              style={styles.calendarCloseButton}
+              onPress={() => setShowCalendarModal(false)}
+            >
+              <X color={Colors.light.text} size={24} />
+            </TouchableOpacity>
+            <Text style={styles.calendarHeaderTitle}>Select Date</Text>
+            <View style={styles.calendarCloseButton} />
+          </View>
+
+          <View style={styles.calendarContent}>
+            <View style={styles.monthNavigation}>
+              <TouchableOpacity
+                onPress={handlePreviousMonth}
+                style={styles.monthNavButton}
+              >
+                <ChevronLeft color={Colors.light.text} size={24} />
+              </TouchableOpacity>
+              <Text style={styles.monthYearText}>
+                {calendarMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+              </Text>
+              <TouchableOpacity
+                onPress={handleNextMonth}
+                style={styles.monthNavButton}
+              >
+                <ChevronRight color={Colors.light.text} size={24} />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.weekDaysRow}>
+              {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, index) => (
+                <View key={index} style={styles.weekDayCell}>
+                  <Text style={styles.weekDayText}>{day}</Text>
+                </View>
+              ))}
+            </View>
+
+            <View style={styles.calendarGrid}>
+              {calendarDays.map((date, index) => {
+                if (!date) {
+                  return <View key={`empty-${index}`} style={styles.dayCell} />;
+                }
+
+                const disabled = isDateDisabled(date);
+                const selected = isDateSelected(date);
+                const today = isToday(date);
+
+                return (
+                  <TouchableOpacity
+                    key={index}
+                    style={styles.dayCell}
+                    onPress={() => !disabled && handleDateSelect(date)}
+                    disabled={disabled}
+                  >
+                    <View
+                      style={[
+                        styles.dayButton,
+                        selected && styles.dayButtonSelected,
+                        today && !selected && styles.dayButtonToday,
+                        disabled && styles.dayButtonDisabled,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.dayText,
+                          selected && styles.dayTextSelected,
+                          today && !selected && styles.dayTextToday,
+                          disabled && styles.dayTextDisabled,
+                        ]}
+                      >
+                        {date.getDate()}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+        </SafeAreaView>
+      </Modal>
+
       <Modal
         visible={showAuthModal}
         animationType="slide"
@@ -322,37 +484,13 @@ export default function VenueDetailsScreen() {
             <View style={styles.sectionHeader}>
               <View>
                 <Text style={styles.sectionTitle}>Available Slots</Text>
-                <Text style={styles.sectionSubtitle}>{selectedDate}</Text>
+                <Text style={styles.sectionSubtitle}>{formatDisplayDate(selectedDate)}</Text>
               </View>
               <TouchableOpacity
                 style={styles.dateButton}
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  Alert.alert(
-                    'Select Date',
-                    'Choose when you want to book:',
-                    [
-                      { text: 'Cancel', style: 'cancel' },
-                      {
-                        text: 'Today, 15 Dec',
-                        onPress: () => setSelectedDate('Today, 15 Dec'),
-                      },
-                      {
-                        text: 'Tomorrow, 16 Dec',
-                        onPress: () => {
-                          setSelectedDate('Tomorrow, 16 Dec');
-                          setSelectedSlot(null);
-                        },
-                      },
-                      {
-                        text: 'Sat, 17 Dec',
-                        onPress: () => {
-                          setSelectedDate('Saturday, 17 Dec');
-                          setSelectedSlot(null);
-                        },
-                      },
-                    ]
-                  );
+                  setShowCalendarModal(true);
                 }}
               >
                 <Calendar color={Colors.light.primary} size={18} />
@@ -755,5 +893,110 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: Colors.light.primary,
     fontWeight: '600',
+  },
+  calendarModalContainer: {
+    flex: 1,
+    backgroundColor: Colors.light.background,
+  },
+  calendarHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.light.border,
+  },
+  calendarHeaderTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: Colors.light.text,
+  },
+  calendarCloseButton: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  calendarContent: {
+    flex: 1,
+    paddingHorizontal: 20,
+    paddingTop: 24,
+  },
+  monthNavigation: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 32,
+  },
+  monthNavButton: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.light.card,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+  },
+  monthYearText: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: Colors.light.text,
+  },
+  weekDaysRow: {
+    flexDirection: 'row',
+    marginBottom: 16,
+  },
+  weekDayCell: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 8,
+  },
+  weekDayText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.light.secondaryText,
+  },
+  calendarGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  dayCell: {
+    width: '14.28%',
+    aspectRatio: 1,
+    padding: 4,
+  },
+  dayButton: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+  },
+  dayButtonSelected: {
+    backgroundColor: Colors.light.primary,
+  },
+  dayButtonToday: {
+    borderWidth: 2,
+    borderColor: Colors.light.primary,
+  },
+  dayButtonDisabled: {
+    opacity: 0.3,
+  },
+  dayText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: Colors.light.text,
+  },
+  dayTextSelected: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  dayTextToday: {
+    color: Colors.light.primary,
+    fontWeight: '700',
+  },
+  dayTextDisabled: {
+    color: Colors.light.secondaryText,
   },
 });
