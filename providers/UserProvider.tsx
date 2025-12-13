@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import createContextHook from '@nkzw/create-context-hook';
+import { trpc } from '@/lib/trpc';
 
 export interface UserProfile {
+  id: string;
   name: string;
   email: string;
   stats: {
@@ -17,14 +19,17 @@ export const [UserProvider, useUser] = createContextHook(() => {
   const [isGuest, setIsGuest] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
 
+  const registerMutation = trpc.auth.register.useMutation();
+  const loginMutation = trpc.auth.login.useMutation();
+
   useEffect(() => {
     loadUser();
   }, []);
 
   const loadUser = async () => {
     try {
-      const authState = await AsyncStorage.getItem('authState');
-      if (authState === 'signed_in') {
+      const token = await AsyncStorage.getItem('authToken');
+      if (token) {
         const stored = await AsyncStorage.getItem('user');
         if (stored) {
           setUser(JSON.parse(stored));
@@ -40,19 +45,12 @@ export const [UserProvider, useUser] = createContextHook(() => {
 
   const signIn = async (email: string, password: string) => {
     try {
-      const newUser: UserProfile = {
-        name: email.split('@')[0],
-        email,
-        stats: {
-          games: 0,
-          hours: 0,
-          level: 'Beginner',
-        },
-      };
+      const result = await loginMutation.mutateAsync({ email, password });
       
-      await AsyncStorage.setItem('user', JSON.stringify(newUser));
-      await AsyncStorage.setItem('authState', 'signed_in');
-      setUser(newUser);
+      await AsyncStorage.setItem('authToken', result.token);
+      await AsyncStorage.setItem('user', JSON.stringify(result.user));
+      
+      setUser(result.user);
       setIsGuest(false);
     } catch (error) {
       console.error('Error signing in:', error);
@@ -62,19 +60,12 @@ export const [UserProvider, useUser] = createContextHook(() => {
 
   const signUp = async (name: string, email: string, password: string) => {
     try {
-      const newUser: UserProfile = {
-        name,
-        email,
-        stats: {
-          games: 0,
-          hours: 0,
-          level: 'Beginner',
-        },
-      };
+      const result = await registerMutation.mutateAsync({ name, email, password });
       
-      await AsyncStorage.setItem('user', JSON.stringify(newUser));
-      await AsyncStorage.setItem('authState', 'signed_in');
-      setUser(newUser);
+      await AsyncStorage.setItem('authToken', result.token);
+      await AsyncStorage.setItem('user', JSON.stringify(result.user));
+      
+      setUser(result.user);
       setIsGuest(false);
     } catch (error) {
       console.error('Error signing up:', error);
@@ -82,14 +73,15 @@ export const [UserProvider, useUser] = createContextHook(() => {
     }
   };
 
-  const continueAsGuest = () => {
+  const continueAsGuest = async () => {
     setIsGuest(true);
+    setIsLoading(false);
   };
 
   const signOut = async () => {
     try {
+      await AsyncStorage.removeItem('authToken');
       await AsyncStorage.removeItem('user');
-      await AsyncStorage.removeItem('authState');
       setUser(null);
       setIsGuest(true);
     } catch (error) {
@@ -115,6 +107,7 @@ export const [UserProvider, useUser] = createContextHook(() => {
     isGuest,
     isSignedIn: !isGuest && user !== null,
     isLoading,
+    isAuthenticating: registerMutation.isPending || loginMutation.isPending,
     signIn,
     signUp,
     signOut,
