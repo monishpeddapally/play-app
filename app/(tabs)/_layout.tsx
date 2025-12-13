@@ -1,5 +1,5 @@
 import { Tabs } from "expo-router";
-import { Compass, Users, CalendarCheck, User } from "lucide-react-native";
+import { Store, User } from "lucide-react-native";
 import React from "react";
 import { Platform, StyleSheet } from "react-native";
 import { GlassView } from "expo-glass-effect";
@@ -17,27 +17,27 @@ export default function TabLayout() {
         headerShown: false,
         tabBarStyle: {
           position: 'absolute',
-          bottom: insets.bottom + 16,
-          left: 16,
-          right: 16,
-          height: 65,
-          borderRadius: 24,
-          paddingBottom: 8,
-          paddingTop: 8,
+          bottom: insets.bottom + 20,
+          left: 20,
+          right: 20,
+          height: 70,
+          borderRadius: 28,
+          paddingBottom: 12,
+          paddingTop: 12,
           borderTopWidth: 0,
           elevation: 0,
           shadowColor: '#000',
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.15,
-          shadowRadius: 12,
+          shadowOffset: { width: 0, height: 8 },
+          shadowOpacity: 0.25,
+          shadowRadius: 20,
           ...(Platform.OS === 'ios' ? {
             backgroundColor: 'transparent',
           } : {
-            backgroundColor: 'rgba(255, 255, 255, 0.95)',
+            backgroundColor: 'rgba(255, 255, 255, 0.8)',
           }),
         },
         tabBarLabelStyle: {
-          fontSize: 11,
+          fontSize: 12,
           fontWeight: '600',
         },
         tabBarBackground: () => (
@@ -53,22 +53,8 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: "Explore",
-          tabBarIcon: ({ color, size }) => <Compass color={color} size={size} />,
-        }}
-      />
-      <Tabs.Screen
-        name="activity"
-        options={{
-          title: "Activity",
-          tabBarIcon: ({ color, size }) => <Users color={color} size={size} />,
-        }}
-      />
-      <Tabs.Screen
-        name="bookings"
-        options={{
-          title: "Bookings",
-          tabBarIcon: ({ color, size }) => <CalendarCheck color={color} size={size} />,
+          title: "Venues",
+          tabBarIcon: ({ color, size }) => <Store color={color} size={size} />,
         }}
       />
       <Tabs.Screen

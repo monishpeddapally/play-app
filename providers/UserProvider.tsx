@@ -13,8 +13,8 @@ export interface UserProfile {
 }
 
 const defaultUser: UserProfile = {
-  name: 'Arjun Mehta',
-  email: 'arjun.mehta@example.com',
+  name: 'Alex Johnson',
+  email: 'alex.johnson@example.com',
   stats: {
     games: 42,
     hours: 156,

@@ -119,7 +119,7 @@ export default function VenueDetailsScreen() {
             </View>
             <View style={styles.priceContainer}>
               <Text style={styles.priceLabel}>Price per hour</Text>
-              <Text style={styles.price}>₹{venue.price}</Text>
+              <Text style={styles.price}>${venue.price}</Text>
             </View>
           </View>
 
@@ -225,7 +225,7 @@ export default function VenueDetailsScreen() {
       <View style={styles.footer}>
         <View style={styles.footerInfo}>
           <Text style={styles.footerLabel}>Total Amount</Text>
-          <Text style={styles.footerPrice}>₹{venue.price}</Text>
+          <Text style={styles.footerPrice}>${venue.price}</Text>
         </View>
         <TouchableOpacity
           style={[

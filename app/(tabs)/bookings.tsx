@@ -195,7 +195,7 @@ export default function BookingsScreen() {
                 </View>
 
                 <View style={styles.cardFooter}>
-                  <Text style={styles.price}>₹{booking.price}</Text>
+                  <Text style={styles.price}>${booking.price}</Text>
                   {booking.status === 'upcoming' && (
                     <View style={styles.actionButtons}>
                       <TouchableOpacity
@@ -211,7 +211,7 @@ export default function BookingsScreen() {
                         style={styles.primaryButton}
                         onPress={() => {
                           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                          Alert.alert('Booking Details', `Venue: ${booking.venueName}\nDate: ${booking.date}\nTime: ${booking.time}\nPrice: ₹${booking.price}`);
+                          Alert.alert('Booking Details', `Venue: ${booking.venueName}\nDate: ${booking.date}\nTime: ${booking.time}\nPrice: ${booking.price}`);
                         }}
                       >
                         <Text style={styles.primaryButtonText}>View Details</Text>
@@ -407,6 +407,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   bottomSpacing: {
-    height: 20,
+    height: 120,
   },
 });

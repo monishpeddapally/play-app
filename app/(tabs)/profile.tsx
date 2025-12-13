@@ -20,11 +20,13 @@ import {
   Trophy,
   Target,
   Award,
+  CalendarCheck,
 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 
 import Colors from '@/constants/colors';
 import { useUser } from '@/providers/UserProvider';
+import { router } from 'expo-router';
 
 export default function ProfileScreen() {
   const { user, updateProfile } = useUser();
@@ -56,6 +58,15 @@ export default function ProfileScreen() {
 
   const menuItems = [
     {
+      icon: CalendarCheck,
+      label: 'My Bookings',
+      subtitle: 'View all bookings',
+      action: () => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        router.push('/(tabs)/bookings');
+      },
+    },
+    {
       icon: Settings,
       label: 'Settings',
       subtitle: 'App preferences',
@@ -70,7 +81,7 @@ export default function ProfileScreen() {
       subtitle: 'Manage alerts',
       action: () => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        Alert.alert('Notifications', 'Manage your notification preferences for bookings, activities, and updates.');
+        Alert.alert('Notifications', 'Manage your notification preferences for bookings and updates.');
       },
     },
     {
@@ -89,7 +100,7 @@ export default function ProfileScreen() {
       action: () => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         Alert.alert(
-          'Rate Playo',
+          'Rate Our App',
           'Enjoying the app? Please rate us on the App Store!',
           [
             { text: 'Later', style: 'cancel' },
@@ -104,7 +115,7 @@ export default function ProfileScreen() {
       subtitle: 'FAQs & contact',
       action: () => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        Alert.alert('Help & Support', 'Need help? Contact us:\n\nEmail: support@playo.com\nPhone: +91 80 1234 5678\n\nOr visit our FAQ section.');
+        Alert.alert('Help & Support', 'Need help? Contact us:\n\nEmail: support@venueapp.com\nPhone: 1-800-VENUES\n\nOr visit our FAQ section.');
       },
     },
   ];
@@ -195,38 +206,7 @@ export default function ProfileScreen() {
           })}
         </View>
 
-        <View style={styles.membershipCard}>
-          <View style={styles.membershipHeader}>
-            <View>
-              <Text style={styles.membershipTitle}>Premium Member</Text>
-              <Text style={styles.membershipSubtitle}>
-                Enjoy exclusive benefits
-              </Text>
-            </View>
-            <TouchableOpacity
-              style={styles.upgradeButton}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                Alert.alert(
-                  'Upgrade to Premium',
-                  'Get unlimited bookings, priority customer support, and exclusive discounts!\n\nPrice: ₹999/month',
-                  [
-                    { text: 'Maybe Later', style: 'cancel' },
-                    {
-                      text: 'Upgrade Now',
-                      onPress: () => {
-                        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                        Alert.alert('Success!', 'Welcome to Premium! Enjoy your exclusive benefits.');
-                      },
-                    },
-                  ]
-                );
-              }}
-            >
-              <Text style={styles.upgradeButtonText}>Upgrade</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Account</Text>
@@ -365,39 +345,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: Colors.light.secondaryText,
   },
-  membershipCard: {
-    marginHorizontal: 20,
-    marginBottom: 24,
-    backgroundColor: Colors.light.dark,
-    borderRadius: 16,
-    padding: 20,
-  },
-  membershipHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  membershipTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    marginBottom: 4,
-  },
-  membershipSubtitle: {
-    fontSize: 14,
-    color: 'rgba(255, 255, 255, 0.7)',
-  },
-  upgradeButton: {
-    backgroundColor: Colors.light.primary,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 10,
-  },
-  upgradeButtonText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
+
   section: {
     paddingHorizontal: 20,
     marginBottom: 24,
@@ -456,7 +404,7 @@ const styles = StyleSheet.create({
     color: '#FF3B30',
   },
   bottomSpacing: {
-    height: 40,
+    height: 120,
   },
   editForm: {
     width: '100%',

@@ -32,8 +32,8 @@ export default function ExploreScreen() {
     <SafeAreaView style={styles.container} edges={['top']}>
       <ScrollView showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
-          <Text style={styles.greeting}>Find Your</Text>
-          <Text style={styles.title}>Perfect Venue</Text>
+          <Text style={styles.title}>Venues</Text>
+          <Text style={styles.greeting}>Find and book sports venues near you</Text>
         </View>
 
         <View style={styles.searchContainer}>
@@ -113,7 +113,7 @@ export default function ExploreScreen() {
                   <View style={styles.sportBadge}>
                     <Text style={styles.sportBadgeText}>{venue.sport}</Text>
                   </View>
-                  <Text style={styles.price}>₹{venue.price}/hr</Text>
+                  <Text style={styles.price}>${venue.price}/hr</Text>
                 </View>
               </View>
             </TouchableOpacity>
@@ -136,15 +136,16 @@ const styles = StyleSheet.create({
     paddingTop: 20,
     paddingBottom: 16,
   },
-  greeting: {
-    fontSize: 16,
-    color: Colors.light.secondaryText,
-    fontWeight: '500',
-  },
   title: {
-    fontSize: 32,
+    fontSize: 34,
     fontWeight: '700',
     color: Colors.light.text,
+    letterSpacing: -0.5,
+  },
+  greeting: {
+    fontSize: 17,
+    color: Colors.light.secondaryText,
+    fontWeight: '400',
     marginTop: 4,
   },
   searchContainer: {
@@ -293,6 +294,6 @@ const styles = StyleSheet.create({
     color: Colors.light.primary,
   },
   bottomSpacing: {
-    height: 20,
+    height: 120,
   },
 });
