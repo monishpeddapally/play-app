@@ -1,9 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { StyleSheet } from "react-native";
+import { StyleSheet, View, Animated, Image } from "react-native";
 import { BookingsProvider } from "@/providers/BookingsProvider";
 import { ActivitiesProvider } from "@/providers/ActivitiesProvider";
 import { UserProvider } from "@/providers/UserProvider";
@@ -30,9 +30,42 @@ function RootLayoutNav() {
 }
 
 export default function RootLayout() {
+  const [showWelcome, setShowWelcome] = useState(true);
+  const fadeAnim = React.useRef(new Animated.Value(0)).current;
+
   useEffect(() => {
     SplashScreen.hideAsync();
-  }, []);
+    
+    Animated.sequence([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 400,
+        useNativeDriver: true,
+      }),
+      Animated.delay(1200),
+      Animated.timing(fadeAnim, {
+        toValue: 0,
+        duration: 400,
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      setShowWelcome(false);
+    });
+  }, [fadeAnim]);
+
+  if (showWelcome) {
+    return (
+      <View style={styles.welcomeContainer}>
+        <Animated.View style={[styles.welcomeContent, { opacity: fadeAnim }]}>
+          <Image
+            source={require('@/assets/images/icon.png')}
+            style={styles.logo}
+            resizeMode="contain"
+          />
+        </Animated.View>
+      </View>
+    );
+  }
 
   return (
     <trpc.Provider client={trpcClient} queryClient={queryClient}>
@@ -54,5 +87,19 @@ export default function RootLayout() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  welcomeContainer: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  welcomeContent: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logo: {
+    width: 120,
+    height: 120,
   },
 });

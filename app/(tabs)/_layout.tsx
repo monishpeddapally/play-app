@@ -6,8 +6,6 @@ import { GlassView } from "expo-glass-effect";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 
-import Colors from "@/constants/colors";
-
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
@@ -25,8 +23,9 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
     Animated.spring(translateX, {
       toValue: state.index * TAB_WIDTH + INDICATOR_MARGIN,
       useNativeDriver: true,
-      damping: 20,
-      stiffness: 200,
+      damping: 15,
+      stiffness: 300,
+      mass: 0.8,
     }).start();
   }, [state.index, TAB_WIDTH, translateX]);
 
@@ -41,6 +40,7 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
         },
       ]}
     >
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255, 255, 255, 0.9)' }]} />
       <GlassView
         style={StyleSheet.absoluteFill}
         glassEffectStyle="regular"
@@ -55,6 +55,7 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
           },
         ]}
       >
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255, 255, 255, 0.6)' }]} />
         <GlassView
           style={StyleSheet.absoluteFill}
           glassEffectStyle="regular"
@@ -82,7 +83,7 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
           if (index === 1) IconComponent = Calendar;
           if (index === 2) IconComponent = User;
 
-          const color = isFocused ? Colors.light.primary : '#8E8E93';
+          const color = isFocused ? '#10B981' : '#000000';
 
           return (
             <View key={route.key} style={styles.tab} onTouchEnd={onPress}>
@@ -143,7 +144,7 @@ const styles = StyleSheet.create({
   tabBarContainer: {
     position: 'absolute',
     height: 80,
-    borderRadius: 28,
+    borderRadius: 36,
     overflow: 'hidden',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 10 },
@@ -155,7 +156,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     height: 64,
     top: 8,
-    borderRadius: 20,
+    borderRadius: 28,
     overflow: 'hidden',
   },
   tabsRow: {
