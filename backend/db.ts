@@ -38,6 +38,8 @@ export async function connectDB() {
 export async function query<T = any>(sql: string, vars?: Record<string, any>): Promise<SurrealResponse<T>[]> {
   const cfg = await connectDB();
   
+  const body = vars ? { query: sql, vars } : sql;
+  
   const response = await fetch(`${cfg.endpoint}/sql`, {
     method: 'POST',
     headers: {
@@ -47,7 +49,7 @@ export async function query<T = any>(sql: string, vars?: Record<string, any>): P
       'DB': cfg.database,
       'Authorization': `Bearer ${cfg.token}`,
     },
-    body: JSON.stringify({ query: sql, vars }),
+    body: typeof body === 'string' ? body : JSON.stringify(body),
   });
 
   if (!response.ok) {
@@ -60,9 +62,32 @@ export async function query<T = any>(sql: string, vars?: Record<string, any>): P
   return data;
 }
 
+export async function initializeDB() {
+  try {
+    await query(`
+      DEFINE TABLE IF NOT EXISTS users SCHEMAFULL;
+      DEFINE FIELD IF NOT EXISTS name ON TABLE users TYPE string;
+      DEFINE FIELD IF NOT EXISTS email ON TABLE users TYPE string;
+      DEFINE FIELD IF NOT EXISTS password ON TABLE users TYPE string;
+      DEFINE FIELD IF NOT EXISTS stats ON TABLE users TYPE object;
+      DEFINE INDEX IF NOT EXISTS email_idx ON TABLE users COLUMNS email UNIQUE;
+      
+      DEFINE TABLE IF NOT EXISTS bookings SCHEMAFULL;
+      DEFINE FIELD IF NOT EXISTS userId ON TABLE bookings TYPE string;
+      DEFINE FIELD IF NOT EXISTS venueId ON TABLE bookings TYPE string;
+      DEFINE FIELD IF NOT EXISTS date ON TABLE bookings TYPE string;
+      DEFINE FIELD IF NOT EXISTS timeSlot ON TABLE bookings TYPE string;
+      DEFINE FIELD IF NOT EXISTS status ON TABLE bookings TYPE string;
+    `);
+    console.log('Database tables initialized');
+  } catch (error) {
+    console.error('Failed to initialize database:', error);
+  }
+}
+
 export async function create<T = any>(table: string, data: Record<string, any>): Promise<T> {
   const keys = Object.keys(data);
-  const sql = `CREATE ${table} SET ${keys.map(key => `${key} = $${key}`).join(', ')}`;
+  const sql = `CREATE ${table} SET ${keys.map(key => `${key} = ${key}`).join(', ')}`;
   
   const results = await query<T[]>(sql, data);
   
