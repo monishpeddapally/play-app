@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { publicProcedure } from "../../create-context";
 import { TRPCError } from "@trpc/server";
-import { connectDB } from "@/backend/db";
+import { query } from "@/backend/db";
 
 const JWT_SECRET = process.env.JWT_SECRET || "your-secret-key-change-in-production";
 
@@ -17,14 +17,12 @@ export const loginProcedure = publicProcedure
   .mutation(async ({ input }) => {
     console.log("Login attempt:", input.email);
 
-    const db = await connectDB();
-
-    const result = await db.query<any[][]>(
+    const result = await query<any[]>(
       "SELECT * FROM users WHERE email = $email",
       { email: input.email }
     );
 
-    const users = result[0];
+    const users = result[0]?.result;
 
     if (!users || !Array.isArray(users) || users.length === 0) {
       throw new TRPCError({

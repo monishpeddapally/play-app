@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { publicProcedure } from "../../create-context";
 import { TRPCError } from "@trpc/server";
-import { connectDB } from "@/backend/db";
+import { query, create } from "@/backend/db";
 
 const JWT_SECRET = process.env.JWT_SECRET || "your-secret-key-change-in-production";
 
@@ -18,15 +18,13 @@ export const registerProcedure = publicProcedure
   .mutation(async ({ input }) => {
     console.log("Register attempt:", input.email);
 
-    const db = await connectDB();
-
-    const existingUsers = await db.query<any[][]>(
+    const existingUsers = await query<any[]>(
       "SELECT * FROM users WHERE email = $email",
       { email: input.email }
     );
 
     const firstResult = existingUsers[0];
-    if (firstResult && Array.isArray(firstResult) && firstResult.length > 0) {
+    if (firstResult?.result && Array.isArray(firstResult.result) && firstResult.result.length > 0) {
       throw new TRPCError({
         code: "CONFLICT",
         message: "User already exists",
@@ -35,7 +33,7 @@ export const registerProcedure = publicProcedure
 
     const hashedPassword = await bcrypt.hash(input.password, 10);
 
-    const [created] = await db.create("users", {
+    const created = await create("users", {
       name: input.name,
       email: input.email,
       password: hashedPassword,

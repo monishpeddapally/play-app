@@ -1,17 +1,16 @@
 import { protectedProcedure } from "../../create-context";
 import { TRPCError } from "@trpc/server";
-import { connectDB } from "@/backend/db";
+import { query } from "@/backend/db";
 
 export const meProcedure = protectedProcedure.query(async ({ ctx }) => {
   console.log("Get me for user:", ctx.user.email);
 
-  const db = await connectDB();
-  const result = await db.query<any[][]>(
+  const result = await query<any[]>(
     "SELECT * FROM users WHERE email = $email",
     { email: ctx.user.email }
   );
 
-  const users = result[0];
+  const users = result[0]?.result;
   if (!users || !Array.isArray(users) || users.length === 0) {
     throw new TRPCError({
       code: "NOT_FOUND",
