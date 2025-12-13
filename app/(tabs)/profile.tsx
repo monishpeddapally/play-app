@@ -29,10 +29,10 @@ import { useUser } from '@/providers/UserProvider';
 import { router } from 'expo-router';
 
 export default function ProfileScreen() {
-  const { user, updateProfile } = useUser();
+  const { user, isGuest, signOut, updateProfile } = useUser();
   const [isEditing, setIsEditing] = useState(false);
-  const [name, setName] = useState(user.name);
-  const [email, setEmail] = useState(user.email);
+  const [name, setName] = useState(user?.name || '');
+  const [email, setEmail] = useState(user?.email || '');
 
   const handleSave = async () => {
     if (!name.trim() || !email.trim()) {
@@ -51,8 +51,8 @@ export default function ProfileScreen() {
   };
 
   const handleCancel = () => {
-    setName(user.name);
-    setEmail(user.email);
+    setName(user?.name || '');
+    setEmail(user?.email || '');
     setIsEditing(false);
   };
 
@@ -121,9 +121,9 @@ export default function ProfileScreen() {
   ];
 
   const stats = [
-    { icon: Trophy, label: 'Games', value: user.stats.games.toString() },
-    { icon: Target, label: 'Hours', value: user.stats.hours.toString() },
-    { icon: Award, label: 'Level', value: user.stats.level },
+    { icon: Trophy, label: 'Games', value: user?.stats.games.toString() || '0' },
+    { icon: Target, label: 'Hours', value: user?.stats.hours.toString() || '0' },
+    { icon: Award, label: 'Level', value: user?.stats.level || 'Guest' },
   ];
 
   return (
@@ -185,8 +185,8 @@ export default function ProfileScreen() {
             </View>
           ) : (
             <>
-              <Text style={styles.name}>{user.name}</Text>
-              <Text style={styles.email}>{user.email}</Text>
+              <Text style={styles.name}>{isGuest ? 'Guest User' : user?.name}</Text>
+              <Text style={styles.email}>{isGuest ? 'Sign in to save your data' : user?.email}</Text>
             </>
           )}
         </View>
@@ -231,29 +231,32 @@ export default function ProfileScreen() {
           })}
         </View>
 
-        <TouchableOpacity
-          style={styles.logoutButton}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            Alert.alert(
-              'Log Out',
-              'Are you sure you want to log out?',
-              [
-                { text: 'Cancel', style: 'cancel' },
-                {
-                  text: 'Log Out',
-                  style: 'destructive',
-                  onPress: () => {
-                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                    Alert.alert('Logged Out', 'You have been logged out successfully.');
+        {!isGuest && (
+          <TouchableOpacity
+            style={styles.logoutButton}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              Alert.alert(
+                'Sign Out',
+                'Are you sure you want to sign out?',
+                [
+                  { text: 'Cancel', style: 'cancel' },
+                  {
+                    text: 'Sign Out',
+                    style: 'destructive',
+                    onPress: async () => {
+                      await signOut();
+                      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                      Alert.alert('Signed Out', 'You have been signed out successfully.');
+                    },
                   },
-                },
-              ]
-            );
-          }}
-        >
-          <Text style={styles.logoutText}>Log Out</Text>
-        </TouchableOpacity>
+                ]
+              );
+            }}
+          >
+            <Text style={styles.logoutText}>Sign Out</Text>
+          </TouchableOpacity>
+        )}
 
         <View style={styles.bottomSpacing} />
       </ScrollView>

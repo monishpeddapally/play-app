@@ -7,6 +7,10 @@ import {
   TouchableOpacity,
   Image,
   Alert,
+  Modal,
+  TextInput,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
@@ -17,20 +21,34 @@ import {
   CheckCircle,
   X,
   Calendar,
+  User,
+  Mail,
+  Lock,
 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 
 import Colors from '@/constants/colors';
 import { venues } from '@/mocks/venues';
 import { useBookings } from '@/providers/BookingsProvider';
+import { useUser } from '@/providers/UserProvider';
 
 export default function VenueDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const venue = venues.find((v) => v.id === id);
   const { addBooking } = useBookings();
+  const { isSignedIn, signIn, signUp, continueAsGuest } = useUser();
 
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState('Today, 15 Dec');
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
+  const [authLoading, setAuthLoading] = useState(false);
+  
+  const [signInEmail, setSignInEmail] = useState('');
+  const [signInPassword, setSignInPassword] = useState('');
+  const [signUpName, setSignUpName] = useState('');
+  const [signUpEmail, setSignUpEmail] = useState('');
+  const [signUpPassword, setSignUpPassword] = useState('');
 
   if (!venue) {
     return (
@@ -56,6 +74,15 @@ export default function VenueDetailsScreen() {
       return;
     }
 
+    if (!isSignedIn) {
+      setShowAuthModal(true);
+      return;
+    }
+
+    await completeBooking();
+  };
+
+  const completeBooking = async () => {
     const slot = venue.availableSlots.find((s) => s.id === selectedSlot);
     if (!slot) return;
 
@@ -91,6 +118,50 @@ export default function VenueDetailsScreen() {
     }
   };
 
+  const handleSignIn = async () => {
+    if (!signInEmail || !signInPassword) {
+      Alert.alert('Missing Fields', 'Please enter email and password');
+      return;
+    }
+
+    setAuthLoading(true);
+    try {
+      await signIn(signInEmail, signInPassword);
+      setShowAuthModal(false);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      await completeBooking();
+    } catch {
+      Alert.alert('Error', 'Failed to sign in. Please try again.');
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleSignUp = async () => {
+    if (!signUpName || !signUpEmail || !signUpPassword) {
+      Alert.alert('Missing Fields', 'Please fill in all fields');
+      return;
+    }
+
+    setAuthLoading(true);
+    try {
+      await signUp(signUpName, signUpEmail, signUpPassword);
+      setShowAuthModal(false);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      await completeBooking();
+    } catch {
+      Alert.alert('Error', 'Failed to sign up. Please try again.');
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleContinueAsGuest = async () => {
+    continueAsGuest();
+    setShowAuthModal(false);
+    await completeBooking();
+  };
+
   const getEndTime = (startTime: string) => {
     const hour = parseInt(startTime.split(':')[0]);
     const isPM = startTime.includes('PM');
@@ -100,6 +171,118 @@ export default function VenueDetailsScreen() {
 
   return (
     <View style={styles.container}>
+      <Modal
+        visible={showAuthModal}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setShowAuthModal(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalContainer}
+        >
+          <SafeAreaView style={styles.modalContent} edges={['top', 'bottom']}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>
+                {authMode === 'signin' ? 'Sign In' : 'Create Account'}
+              </Text>
+              <TouchableOpacity
+                style={styles.closeButton}
+                onPress={() => setShowAuthModal(false)}
+              >
+                <X color={Colors.light.text} size={24} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
+              <Text style={styles.modalSubtitle}>
+                Sign in to save your bookings and access your profile
+              </Text>
+
+              {authMode === 'signup' && (
+                <View style={styles.inputContainer}>
+                  <User color={Colors.light.secondaryText} size={20} />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Full Name"
+                    placeholderTextColor={Colors.light.secondaryText}
+                    value={signUpName}
+                    onChangeText={setSignUpName}
+                    autoCapitalize="words"
+                  />
+                </View>
+              )}
+
+              <View style={styles.inputContainer}>
+                <Mail color={Colors.light.secondaryText} size={20} />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Email"
+                  placeholderTextColor={Colors.light.secondaryText}
+                  value={authMode === 'signin' ? signInEmail : signUpEmail}
+                  onChangeText={authMode === 'signin' ? setSignInEmail : setSignUpEmail}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                />
+              </View>
+
+              <View style={styles.inputContainer}>
+                <Lock color={Colors.light.secondaryText} size={20} />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Password"
+                  placeholderTextColor={Colors.light.secondaryText}
+                  value={authMode === 'signin' ? signInPassword : signUpPassword}
+                  onChangeText={authMode === 'signin' ? setSignInPassword : setSignUpPassword}
+                  secureTextEntry
+                />
+              </View>
+
+              <TouchableOpacity
+                style={[styles.authButton, authLoading && styles.authButtonDisabled]}
+                onPress={authMode === 'signin' ? handleSignIn : handleSignUp}
+                disabled={authLoading}
+              >
+                <Text style={styles.authButtonText}>
+                  {authLoading
+                    ? 'Please wait...'
+                    : authMode === 'signin'
+                    ? 'Sign In'
+                    : 'Create Account'}
+                </Text>
+              </TouchableOpacity>
+
+              <View style={styles.divider}>
+                <View style={styles.dividerLine} />
+                <Text style={styles.dividerText}>or</Text>
+                <View style={styles.dividerLine} />
+              </View>
+
+              <TouchableOpacity
+                style={styles.guestButton}
+                onPress={handleContinueAsGuest}
+              >
+                <Text style={styles.guestButtonText}>Continue as Guest</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.switchModeButton}
+                onPress={() => {
+                  setAuthMode(authMode === 'signin' ? 'signup' : 'signin');
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                }}
+              >
+                <Text style={styles.switchModeText}>
+                  {authMode === 'signin'
+                    ? "Don't have an account? Sign Up"
+                    : 'Already have an account? Sign In'}
+                </Text>
+              </TouchableOpacity>
+            </ScrollView>
+          </SafeAreaView>
+        </KeyboardAvoidingView>
+      </Modal>
+
       <ScrollView showsVerticalScrollIndicator={false}>
         <Image source={{ uri: venue.image }} style={styles.heroImage} />
 
@@ -464,5 +647,113 @@ const styles = StyleSheet.create({
   },
   bottomSpacing: {
     height: 20,
+  },
+  modalContainer: {
+    flex: 1,
+    backgroundColor: Colors.light.background,
+  },
+  modalContent: {
+    flex: 1,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.light.border,
+  },
+  modalTitle: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: Colors.light.text,
+  },
+  closeButton: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalBody: {
+    flex: 1,
+    paddingHorizontal: 20,
+    paddingTop: 24,
+  },
+  modalSubtitle: {
+    fontSize: 16,
+    color: Colors.light.secondaryText,
+    marginBottom: 24,
+    lineHeight: 22,
+  },
+  inputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.light.card,
+    paddingHorizontal: 16,
+    height: 56,
+    borderRadius: 14,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+  },
+  input: {
+    flex: 1,
+    marginLeft: 12,
+    fontSize: 16,
+    color: Colors.light.text,
+  },
+  authButton: {
+    backgroundColor: Colors.light.primary,
+    paddingVertical: 18,
+    borderRadius: 14,
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  authButtonDisabled: {
+    opacity: 0.5,
+  },
+  authButtonText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  divider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: 24,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: Colors.light.border,
+  },
+  dividerText: {
+    fontSize: 14,
+    color: Colors.light.secondaryText,
+    marginHorizontal: 16,
+  },
+  guestButton: {
+    backgroundColor: Colors.light.card,
+    paddingVertical: 18,
+    borderRadius: 14,
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: Colors.light.border,
+  },
+  guestButtonText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: Colors.light.text,
+  },
+  switchModeButton: {
+    alignItems: 'center',
+    marginTop: 24,
+    marginBottom: 32,
+  },
+  switchModeText: {
+    fontSize: 15,
+    color: Colors.light.primary,
+    fontWeight: '600',
   },
 });
