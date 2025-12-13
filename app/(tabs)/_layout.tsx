@@ -2,7 +2,6 @@ import { Tabs } from "expo-router";
 import { Store, User, Calendar } from "lucide-react-native";
 import React, { useEffect, useRef } from "react";
 import { StyleSheet, View, Animated, Dimensions } from "react-native";
-import { GlassView } from "expo-glass-effect";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 
@@ -40,11 +39,7 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
         },
       ]}
     >
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255, 255, 255, 0.98)' }]} />
-      <GlassView
-        style={StyleSheet.absoluteFill}
-        glassEffectStyle="regular"
-      />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: '#FFFFFF' }]} />
       
       <Animated.View
         style={[
@@ -55,11 +50,7 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
           },
         ]}
       >
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255, 255, 255, 0.9)' }]} />
-        <GlassView
-          style={StyleSheet.absoluteFill}
-          glassEffectStyle="regular"
-        />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: '#E8F5F1' }]} />
       </Animated.View>
 
       <View style={styles.tabsRow}>
@@ -146,6 +137,7 @@ const styles = StyleSheet.create({
     height: 80,
     borderRadius: 42,
     overflow: 'hidden',
+    backgroundColor: '#FFFFFF',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.12,
@@ -158,6 +150,13 @@ const styles = StyleSheet.create({
     top: 8,
     borderRadius: 32,
     overflow: 'hidden',
+    borderWidth: 2,
+    borderColor: '#10B981',
+    shadowColor: '#10B981',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 3,
   },
   tabsRow: {
     flex: 1,
