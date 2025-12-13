@@ -246,29 +246,26 @@ export default function VenueDetailsScreen() {
     <View style={styles.container}>
       <Modal
         visible={showCalendarModal}
-        animationType="slide"
-        presentationStyle="pageSheet"
+        animationType="fade"
+        transparent
         onRequestClose={() => setShowCalendarModal(false)}
       >
-        <SafeAreaView style={styles.calendarModalContainer} edges={['top', 'bottom']}>
-          <View style={styles.calendarHeader}>
-            <TouchableOpacity
-              style={styles.calendarCloseButton}
-              onPress={() => setShowCalendarModal(false)}
-            >
-              <X color={Colors.light.text} size={24} />
-            </TouchableOpacity>
-            <Text style={styles.calendarHeaderTitle}>Select Date</Text>
-            <View style={styles.calendarCloseButton} />
-          </View>
-
-          <View style={styles.calendarContent}>
-            <View style={styles.monthNavigation}>
+        <TouchableOpacity
+          style={styles.calendarOverlay}
+          activeOpacity={1}
+          onPress={() => setShowCalendarModal(false)}
+        >
+          <TouchableOpacity
+            activeOpacity={1}
+            onPress={(e) => e.stopPropagation()}
+            style={styles.calendarCard}
+          >
+            <View style={styles.calendarCardHeader}>
               <TouchableOpacity
                 onPress={handlePreviousMonth}
                 style={styles.monthNavButton}
               >
-                <ChevronLeft color={Colors.light.text} size={24} />
+                <ChevronLeft color={Colors.light.text} size={20} />
               </TouchableOpacity>
               <Text style={styles.monthYearText}>
                 {calendarMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
@@ -277,7 +274,7 @@ export default function VenueDetailsScreen() {
                 onPress={handleNextMonth}
                 style={styles.monthNavButton}
               >
-                <ChevronRight color={Colors.light.text} size={24} />
+                <ChevronRight color={Colors.light.text} size={20} />
               </TouchableOpacity>
             </View>
 
@@ -329,8 +326,8 @@ export default function VenueDetailsScreen() {
                 );
               })}
             </View>
-          </View>
-        </SafeAreaView>
+          </TouchableOpacity>
+        </TouchableOpacity>
       </Modal>
 
       <Modal
@@ -894,67 +891,57 @@ const styles = StyleSheet.create({
     color: Colors.light.primary,
     fontWeight: '600',
   },
-  calendarModalContainer: {
+  calendarOverlay: {
     flex: 1,
-    backgroundColor: Colors.light.background,
-  },
-  calendarHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.light.border,
-  },
-  calendarHeaderTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: Colors.light.text,
-  },
-  calendarCloseButton: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
     justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
   },
-  calendarContent: {
-    flex: 1,
-    paddingHorizontal: 20,
-    paddingTop: 24,
+  calendarCard: {
+    backgroundColor: Colors.light.card,
+    borderRadius: 20,
+    padding: 20,
+    width: '100%',
+    maxWidth: 380,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.3,
+    shadowRadius: 20,
+    elevation: 10,
   },
-  monthNavigation: {
+  calendarCardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 32,
+    marginBottom: 20,
   },
   monthNavButton: {
-    width: 44,
-    height: 44,
+    width: 36,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Colors.light.card,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: Colors.light.border,
+    backgroundColor: Colors.light.background,
+    borderRadius: 10,
   },
   monthYearText: {
-    fontSize: 20,
+    fontSize: 17,
     fontWeight: '700',
     color: Colors.light.text,
+    flex: 1,
+    textAlign: 'center',
   },
   weekDaysRow: {
     flexDirection: 'row',
-    marginBottom: 16,
+    marginBottom: 12,
   },
   weekDayCell: {
     flex: 1,
     alignItems: 'center',
-    paddingVertical: 8,
+    paddingVertical: 6,
   },
   weekDayText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
     color: Colors.light.secondaryText,
   },
@@ -965,13 +952,13 @@ const styles = StyleSheet.create({
   dayCell: {
     width: '14.28%',
     aspectRatio: 1,
-    padding: 4,
+    padding: 2,
   },
   dayButton: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 12,
+    borderRadius: 10,
   },
   dayButtonSelected: {
     backgroundColor: Colors.light.primary,
@@ -984,7 +971,7 @@ const styles = StyleSheet.create({
     opacity: 0.3,
   },
   dayText: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '600',
     color: Colors.light.text,
   },
