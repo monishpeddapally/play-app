@@ -78,7 +78,7 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
 
           return (
             <View key={route.key} style={styles.tab} onTouchEnd={onPress}>
-              <IconComponent color={color} size={26} strokeWidth={2.5} />
+              <IconComponent color={color} size={26} strokeWidth={1.5} />
               <Animated.Text
                 style={[
                   styles.tabLabel,
