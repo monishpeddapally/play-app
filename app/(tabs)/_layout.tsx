@@ -11,20 +11,20 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const translateX = useRef(new Animated.Value(0)).current;
   
-  const TAB_BAR_PADDING = 20;
+  const TAB_BAR_PADDING = 24;
   const TAB_BAR_WIDTH = SCREEN_WIDTH - (TAB_BAR_PADDING * 2);
   const TAB_COUNT = 3;
   const TAB_WIDTH = TAB_BAR_WIDTH / TAB_COUNT;
-  const INDICATOR_MARGIN = 8;
+  const INDICATOR_MARGIN = 6;
   const INDICATOR_WIDTH = TAB_WIDTH - (INDICATOR_MARGIN * 2);
 
   useEffect(() => {
     Animated.spring(translateX, {
       toValue: state.index * TAB_WIDTH + INDICATOR_MARGIN,
       useNativeDriver: true,
-      damping: 12,
-      stiffness: 400,
-      mass: 0.6,
+      damping: 20,
+      stiffness: 180,
+      mass: 1,
     }).start();
   }, [state.index, TAB_WIDTH, translateX]);
 
@@ -33,7 +33,7 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
       style={[
         styles.tabBarContainer,
         {
-          bottom: insets.bottom + 16,
+          bottom: insets.bottom + 12,
           left: TAB_BAR_PADDING,
           right: TAB_BAR_PADDING,
         },
@@ -78,7 +78,7 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
 
           return (
             <View key={route.key} style={styles.tab} onTouchEnd={onPress}>
-              <IconComponent color={color} size={30} strokeWidth={2.5} />
+              <IconComponent color={color} size={26} strokeWidth={2.5} />
               <Animated.Text
                 style={[
                   styles.tabLabel,
@@ -134,8 +134,8 @@ export default function TabLayout() {
 const styles = StyleSheet.create({
   tabBarContainer: {
     position: 'absolute',
-    height: 80,
-    borderRadius: 42,
+    height: 68,
+    borderRadius: 34,
     overflow: 'hidden',
     backgroundColor: '#FFFFFF',
     shadowColor: '#000',
@@ -146,11 +146,11 @@ const styles = StyleSheet.create({
   },
   indicator: {
     position: 'absolute',
-    height: 64,
-    top: 8,
-    borderRadius: 32,
+    height: 56,
+    top: 6,
+    borderRadius: 28,
     overflow: 'hidden',
-    borderWidth: 2,
+    borderWidth: 1,
     borderColor: '#10B981',
     shadowColor: '#10B981',
     shadowOffset: { width: 0, height: 2 },
