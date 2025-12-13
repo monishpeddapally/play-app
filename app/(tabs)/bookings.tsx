@@ -241,13 +241,15 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
   },
   title: {
-    fontSize: 32,
+    fontSize: 34,
     fontWeight: '700',
     color: Colors.light.text,
+    letterSpacing: -0.8,
   },
   subtitle: {
-    fontSize: 16,
+    fontSize: 17,
     color: Colors.light.secondaryText,
+    fontWeight: '500',
     marginTop: 4,
   },
   tabsContainer: {
@@ -302,11 +304,14 @@ const styles = StyleSheet.create({
   },
   bookingCard: {
     backgroundColor: Colors.light.card,
-    borderRadius: 16,
-    padding: 16,
+    borderRadius: 20,
+    padding: 18,
     marginBottom: 16,
-    borderWidth: 1,
-    borderColor: Colors.light.border,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 3,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -314,9 +319,9 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   sportIconContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
+    width: 52,
+    height: 52,
+    borderRadius: 16,
     backgroundColor: Colors.light.background,
     justifyContent: 'center',
     alignItems: 'center',
@@ -341,9 +346,9 @@ const styles = StyleSheet.create({
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
     gap: 4,
   },
   statusText: {
@@ -384,11 +389,10 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   outlineButton: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: Colors.light.border,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: Colors.light.background,
   },
   outlineButtonText: {
     fontSize: 13,
@@ -396,9 +400,9 @@ const styles = StyleSheet.create({
     color: Colors.light.text,
   },
   primaryButton: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 8,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 12,
     backgroundColor: Colors.light.primary,
   },
   primaryButtonText: {
