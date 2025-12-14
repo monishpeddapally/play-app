@@ -35,30 +35,27 @@ export const [UserProvider, useUser] = createContextHook(() => {
         const userData: UserProfile = JSON.parse(storedUser);
         console.log('User loaded from storage:', userData.email);
         
-        try {
-          const freshUser = await getUser(userData.id);
-          if (freshUser) {
-            const profile: UserProfile = {
-              id: freshUser.id,
-              name: freshUser.name,
-              email: freshUser.email,
-              stats: freshUser.stats,
-            };
-            setUser(profile);
-            setIsGuest(false);
-            await AsyncStorage.setItem('user', JSON.stringify(profile));
-          } else {
-            console.log('User not found in DB, clearing local data');
-            await AsyncStorage.removeItem('user');
-            await AsyncStorage.removeItem('isAuthenticated');
-            setUser(null);
-            setIsGuest(true);
-          }
-        } catch (error) {
-          console.error('Error fetching fresh user data:', error);
-          setUser(userData);
-          setIsGuest(false);
-        }
+        // Use cached data, don't block on DB fetch
+        setUser(userData);
+        setIsGuest(false);
+        
+        // Try to refresh from DB in background (non-blocking)
+        getUser(userData.id)
+          .then((freshUser) => {
+            if (freshUser) {
+              const profile: UserProfile = {
+                id: freshUser.id,
+                name: freshUser.name,
+                email: freshUser.email,
+                stats: freshUser.stats || { games: 0, hours: 0, level: 'Beginner' },
+              };
+              setUser(profile);
+              AsyncStorage.setItem('user', JSON.stringify(profile)).catch(console.error);
+            }
+          })
+          .catch((error) => {
+            console.log('Could not refresh user from DB (using cached):', error.message);
+          });
       } else {
         console.log('No stored user found');
         setIsGuest(true);

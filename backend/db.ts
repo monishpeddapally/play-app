@@ -38,16 +38,26 @@ export async function connectDB() {
 export async function query<T = any>(sql: string, vars?: Record<string, any>): Promise<SurrealResponse<T>[]> {
   const cfg = await connectDB();
   
+  let finalSql = sql;
+  if (vars && Object.keys(vars).length > 0) {
+    Object.entries(vars).forEach(([key, value]) => {
+      const replacement = typeof value === 'string' ? `"${value}"` : JSON.stringify(value);
+      finalSql = finalSql.replace(new RegExp(`\\${key}`, 'g'), replacement);
+    });
+  }
+  
+  console.log('Executing SQL:', finalSql.substring(0, 200));
+  
   const response = await fetch(`${cfg.endpoint}/sql`, {
     method: 'POST',
     headers: {
-      'Content-Type': 'application/json',
+      'Content-Type': 'text/plain',
       'Accept': 'application/json',
       'NS': cfg.namespace,
       'DB': cfg.database,
       'Authorization': `Bearer ${cfg.token}`,
     },
-    body: JSON.stringify({ query: sql, vars: vars || {} }),
+    body: finalSql,
   });
 
   if (!response.ok) {
@@ -57,27 +67,15 @@ export async function query<T = any>(sql: string, vars?: Record<string, any>): P
   }
 
   const data = await response.json();
+  console.log('Query result:', JSON.stringify(data).substring(0, 200));
   return data;
 }
 
 export async function initializeDB() {
   try {
-    await query(`
-      DEFINE TABLE users SCHEMAFULL;
-      DEFINE FIELD name ON TABLE users TYPE string;
-      DEFINE FIELD email ON TABLE users TYPE string;
-      DEFINE FIELD password ON TABLE users TYPE string;
-      DEFINE FIELD stats ON TABLE users TYPE object;
-      DEFINE FIELD createdAt ON TABLE users TYPE string;
-      DEFINE INDEX email_idx ON TABLE users COLUMNS email UNIQUE;
-      
-      DEFINE TABLE bookings SCHEMAFULL;
-      DEFINE FIELD userId ON TABLE bookings TYPE string;
-      DEFINE FIELD venueId ON TABLE bookings TYPE string;
-      DEFINE FIELD date ON TABLE bookings TYPE string;
-      DEFINE FIELD timeSlot ON TABLE bookings TYPE string;
-      DEFINE FIELD status ON TABLE bookings TYPE string;
-    `);
+    await query(`DEFINE TABLE IF NOT EXISTS users SCHEMALESS;`);
+    await query(`DEFINE TABLE IF NOT EXISTS bookings SCHEMALESS;`);
+    await query(`DEFINE INDEX IF NOT EXISTS email_idx ON TABLE users COLUMNS email UNIQUE;`);
     console.log('Database tables initialized');
   } catch (error) {
     console.error('Failed to initialize database:', error);
