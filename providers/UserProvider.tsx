@@ -76,10 +76,14 @@ export const [UserProvider, useUser] = createContextHook(() => {
   };
 
   const signUp = async (name: string, email: string, password: string) => {
+    console.log('Starting sign up...');
     setIsAuthenticating(true);
+    
     try {
+      console.log('Creating user with Firebase Auth...');
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       const firebaseUser = userCredential.user;
+      console.log('Firebase user created:', firebaseUser.uid);
       
       const newUser: UserProfile = {
         id: firebaseUser.uid,
@@ -92,13 +96,14 @@ export const [UserProvider, useUser] = createContextHook(() => {
         },
       };
       
+      console.log('Saving user data to Firestore...');
       await setDoc(doc(db, 'users', firebaseUser.uid), newUser);
-      
-      console.log('Sign up successful');
+      console.log('Sign up successful!');
     } catch (error: any) {
-      console.error('Error signing up:', error);
+      console.error('Sign up error:', error.code, error.message);
       throw error;
     } finally {
+      console.log('Resetting auth state');
       setIsAuthenticating(false);
     }
   };

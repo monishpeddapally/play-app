@@ -46,9 +46,11 @@ export default function AuthScreen() {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
       router.back();
-    } catch {
+    } catch (error: any) {
+      console.error('Auth error:', error);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert('Error', isSignUp ? 'Failed to create account' : 'Invalid email or password');
+      const errorMessage = error?.message || (isSignUp ? 'Failed to create account' : 'Invalid email or password');
+      Alert.alert('Error', errorMessage);
     }
   };
 
