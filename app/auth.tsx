@@ -18,6 +18,11 @@ import { LogIn, UserPlus, X } from 'lucide-react-native';
 import Colors from '@/constants/colors';
 import { useUser } from '@/providers/UserProvider';
 
+const isValidEmail = (email: string): boolean => {
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  return emailRegex.test(email);
+};
+
 export default function AuthScreen() {
   const [isSignUp, setIsSignUp] = useState(false);
   const [name, setName] = useState('');
@@ -28,6 +33,11 @@ export default function AuthScreen() {
   const handleAuth = async () => {
     if (!email.trim() || !password.trim()) {
       Alert.alert('Error', 'Please fill in all fields');
+      return;
+    }
+
+    if (!isValidEmail(email.trim())) {
+      Alert.alert('Error', 'Please enter a valid email address');
       return;
     }
 
