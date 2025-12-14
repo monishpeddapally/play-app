@@ -1,14 +1,13 @@
 import { create, findByEmail } from '@/backend/db';
 import { v4 as uuidv4 } from 'uuid';
+import * as Crypto from 'expo-crypto';
 
 async function hashPassword(password: string): Promise<string> {
-  const cryptoImpl = typeof window !== 'undefined' ? window.crypto : (globalThis as any).crypto;
-  const encoder = new TextEncoder();
-  const data = encoder.encode(password);
-  const hashBuffer = await cryptoImpl.subtle.digest('SHA-256', data);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-  return hashHex;
+  const hash = await Crypto.digestStringAsync(
+    Crypto.CryptoDigestAlgorithm.SHA256,
+    password
+  );
+  return hash;
 }
 
 export interface AuthUser {
