@@ -38,12 +38,41 @@ export const [UserProvider, useUser] = createContextHook(() => {
           
           if (userDoc.exists()) {
             const userData = userDoc.data() as UserProfile;
+            console.log('User data loaded:', userData);
             setUser(userData);
             setIsGuest(false);
             await AsyncStorage.setItem('user', JSON.stringify(userData));
+          } else {
+            console.log('User document not found, creating basic profile');
+            const basicUser: UserProfile = {
+              id: firebaseUser.uid,
+              name: firebaseUser.email?.split('@')[0] || 'User',
+              email: firebaseUser.email || '',
+              stats: {
+                games: 0,
+                hours: 0,
+                level: 'Beginner',
+              },
+            };
+            setUser(basicUser);
+            setIsGuest(false);
+            await AsyncStorage.setItem('user', JSON.stringify(basicUser));
           }
         } catch (error) {
           console.error('Error loading user data:', error);
+          const basicUser: UserProfile = {
+            id: firebaseUser.uid,
+            name: firebaseUser.email?.split('@')[0] || 'User',
+            email: firebaseUser.email || '',
+            stats: {
+              games: 0,
+              hours: 0,
+              level: 'Beginner',
+            },
+          };
+          setUser(basicUser);
+          setIsGuest(false);
+          await AsyncStorage.setItem('user', JSON.stringify(basicUser));
         }
       } else {
         const stored = await AsyncStorage.getItem('user');
