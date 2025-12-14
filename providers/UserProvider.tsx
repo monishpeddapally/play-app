@@ -117,7 +117,13 @@ export const [UserProvider, useUser] = createContextHook(() => {
     
     try {
       console.log('Creating Firebase Auth user...');
-      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      const userCredential = await Promise.race([
+        createUserWithEmailAndPassword(auth, email, password),
+        new Promise((_, reject) => 
+          setTimeout(() => reject(new Error('Auth timeout - please check your connection')), 15000)
+        )
+      ]) as any;
+      
       const firebaseUser = userCredential.user;
       console.log('Firebase user created with ID:', firebaseUser.uid);
       
@@ -133,13 +139,18 @@ export const [UserProvider, useUser] = createContextHook(() => {
       };
       
       console.log('Saving user profile to Firestore...');
-      await setDoc(doc(db, 'users', firebaseUser.uid), newUser);
+      await Promise.race([
+        setDoc(doc(db, 'users', firebaseUser.uid), newUser),
+        new Promise((_, reject) => 
+          setTimeout(() => reject(new Error('Firestore timeout - please check your connection')), 15000)
+        )
+      ]);
       console.log('User profile saved successfully!');
-      setIsAuthenticating(false);
     } catch (error: any) {
-      console.error('Sign up error:', error.code, '-', error.message);
-      setIsAuthenticating(false);
+      console.error('Sign up error:', error.code || 'NO_CODE', '-', error.message);
       throw error;
+    } finally {
+      setIsAuthenticating(false);
     }
   };
 
