@@ -41,7 +41,7 @@ export async function registerUser(name: string, email: string, password: string
       hours: 0,
       level: 'Beginner',
     },
-    createdAt: new Date().toISOString(),
+    created_at: new Date().toISOString(),
   };
   
   const user = await create('users', {
