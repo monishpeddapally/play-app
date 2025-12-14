@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import createContextHook from '@nkzw/create-context-hook';
+import { collection, getDocs, addDoc, updateDoc, doc, query, where } from 'firebase/firestore';
 import { Booking } from '@/types';
-import { bookings as mockBookings } from '@/mocks/bookings';
+import { db, auth } from '@/lib/firebase';
 
 export const [BookingsProvider, useBookings] = createContextHook(() => {
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -14,46 +14,67 @@ export const [BookingsProvider, useBookings] = createContextHook(() => {
 
   const loadBookings = async () => {
     try {
-      const stored = await AsyncStorage.getItem('bookings');
-      if (stored) {
-        setBookings(JSON.parse(stored));
-      } else {
-        setBookings(mockBookings);
-        await AsyncStorage.setItem('bookings', JSON.stringify(mockBookings));
+      if (!auth.currentUser) {
+        setBookings([]);
+        setIsLoading(false);
+        return;
       }
+
+      const q = query(collection(db, 'bookings'), where('userId', '==', auth.currentUser.uid));
+      const querySnapshot = await getDocs(q);
+      
+      const loadedBookings: Booking[] = [];
+      querySnapshot.forEach((doc) => {
+        loadedBookings.push({ id: doc.id, ...doc.data() } as Booking);
+      });
+      
+      setBookings(loadedBookings);
     } catch (error) {
       console.error('Error loading bookings:', error);
-      setBookings(mockBookings);
+      setBookings([]);
     } finally {
       setIsLoading(false);
     }
   };
 
-  const saveBookings = async (newBookings: Booking[]) => {
+
+
+  const addBooking = async (booking: Omit<Booking, 'id' | 'status'>) => {
     try {
-      await AsyncStorage.setItem('bookings', JSON.stringify(newBookings));
-      setBookings(newBookings);
+      if (!auth.currentUser) {
+        throw new Error('User must be authenticated');
+      }
+
+      const newBooking = {
+        ...booking,
+        userId: auth.currentUser.uid,
+        status: 'upcoming' as const,
+      };
+      
+      const docRef = await addDoc(collection(db, 'bookings'), newBooking);
+      const bookingWithId: Booking = { id: docRef.id, ...newBooking };
+      
+      setBookings([...bookings, bookingWithId]);
+      return bookingWithId;
     } catch (error) {
-      console.error('Error saving bookings:', error);
+      console.error('Error adding booking:', error);
+      throw error;
     }
   };
 
-  const addBooking = async (booking: Omit<Booking, 'id' | 'status'>) => {
-    const newBooking: Booking = {
-      ...booking,
-      id: Date.now().toString(),
-      status: 'upcoming',
-    };
-    const updatedBookings = [...bookings, newBooking];
-    await saveBookings(updatedBookings);
-    return newBooking;
-  };
-
   const cancelBooking = async (bookingId: string) => {
-    const updatedBookings = bookings.map((booking) =>
-      booking.id === bookingId ? { ...booking, status: 'cancelled' as const } : booking
-    );
-    await saveBookings(updatedBookings);
+    try {
+      await updateDoc(doc(db, 'bookings', bookingId), {
+        status: 'cancelled',
+      });
+      
+      setBookings(bookings.map((booking) =>
+        booking.id === bookingId ? { ...booking, status: 'cancelled' as const } : booking
+      ));
+    } catch (error) {
+      console.error('Error cancelling booking:', error);
+      throw error;
+    }
   };
 
   const rescheduleBooking = async (
@@ -61,10 +82,19 @@ export const [BookingsProvider, useBookings] = createContextHook(() => {
     newDate: string,
     newTime: string
   ) => {
-    const updatedBookings = bookings.map((booking) =>
-      booking.id === bookingId ? { ...booking, date: newDate, time: newTime } : booking
-    );
-    await saveBookings(updatedBookings);
+    try {
+      await updateDoc(doc(db, 'bookings', bookingId), {
+        date: newDate,
+        time: newTime,
+      });
+      
+      setBookings(bookings.map((booking) =>
+        booking.id === bookingId ? { ...booking, date: newDate, time: newTime } : booking
+      ));
+    } catch (error) {
+      console.error('Error rescheduling booking:', error);
+      throw error;
+    }
   };
 
   return {

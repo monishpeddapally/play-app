@@ -1,7 +1,15 @@
 import { useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import createContextHook from '@nkzw/create-context-hook';
-import { trpc } from '@/lib/trpc';
+import { 
+  createUserWithEmailAndPassword, 
+  signInWithEmailAndPassword, 
+  signOut as firebaseSignOut,
+  onAuthStateChanged,
+  User as FirebaseUser 
+} from 'firebase/auth';
+import { doc, setDoc, getDoc } from 'firebase/firestore';
+import { auth, db } from '@/lib/firebase';
 
 export interface UserProfile {
   id: string;
@@ -18,58 +26,80 @@ export const [UserProvider, useUser] = createContextHook(() => {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [isGuest, setIsGuest] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
-
-  const registerMutation = trpc.auth.register.useMutation();
-  const loginMutation = trpc.auth.login.useMutation();
+  const [isAuthenticating, setIsAuthenticating] = useState(false);
 
   useEffect(() => {
-    loadUser();
-  }, []);
-
-  const loadUser = async () => {
-    try {
-      const token = await AsyncStorage.getItem('authToken');
-      if (token) {
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser: FirebaseUser | null) => {
+      console.log('Auth state changed:', firebaseUser?.uid);
+      
+      if (firebaseUser) {
+        try {
+          const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid));
+          
+          if (userDoc.exists()) {
+            const userData = userDoc.data() as UserProfile;
+            setUser(userData);
+            setIsGuest(false);
+            await AsyncStorage.setItem('user', JSON.stringify(userData));
+          }
+        } catch (error) {
+          console.error('Error loading user data:', error);
+        }
+      } else {
         const stored = await AsyncStorage.getItem('user');
         if (stored) {
           setUser(JSON.parse(stored));
-          setIsGuest(false);
+          setIsGuest(true);
+        } else {
+          setUser(null);
+          setIsGuest(true);
         }
       }
-    } catch (error) {
-      console.error('Error loading user:', error);
-    } finally {
+      
       setIsLoading(false);
-    }
-  };
+    });
+
+    return () => unsubscribe();
+  }, []);
 
   const signIn = async (email: string, password: string) => {
+    setIsAuthenticating(true);
     try {
-      const result = await loginMutation.mutateAsync({ email, password });
-      
-      await AsyncStorage.setItem('authToken', result.token);
-      await AsyncStorage.setItem('user', JSON.stringify(result.user));
-      
-      setUser(result.user);
-      setIsGuest(false);
-    } catch (error) {
+      await signInWithEmailAndPassword(auth, email, password);
+      console.log('Sign in successful');
+    } catch (error: any) {
       console.error('Error signing in:', error);
       throw error;
+    } finally {
+      setIsAuthenticating(false);
     }
   };
 
   const signUp = async (name: string, email: string, password: string) => {
+    setIsAuthenticating(true);
     try {
-      const result = await registerMutation.mutateAsync({ name, email, password });
+      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      const firebaseUser = userCredential.user;
       
-      await AsyncStorage.setItem('authToken', result.token);
-      await AsyncStorage.setItem('user', JSON.stringify(result.user));
+      const newUser: UserProfile = {
+        id: firebaseUser.uid,
+        name,
+        email,
+        stats: {
+          games: 0,
+          hours: 0,
+          level: 'Beginner',
+        },
+      };
       
-      setUser(result.user);
-      setIsGuest(false);
-    } catch (error) {
+      await setDoc(doc(db, 'users', firebaseUser.uid), newUser);
+      
+      console.log('Sign up successful');
+    } catch (error: any) {
       console.error('Error signing up:', error);
       throw error;
+    } finally {
+      setIsAuthenticating(false);
     }
   };
 
@@ -80,7 +110,7 @@ export const [UserProvider, useUser] = createContextHook(() => {
 
   const signOut = async () => {
     try {
-      await AsyncStorage.removeItem('authToken');
+      await firebaseSignOut(auth);
       await AsyncStorage.removeItem('user');
       setUser(null);
       setIsGuest(true);
@@ -90,10 +120,11 @@ export const [UserProvider, useUser] = createContextHook(() => {
   };
 
   const updateProfile = async (updates: Partial<UserProfile>) => {
-    if (!user) return;
+    if (!user || !auth.currentUser) return;
     
     try {
       const updatedUser = { ...user, ...updates };
+      await setDoc(doc(db, 'users', auth.currentUser.uid), updatedUser);
       await AsyncStorage.setItem('user', JSON.stringify(updatedUser));
       setUser(updatedUser);
     } catch (error) {
@@ -107,7 +138,7 @@ export const [UserProvider, useUser] = createContextHook(() => {
     isGuest,
     isSignedIn: !isGuest && user !== null,
     isLoading,
-    isAuthenticating: registerMutation.isPending || loginMutation.isPending,
+    isAuthenticating,
     signIn,
     signUp,
     signOut,
