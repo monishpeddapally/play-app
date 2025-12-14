@@ -7,9 +7,22 @@ import { initializeDB } from "./db";
 
 const app = new Hono();
 
-initializeDB().catch(console.error);
+let dbInitialized = false;
 
 app.use("*", cors());
+
+app.use("*", async (c, next) => {
+  if (!dbInitialized) {
+    try {
+      await initializeDB();
+      dbInitialized = true;
+      console.log('Database initialized on first request');
+    } catch (error) {
+      console.error('DB init error:', error);
+    }
+  }
+  return next();
+});
 
 app.use(
   "/trpc/*",
@@ -21,7 +34,17 @@ app.use(
 );
 
 app.get("/", (c) => {
-  return c.json({ status: "ok", message: "API is running" });
+  return c.json({ status: "ok", message: "API is running", dbInitialized });
+});
+
+app.get("/init", async (c) => {
+  try {
+    await initializeDB();
+    dbInitialized = true;
+    return c.json({ status: "ok", message: "Database initialized" });
+  } catch (error: any) {
+    return c.json({ status: "error", message: error.message }, 500);
+  }
 });
 
 export default app;

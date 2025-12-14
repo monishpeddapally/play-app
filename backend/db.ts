@@ -73,12 +73,22 @@ export async function query<T = any>(sql: string, vars?: Record<string, any>): P
 
 export async function initializeDB() {
   try {
-    await query(`DEFINE TABLE IF NOT EXISTS users SCHEMALESS;`);
-    await query(`DEFINE TABLE IF NOT EXISTS bookings SCHEMALESS;`);
-    await query(`DEFINE INDEX IF NOT EXISTS email_idx ON TABLE users COLUMNS email UNIQUE;`);
-    console.log('Database tables initialized');
+    console.log('Starting database initialization...');
+    
+    // Create tables with single query for better reliability
+    const initQuery = `
+      DEFINE TABLE IF NOT EXISTS users SCHEMALESS;
+      DEFINE TABLE IF NOT EXISTS bookings SCHEMALESS;
+      DEFINE INDEX IF NOT EXISTS email_idx ON TABLE users COLUMNS email UNIQUE;
+    `;
+    
+    const result = await query(initQuery);
+    console.log('Database initialization result:', JSON.stringify(result));
+    console.log('Database tables initialized successfully');
+    return true;
   } catch (error) {
     console.error('Failed to initialize database:', error);
+    throw error;
   }
 }
 
