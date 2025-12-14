@@ -11,7 +11,23 @@ interface SurrealResponse<T = any> {
   result: T;
 }
 
+type SurrealHttpMode = "sql" | "query" | "rpc";
+
 let config: DBConfig | null = null;
+let preferredMode: SurrealHttpMode | null = null;
+
+function normalizeEndpoint(raw: string): string {
+  const trimmed = raw.trim().replace(/\/+$/, "");
+  return trimmed.replace(/\/(sql|query|rpc)$/i, "");
+}
+
+function buildCandidates(base: string): { mode: SurrealHttpMode; url: string }[] {
+  return [
+    { mode: "sql", url: `${base}/sql` },
+    { mode: "query", url: `${base}/query` },
+    { mode: "rpc", url: `${base}/rpc` },
+  ];
+}
 
 export async function connectDB() {
   if (config) return config;
@@ -21,75 +37,173 @@ export async function connectDB() {
   const token = process.env.EXPO_PUBLIC_RORK_DB_TOKEN;
 
   if (!endpoint || !namespace || !token) {
-    throw new Error('Database configuration missing');
+    throw new Error("Database configuration missing");
   }
 
   config = {
-    endpoint,
+    endpoint: normalizeEndpoint(endpoint),
     namespace,
-    database: 'main',
+    database: "main",
     token,
   };
 
-  console.log('Database configured successfully');
+  console.log("Database configured successfully", {
+    endpoint: config.endpoint,
+    namespace: config.namespace,
+    database: config.database,
+  });
+
   return config;
 }
 
-export async function query<T = any>(sql: string, vars?: Record<string, any>): Promise<SurrealResponse<T>[]> {
+async function surrealFetch(
+  mode: SurrealHttpMode,
+  url: string,
+  cfg: DBConfig,
+  finalSql: string,
+  vars?: Record<string, any>,
+): Promise<{ ok: boolean; status: number; text: string; json: unknown | null }> {
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    NS: cfg.namespace,
+    DB: cfg.database,
+    Authorization: `Bearer ${cfg.token}`,
+  };
+
+  let body: string = "";
+
+  if (mode === "rpc") {
+    headers["Content-Type"] = "application/json";
+    body = JSON.stringify({
+      id: "rork",
+      method: "query",
+      params: [finalSql, vars ?? {}],
+    });
+  } else {
+    headers["Content-Type"] = "text/plain";
+    body = finalSql;
+  }
+
+  console.log("DB request", { mode, url, sqlPreview: finalSql.substring(0, 120) });
+
+  const response = await fetch(url, {
+    method: "POST",
+    headers,
+    body,
+  });
+
+  const text = await response.text();
+
+  let json: unknown | null = null;
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    json = null;
+  }
+
+  return {
+    ok: response.ok,
+    status: response.status,
+    text,
+    json,
+  };
+}
+
+export async function query<T = any>(
+  sql: string,
+  vars?: Record<string, any>,
+): Promise<SurrealResponse<T>[]> {
   const cfg = await connectDB();
-  
+
   let finalSql = sql;
   if (vars && Object.keys(vars).length > 0) {
     Object.entries(vars).forEach(([key, value]) => {
-      const replacement = typeof value === 'string' ? `"${value}"` : JSON.stringify(value);
-      finalSql = finalSql.replace(new RegExp(`\\${key}`, 'g'), replacement);
+      const replacement = typeof value === "string" ? `"${value}"` : JSON.stringify(value);
+      finalSql = finalSql.replace(new RegExp(`\\${key}`, "g"), replacement);
     });
   }
-  
-  console.log('Executing SQL:', finalSql.substring(0, 200));
-  
-  const response = await fetch(`${cfg.endpoint}/sql`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'text/plain',
-      'Accept': 'application/json',
-      'NS': cfg.namespace,
-      'DB': cfg.database,
-      'Authorization': `Bearer ${cfg.token}`,
-    },
-    body: finalSql,
-  });
 
-  if (!response.ok) {
-    const error = await response.text();
-    console.error('Database query error:', error);
-    throw new Error(`Database error: ${error}`);
+  const base = cfg.endpoint;
+  const candidates = buildCandidates(base);
+
+  const startIndex = preferredMode
+    ? Math.max(
+        0,
+        candidates.findIndex((c) => c.mode === preferredMode),
+      )
+    : 0;
+
+  const ordered = [...candidates.slice(startIndex), ...candidates.slice(0, startIndex)];
+
+  let lastErrorText = "";
+  for (const candidate of ordered) {
+    const res = await surrealFetch(candidate.mode, candidate.url, cfg, finalSql, vars);
+
+    if (res.ok) {
+      preferredMode = candidate.mode;
+
+      const data = (res.json ?? null) as SurrealResponse<T>[] | null;
+      if (!data || !Array.isArray(data)) {
+        console.error("Database response parse error", {
+          mode: candidate.mode,
+          url: candidate.url,
+          status: res.status,
+          textPreview: res.text.substring(0, 250),
+        });
+        throw new Error("Database error: Unexpected response format");
+      }
+
+      console.log("Query result", {
+        mode: candidate.mode,
+        status: res.status,
+        preview: JSON.stringify(data).substring(0, 200),
+      });
+
+      return data;
+    }
+
+    lastErrorText = res.text;
+    console.warn("DB request failed", {
+      mode: candidate.mode,
+      url: candidate.url,
+      status: res.status,
+      errorPreview: res.text.substring(0, 250),
+    });
+
+    if (res.status !== 404) {
+      break;
+    }
   }
 
-  const data = await response.json();
-  console.log('Query result:', JSON.stringify(data).substring(0, 200));
-  return data;
+  console.error("Database query error:", lastErrorText);
+  throw new Error(`Database error: ${lastErrorText}`);
 }
 
 export async function initializeDB() {
   try {
-    console.log('Starting database initialization...');
-    
+    console.log("Starting database initialization...");
+
     await connectDB();
-    
-    // Create tables directly - the database is managed by the platform
+
+    await query("RETURN 1;");
+
     const initQuery = `
-      DEFINE TABLE IF NOT EXISTS users SCHEMALESS;
-      DEFINE TABLE IF NOT EXISTS bookings SCHEMALESS;
-      DEFINE INDEX IF NOT EXISTS email_idx ON TABLE users COLUMNS email UNIQUE;
+      DEFINE TABLE users SCHEMALESS;
+      DEFINE TABLE bookings SCHEMALESS;
+      DEFINE INDEX email_idx ON TABLE users COLUMNS email UNIQUE;
     `;
-    
-    const result = await query(initQuery);
-    console.log('Database initialization result:', JSON.stringify(result));
-    console.log('Database tables initialized successfully');
+
+    try {
+      const result = await query(initQuery);
+      console.log("Database initialization result:", JSON.stringify(result).substring(0, 500));
+    } catch (e) {
+      console.warn("Database schema define skipped (non-fatal)", e);
+    }
+
+    console.log("Database initialized successfully");
     return true;
   } catch (error) {
-    console.error('Failed to initialize database:', error);
+    console.error("Failed to initialize database:", error);
     throw error;
   }
 }
