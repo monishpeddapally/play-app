@@ -1,6 +1,11 @@
-import { create, findByEmail } from '@/backend/db';
+import { create, findByEmail, getSupabase } from '@/backend/db';
 import { v4 as uuidv4 } from 'uuid';
 import * as Crypto from 'expo-crypto';
+import * as AuthSession from 'expo-auth-session';
+import * as WebBrowser from 'expo-web-browser';
+
+
+WebBrowser.maybeCompleteAuthSession();
 
 async function hashPassword(password: string): Promise<string> {
   const hash = await Crypto.digestStringAsync(
@@ -77,5 +82,167 @@ export async function loginUser(email: string, password: string): Promise<AuthUs
     name: user.name,
     email: user.email,
     stats: user.stats,
+  };
+}
+
+export async function signInWithGoogle(): Promise<AuthUser> {
+  console.log('Starting Google sign in...');
+  
+  const supabase = getSupabase();
+  const redirectUrl = AuthSession.makeRedirectUri({
+    scheme: 'expo',
+    path: 'auth/callback',
+  });
+  
+  console.log('Redirect URL:', redirectUrl);
+  
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      redirectTo: redirectUrl,
+      skipBrowserRedirect: true,
+    },
+  });
+  
+  if (error) {
+    console.error('Google OAuth error:', error);
+    throw new Error(error.message);
+  }
+  
+  if (!data.url) {
+    throw new Error('No OAuth URL returned');
+  }
+  
+  console.log('Opening OAuth URL...');
+  const result = await WebBrowser.openAuthSessionAsync(data.url, redirectUrl);
+  
+  if (result.type !== 'success') {
+    throw new Error('Authentication cancelled');
+  }
+  
+  const url = new URL(result.url);
+  const params = new URLSearchParams(url.hash.substring(1));
+  const accessToken = params.get('access_token');
+  const refreshToken = params.get('refresh_token');
+  
+  if (!accessToken) {
+    throw new Error('No access token returned');
+  }
+  
+  const { data: sessionData, error: sessionError } = await supabase.auth.setSession({
+    access_token: accessToken,
+    refresh_token: refreshToken || '',
+  });
+  
+  if (sessionError) {
+    console.error('Session error:', sessionError);
+    throw new Error(sessionError.message);
+  }
+  
+  const supabaseUser = sessionData.user;
+  if (!supabaseUser) {
+    throw new Error('No user data returned');
+  }
+  
+  return await getOrCreateOAuthUser(supabaseUser);
+}
+
+export async function signInWithApple(): Promise<AuthUser> {
+  console.log('Starting Apple sign in...');
+  
+  const supabase = getSupabase();
+  const redirectUrl = AuthSession.makeRedirectUri({
+    scheme: 'expo',
+    path: 'auth/callback',
+  });
+  
+  console.log('Redirect URL:', redirectUrl);
+  
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: 'apple',
+    options: {
+      redirectTo: redirectUrl,
+      skipBrowserRedirect: true,
+    },
+  });
+  
+  if (error) {
+    console.error('Apple OAuth error:', error);
+    throw new Error(error.message);
+  }
+  
+  if (!data.url) {
+    throw new Error('No OAuth URL returned');
+  }
+  
+  console.log('Opening OAuth URL...');
+  const result = await WebBrowser.openAuthSessionAsync(data.url, redirectUrl);
+  
+  if (result.type !== 'success') {
+    throw new Error('Authentication cancelled');
+  }
+  
+  const url = new URL(result.url);
+  const params = new URLSearchParams(url.hash.substring(1));
+  const accessToken = params.get('access_token');
+  const refreshToken = params.get('refresh_token');
+  
+  if (!accessToken) {
+    throw new Error('No access token returned');
+  }
+  
+  const { data: sessionData, error: sessionError } = await supabase.auth.setSession({
+    access_token: accessToken,
+    refresh_token: refreshToken || '',
+  });
+  
+  if (sessionError) {
+    console.error('Session error:', sessionError);
+    throw new Error(sessionError.message);
+  }
+  
+  const supabaseUser = sessionData.user;
+  if (!supabaseUser) {
+    throw new Error('No user data returned');
+  }
+  
+  return await getOrCreateOAuthUser(supabaseUser);
+}
+
+async function getOrCreateOAuthUser(supabaseUser: any): Promise<AuthUser> {
+  console.log('Getting or creating OAuth user:', supabaseUser.email);
+  
+  let user = await findByEmail(supabaseUser.email);
+  
+  if (!user) {
+    console.log('Creating new user from OAuth...');
+    const name = supabaseUser.user_metadata?.full_name || 
+                 supabaseUser.user_metadata?.name || 
+                 supabaseUser.email?.split('@')[0] || 
+                 'User';
+    
+    const userData = {
+      id: supabaseUser.id,
+      name,
+      email: supabaseUser.email,
+      password: '',
+      stats: {
+        games: 0,
+        hours: 0,
+        level: 'Beginner',
+      },
+      oauth_provider: supabaseUser.app_metadata?.provider || 'oauth',
+      created_at: new Date().toISOString(),
+    };
+    
+    user = await create('users', userData);
+    console.log('OAuth user created:', user);
+  }
+  
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    stats: user.stats || { games: 0, hours: 0, level: 'Beginner' },
   };
 }

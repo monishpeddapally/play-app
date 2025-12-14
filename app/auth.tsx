@@ -13,7 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { LogIn, UserPlus, X } from 'lucide-react-native';
+import { LogIn, UserPlus, X, Chrome, Apple } from 'lucide-react-native';
 
 import Colors from '@/constants/colors';
 import { useUser } from '@/providers/UserProvider';
@@ -24,7 +24,7 @@ export default function AuthScreen() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const { signIn, signUp, isAuthenticating } = useUser();
+  const { signIn, signUp, signInWithOAuth, isAuthenticating } = useUser();
   const [emailValidation, setEmailValidation] = useState<EmailValidationResult | null>(null);
   const [emailTouched, setEmailTouched] = useState(false);
 
@@ -202,6 +202,56 @@ export default function AuthScreen() {
                 </Text>
               </TouchableOpacity>
             </View>
+
+            <View style={styles.dividerContainer}>
+              <View style={styles.dividerLine} />
+              <Text style={styles.dividerText}>or continue with</Text>
+              <View style={styles.dividerLine} />
+            </View>
+
+            <View style={styles.socialButtonsContainer}>
+              <TouchableOpacity
+                style={styles.socialButton}
+                onPress={async () => {
+                  try {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                    await signInWithOAuth('google');
+                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                    router.back();
+                  } catch (error: any) {
+                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+                    if (error.message !== 'Authentication cancelled') {
+                      Alert.alert('Error', error.message || 'Failed to sign in with Google');
+                    }
+                  }
+                }}
+                disabled={isAuthenticating}
+              >
+                <Chrome color="#4285F4" size={22} />
+                <Text style={styles.socialButtonText}>Google</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.socialButton, styles.appleButton]}
+                onPress={async () => {
+                  try {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                    await signInWithOAuth('apple');
+                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                    router.back();
+                  } catch (error: any) {
+                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+                    if (error.message !== 'Authentication cancelled') {
+                      Alert.alert('Error', error.message || 'Failed to sign in with Apple');
+                    }
+                  }
+                }}
+                disabled={isAuthenticating}
+              >
+                <Apple color="#FFFFFF" size={22} />
+                <Text style={[styles.socialButtonText, styles.appleButtonText]}>Apple</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -355,5 +405,56 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
     color: Colors.light.primary,
+  },
+  dividerContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 24,
+    marginBottom: 4,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: Colors.light.border,
+  },
+  dividerText: {
+    fontSize: 13,
+    color: Colors.light.secondaryText,
+    paddingHorizontal: 16,
+    fontWeight: '500',
+  },
+  socialButtonsContainer: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 12,
+  },
+  socialButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    backgroundColor: Colors.light.card,
+    paddingVertical: 16,
+    borderRadius: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    elevation: 2,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+  },
+  appleButton: {
+    backgroundColor: '#000000',
+    borderColor: '#000000',
+  },
+  socialButtonText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: Colors.light.text,
+  },
+  appleButtonText: {
+    color: '#FFFFFF',
   },
 });

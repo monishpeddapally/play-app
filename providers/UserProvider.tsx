@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import createContextHook from '@nkzw/create-context-hook';
-import { registerUser, loginUser } from '@/lib/auth';
+import { registerUser, loginUser, signInWithGoogle, signInWithApple } from '@/lib/auth';
 import { getUser, updateUser as dbUpdateUser } from '@/backend/db';
 
 export interface UserProfile {
@@ -144,6 +144,35 @@ export const [UserProvider, useUser] = createContextHook(() => {
     }
   };
 
+  const signInWithOAuth = async (provider: 'google' | 'apple') => {
+    setIsAuthenticating(true);
+    try {
+      console.log(`Signing in with ${provider}...`);
+      const authUser = provider === 'google' 
+        ? await signInWithGoogle() 
+        : await signInWithApple();
+      
+      console.log('OAuth sign in successful, user ID:', authUser.id);
+      
+      const userProfile: UserProfile = {
+        id: authUser.id,
+        name: authUser.name,
+        email: authUser.email,
+        stats: authUser.stats,
+      };
+      
+      setUser(userProfile);
+      setIsGuest(false);
+      await AsyncStorage.setItem('user', JSON.stringify(userProfile));
+      await AsyncStorage.setItem('isAuthenticated', 'true');
+    } catch (error: any) {
+      console.error(`${provider} sign in error:`, error.message);
+      throw error;
+    } finally {
+      setIsAuthenticating(false);
+    }
+  };
+
   const updateProfile = async (updates: Partial<UserProfile>) => {
     if (!user) {
       console.log('Cannot update profile: no user');
@@ -177,6 +206,7 @@ export const [UserProvider, useUser] = createContextHook(() => {
     isAuthenticating,
     signIn,
     signUp,
+    signInWithOAuth,
     signOut,
     continueAsGuest,
     updateProfile,
