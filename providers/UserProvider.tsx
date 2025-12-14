@@ -103,6 +103,7 @@ export const [UserProvider, useUser] = createContextHook(() => {
       console.log('Signing in with email:', email);
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
       console.log('Sign in successful, user ID:', userCredential.user.uid);
+      setIsAuthenticating(false);
     } catch (error: any) {
       console.error('Sign in error:', error.code, error.message);
       setIsAuthenticating(false);
@@ -134,6 +135,7 @@ export const [UserProvider, useUser] = createContextHook(() => {
       console.log('Saving user profile to Firestore...');
       await setDoc(doc(db, 'users', firebaseUser.uid), newUser);
       console.log('User profile saved successfully!');
+      setIsAuthenticating(false);
     } catch (error: any) {
       console.error('Sign up error:', error.code, '-', error.message);
       setIsAuthenticating(false);

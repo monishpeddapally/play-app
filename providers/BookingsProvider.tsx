@@ -3,24 +3,31 @@ import createContextHook from '@nkzw/create-context-hook';
 import { collection, getDocs, addDoc, updateDoc, doc, query, where } from 'firebase/firestore';
 import { Booking } from '@/types';
 import { db, auth } from '@/lib/firebase';
+import { onAuthStateChanged } from 'firebase/auth';
 
 export const [BookingsProvider, useBookings] = createContextHook(() => {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    loadBookings();
-  }, []);
-
-  const loadBookings = async () => {
-    try {
-      if (!auth.currentUser) {
+    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+      console.log('BookingsProvider: Auth state changed, user:', user?.uid || 'null');
+      if (user) {
+        loadBookings(user.uid);
+      } else {
+        console.log('BookingsProvider: No user, clearing bookings');
         setBookings([]);
         setIsLoading(false);
-        return;
       }
+    });
 
-      const q = query(collection(db, 'bookings'), where('userId', '==', auth.currentUser.uid));
+    return () => unsubscribeAuth();
+  }, []);
+
+  const loadBookings = async (userId: string) => {
+    try {
+      console.log('BookingsProvider: Loading bookings for user:', userId);
+      const q = query(collection(db, 'bookings'), where('userId', '==', userId));
       const querySnapshot = await getDocs(q);
       
       const loadedBookings: Booking[] = [];
@@ -28,6 +35,7 @@ export const [BookingsProvider, useBookings] = createContextHook(() => {
         loadedBookings.push({ id: doc.id, ...doc.data() } as Booking);
       });
       
+      console.log('BookingsProvider: Loaded bookings:', loadedBookings.length);
       setBookings(loadedBookings);
     } catch (error) {
       console.error('Error loading bookings:', error);
