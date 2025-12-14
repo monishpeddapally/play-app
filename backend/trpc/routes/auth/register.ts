@@ -1,9 +1,7 @@
 import { z } from "zod";
 import { publicProcedure } from "../../create-context";
 import { TRPCError } from "@trpc/server";
-import { auth, db } from "@/lib/firebase";
-import { createUserWithEmailAndPassword } from "firebase/auth";
-import { doc, setDoc } from "firebase/firestore";
+import { registerUser } from "@/lib/auth";
 
 export const registerProcedure = publicProcedure
   .input(
@@ -17,44 +15,22 @@ export const registerProcedure = publicProcedure
     console.log("Register attempt:", input.email);
 
     try {
-      const userCredential = await createUserWithEmailAndPassword(
-        auth,
-        input.email,
-        input.password
-      );
-
-      const user = userCredential.user;
-
-      const userData = {
-        name: input.name,
-        email: input.email,
-        stats: {
-          games: 0,
-          hours: 0,
-          level: "Beginner",
-        },
-        createdAt: new Date().toISOString(),
-      };
-
-      await setDoc(doc(db, "users", user.uid), userData);
+      const user = await registerUser(input.name, input.email, input.password);
 
       console.log("User registered:", input.email);
 
-      const token = await user.getIdToken();
-
       return {
-        token,
         user: {
-          id: user.uid,
-          name: userData.name,
-          email: userData.email,
-          stats: userData.stats,
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          stats: user.stats,
         },
       };
     } catch (error: any) {
       console.error("Registration error:", error);
 
-      if (error.code === "auth/email-already-in-use") {
+      if (error.message === "User already exists") {
         throw new TRPCError({
           code: "CONFLICT",
           message: "User already exists",

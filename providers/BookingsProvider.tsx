@@ -1,39 +1,29 @@
 import { useState, useEffect } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import createContextHook from '@nkzw/create-context-hook';
-import { collection, getDocs, addDoc, updateDoc, doc, query, where } from 'firebase/firestore';
 import { Booking } from '@/types';
-import { db, auth } from '@/lib/firebase';
-import { onAuthStateChanged } from 'firebase/auth';
+import { useUser } from './UserProvider';
 
 export const [BookingsProvider, useBookings] = createContextHook(() => {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const { user, isSignedIn } = useUser();
 
   useEffect(() => {
-    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
-      console.log('BookingsProvider: Auth state changed, user:', user?.uid || 'null');
-      if (user) {
-        loadBookings(user.uid);
-      } else {
-        console.log('BookingsProvider: No user, clearing bookings');
-        setBookings([]);
-        setIsLoading(false);
-      }
-    });
-
-    return () => unsubscribeAuth();
-  }, []);
+    if (isSignedIn && user) {
+      loadBookings(user.id);
+    } else {
+      console.log('BookingsProvider: No user, clearing bookings');
+      setBookings([]);
+      setIsLoading(false);
+    }
+  }, [isSignedIn, user]);
 
   const loadBookings = async (userId: string) => {
     try {
       console.log('BookingsProvider: Loading bookings for user:', userId);
-      const q = query(collection(db, 'bookings'), where('userId', '==', userId));
-      const querySnapshot = await getDocs(q);
-      
-      const loadedBookings: Booking[] = [];
-      querySnapshot.forEach((doc) => {
-        loadedBookings.push({ id: doc.id, ...doc.data() } as Booking);
-      });
+      const stored = await AsyncStorage.getItem(`bookings_${userId}`);
+      const loadedBookings: Booking[] = stored ? JSON.parse(stored) : [];
       
       console.log('BookingsProvider: Loaded bookings:', loadedBookings.length);
       setBookings(loadedBookings);
@@ -45,25 +35,32 @@ export const [BookingsProvider, useBookings] = createContextHook(() => {
     }
   };
 
-
-
-  const addBooking = async (booking: Omit<Booking, 'id' | 'status'>) => {
+  const saveBookings = async (newBookings: Booking[]) => {
+    if (!user) return;
     try {
-      if (!auth.currentUser) {
+      await AsyncStorage.setItem(`bookings_${user.id}`, JSON.stringify(newBookings));
+      setBookings(newBookings);
+    } catch (error) {
+      console.error('Error saving bookings:', error);
+    }
+  };
+
+  const addBooking = async (booking: Omit<Booking, 'id' | 'status' | 'userId'>) => {
+    try {
+      if (!user) {
         throw new Error('User must be authenticated');
       }
 
-      const newBooking = {
+      const newBooking: Booking = {
         ...booking,
-        userId: auth.currentUser.uid,
+        id: `booking_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+        userId: user.id,
         status: 'upcoming' as const,
       };
       
-      const docRef = await addDoc(collection(db, 'bookings'), newBooking);
-      const bookingWithId: Booking = { id: docRef.id, ...newBooking };
-      
-      setBookings([...bookings, bookingWithId]);
-      return bookingWithId;
+      const updatedBookings = [...bookings, newBooking];
+      await saveBookings(updatedBookings);
+      return newBooking;
     } catch (error) {
       console.error('Error adding booking:', error);
       throw error;
@@ -72,13 +69,10 @@ export const [BookingsProvider, useBookings] = createContextHook(() => {
 
   const cancelBooking = async (bookingId: string) => {
     try {
-      await updateDoc(doc(db, 'bookings', bookingId), {
-        status: 'cancelled',
-      });
-      
-      setBookings(bookings.map((booking) =>
+      const updatedBookings = bookings.map((booking) =>
         booking.id === bookingId ? { ...booking, status: 'cancelled' as const } : booking
-      ));
+      );
+      await saveBookings(updatedBookings);
     } catch (error) {
       console.error('Error cancelling booking:', error);
       throw error;
@@ -91,14 +85,10 @@ export const [BookingsProvider, useBookings] = createContextHook(() => {
     newTime: string
   ) => {
     try {
-      await updateDoc(doc(db, 'bookings', bookingId), {
-        date: newDate,
-        time: newTime,
-      });
-      
-      setBookings(bookings.map((booking) =>
+      const updatedBookings = bookings.map((booking) =>
         booking.id === bookingId ? { ...booking, date: newDate, time: newTime } : booking
-      ));
+      );
+      await saveBookings(updatedBookings);
     } catch (error) {
       console.error('Error rescheduling booking:', error);
       throw error;

@@ -8,6 +8,7 @@ import { BookingsProvider } from "@/providers/BookingsProvider";
 import { ActivitiesProvider } from "@/providers/ActivitiesProvider";
 import { UserProvider } from "@/providers/UserProvider";
 import { trpc, trpcClient } from "@/lib/trpc";
+import { initializeDB } from "@/backend/db";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -41,6 +42,17 @@ export default function RootLayout() {
   const fadeAnim = React.useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
+    const initialize = async () => {
+      try {
+        console.log('Initializing database...');
+        await initializeDB();
+        console.log('Database initialized successfully');
+      } catch (error) {
+        console.error('Database initialization error:', error);
+      }
+    };
+
+    initialize();
     SplashScreen.hideAsync();
     
     Animated.sequence([

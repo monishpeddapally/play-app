@@ -33,6 +33,7 @@ export interface Activity {
 
 export interface Booking {
   id: string;
+  userId: string;
   venueName: string;
   sport: string;
   date: string;

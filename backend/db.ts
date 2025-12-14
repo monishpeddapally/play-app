@@ -68,6 +68,7 @@ export async function initializeDB() {
       DEFINE FIELD email ON TABLE users TYPE string;
       DEFINE FIELD password ON TABLE users TYPE string;
       DEFINE FIELD stats ON TABLE users TYPE object;
+      DEFINE FIELD createdAt ON TABLE users TYPE string;
       DEFINE INDEX email_idx ON TABLE users COLUMNS email UNIQUE;
       
       DEFINE TABLE bookings SCHEMAFULL;
@@ -105,6 +106,56 @@ export async function create<T = any>(table: string, data: Record<string, any>):
   const firstResult = results[0];
   if (!firstResult?.result || !Array.isArray(firstResult.result) || firstResult.result.length === 0) {
     throw new Error('Failed to create record');
+  }
+  
+  return firstResult.result[0];
+}
+
+export async function findByEmail(email: string): Promise<any> {
+  const sql = `SELECT * FROM users WHERE email = "${email.replace(/"/g, '\\"')}";`;
+  const results = await query(sql);
+  
+  const firstResult = results[0];
+  if (!firstResult?.result || !Array.isArray(firstResult.result) || firstResult.result.length === 0) {
+    return null;
+  }
+  
+  return firstResult.result[0];
+}
+
+export async function updateUser(userId: string, data: Record<string, any>): Promise<any> {
+  const keys = Object.keys(data);
+  const values = keys.map(key => {
+    const value = data[key];
+    if (typeof value === 'string') {
+      return `${key} = "${value.replace(/"/g, '\\"')}"`;
+    } else if (typeof value === 'object') {
+      return `${key} = ${JSON.stringify(value)}`;
+    } else {
+      return `${key} = ${value}`;
+    }
+  }).join(', ');
+  
+  const sql = `UPDATE ${userId} SET ${values};`;
+  console.log('Updating user:', sql);
+  
+  const results = await query(sql);
+  const firstResult = results[0];
+  
+  if (!firstResult?.result || !Array.isArray(firstResult.result) || firstResult.result.length === 0) {
+    throw new Error('Failed to update user');
+  }
+  
+  return firstResult.result[0];
+}
+
+export async function getUser(userId: string): Promise<any> {
+  const sql = `SELECT * FROM ${userId};`;
+  const results = await query(sql);
+  
+  const firstResult = results[0];
+  if (!firstResult?.result || !Array.isArray(firstResult.result) || firstResult.result.length === 0) {
+    return null;
   }
   
   return firstResult.result[0];

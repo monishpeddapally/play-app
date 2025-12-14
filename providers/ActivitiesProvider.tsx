@@ -1,57 +1,37 @@
 import { useState, useEffect } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import createContextHook from '@nkzw/create-context-hook';
 import { Activity } from '@/types';
 import { activities as mockActivities } from '@/mocks/activities';
-import { collection, getDocs, doc, getDoc, updateDoc } from 'firebase/firestore';
-import { db, auth } from '@/lib/firebase';
-import { onAuthStateChanged } from 'firebase/auth';
+import { useUser } from './UserProvider';
 
 export const [ActivitiesProvider, useActivities] = createContextHook(() => {
-  const [activities, setActivities] = useState<Activity[]>([]);
+  const [activities, setActivities] = useState<Activity[]>(mockActivities);
   const [joinedActivities, setJoinedActivities] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const { user, isSignedIn } = useUser();
 
   useEffect(() => {
-    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
-      console.log('ActivitiesProvider: Auth state changed, user:', user?.uid || 'null');
-      if (user) {
-        loadActivities(user.uid);
-      } else {
-        console.log('ActivitiesProvider: No user, loading mock activities');
-        setActivities(mockActivities);
-        setJoinedActivities([]);
-        setIsLoading(false);
-      }
-    });
-
-    return () => unsubscribeAuth();
-  }, []);
+    if (isSignedIn && user) {
+      loadActivities(user.id);
+    } else {
+      console.log('ActivitiesProvider: No user, loading mock activities');
+      setActivities(mockActivities);
+      setJoinedActivities([]);
+      setIsLoading(false);
+    }
+  }, [isSignedIn, user]);
 
   const loadActivities = async (userId: string) => {
     try {
       console.log('ActivitiesProvider: Loading activities for user:', userId);
       
-      const activitiesSnapshot = await getDocs(collection(db, 'activities'));
+      setActivities(mockActivities);
       
-      if (activitiesSnapshot.empty) {
-        console.log('ActivitiesProvider: No activities in Firestore, using mock data');
-        setActivities(mockActivities);
-      } else {
-        const loadedActivities: Activity[] = [];
-        activitiesSnapshot.forEach((doc) => {
-          loadedActivities.push({ id: doc.id, ...doc.data() } as Activity);
-        });
-        console.log('ActivitiesProvider: Loaded activities:', loadedActivities.length);
-        setActivities(loadedActivities);
-      }
-      
-      const userDoc = await getDoc(doc(db, 'users', userId));
-      if (userDoc.exists() && userDoc.data().joinedActivities) {
-        setJoinedActivities(userDoc.data().joinedActivities);
-        console.log('ActivitiesProvider: Loaded joined activities:', userDoc.data().joinedActivities.length);
-      } else {
-        setJoinedActivities([]);
-      }
+      const stored = await AsyncStorage.getItem(`joinedActivities_${userId}`);
+      const joined = stored ? JSON.parse(stored) : [];
+      setJoinedActivities(joined);
+      console.log('ActivitiesProvider: Loaded joined activities:', joined.length);
     } catch (error) {
       console.error('Error loading activities:', error);
       setActivities(mockActivities);
@@ -63,14 +43,12 @@ export const [ActivitiesProvider, useActivities] = createContextHook(() => {
 
   const saveJoinedActivities = async (joined: string[]) => {
     try {
-      if (!auth.currentUser) {
+      if (!user) {
         console.log('ActivitiesProvider: Cannot save joined activities, no user');
         return;
       }
       
-      await updateDoc(doc(db, 'users', auth.currentUser.uid), {
-        joinedActivities: joined,
-      });
+      await AsyncStorage.setItem(`joinedActivities_${user.id}`, JSON.stringify(joined));
       setJoinedActivities(joined);
       console.log('ActivitiesProvider: Saved joined activities:', joined.length);
     } catch (error) {
@@ -80,7 +58,7 @@ export const [ActivitiesProvider, useActivities] = createContextHook(() => {
   };
 
   const joinActivity = async (activityId: string) => {
-    if (!auth.currentUser) {
+    if (!user) {
       throw new Error('User must be authenticated to join activities');
     }
 
@@ -92,10 +70,6 @@ export const [ActivitiesProvider, useActivities] = createContextHook(() => {
     }
 
     try {
-      await updateDoc(doc(db, 'activities', activityId), {
-        currentPlayers: activity.currentPlayers + 1,
-      });
-
       const updatedActivities = activities.map((a) =>
         a.id === activityId ? { ...a, currentPlayers: a.currentPlayers + 1 } : a
       );
@@ -110,7 +84,7 @@ export const [ActivitiesProvider, useActivities] = createContextHook(() => {
   };
 
   const leaveActivity = async (activityId: string) => {
-    if (!auth.currentUser) {
+    if (!user) {
       throw new Error('User must be authenticated');
     }
 
@@ -118,10 +92,6 @@ export const [ActivitiesProvider, useActivities] = createContextHook(() => {
     if (!activity) return;
 
     try {
-      await updateDoc(doc(db, 'activities', activityId), {
-        currentPlayers: Math.max(0, activity.currentPlayers - 1),
-      });
-
       const updatedActivities = activities.map((a) =>
         a.id === activityId
           ? { ...a, currentPlayers: Math.max(0, a.currentPlayers - 1) }

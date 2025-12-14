@@ -1,15 +1,8 @@
 import { useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import createContextHook from '@nkzw/create-context-hook';
-import { 
-  createUserWithEmailAndPassword, 
-  signInWithEmailAndPassword, 
-  signOut as firebaseSignOut,
-  onAuthStateChanged,
-  User as FirebaseUser 
-} from 'firebase/auth';
-import { doc, setDoc, getDoc } from 'firebase/firestore';
-import { auth, db } from '@/lib/firebase';
+import { registerUser, loginUser } from '@/lib/auth';
+import { getUser, updateUser as dbUpdateUser } from '@/backend/db';
 
 export interface UserProfile {
   id: string;
@@ -29,85 +22,78 @@ export const [UserProvider, useUser] = createContextHook(() => {
   const [isAuthenticating, setIsAuthenticating] = useState(false);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser: FirebaseUser | null) => {
-      console.log('Auth state changed:', firebaseUser?.uid || 'null');
+    loadUser();
+  }, []);
+
+  const loadUser = async () => {
+    try {
+      console.log('Loading user from storage...');
+      const storedUser = await AsyncStorage.getItem('user');
+      const isAuthenticated = await AsyncStorage.getItem('isAuthenticated');
       
-      if (firebaseUser) {
-        console.log('Firebase user found, loading profile...');
+      if (storedUser && isAuthenticated === 'true') {
+        const userData: UserProfile = JSON.parse(storedUser);
+        console.log('User loaded from storage:', userData.email);
+        
         try {
-          const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid));
-          
-          if (userDoc.exists()) {
-            const userData = userDoc.data();
-            const userProfile: UserProfile = {
-              id: firebaseUser.uid,
-              name: userData.name,
-              email: userData.email,
-              stats: userData.stats,
+          const freshUser = await getUser(userData.id);
+          if (freshUser) {
+            const profile: UserProfile = {
+              id: freshUser.id,
+              name: freshUser.name,
+              email: freshUser.email,
+              stats: freshUser.stats,
             };
-            console.log('User profile loaded:', userProfile);
-            setUser(userProfile);
+            setUser(profile);
             setIsGuest(false);
-            await AsyncStorage.setItem('user', JSON.stringify(userProfile));
-            await AsyncStorage.setItem('isAuthenticated', 'true');
+            await AsyncStorage.setItem('user', JSON.stringify(profile));
           } else {
-            console.log('User document not found in Firestore');
-            const basicUser: UserProfile = {
-              id: firebaseUser.uid,
-              name: firebaseUser.email?.split('@')[0] || 'User',
-              email: firebaseUser.email || '',
-              stats: {
-                games: 0,
-                hours: 0,
-                level: 'Beginner',
-              },
-            };
-            setUser(basicUser);
-            setIsGuest(false);
-            await AsyncStorage.setItem('user', JSON.stringify(basicUser));
-            await AsyncStorage.setItem('isAuthenticated', 'true');
+            console.log('User not found in DB, clearing local data');
+            await AsyncStorage.removeItem('user');
+            await AsyncStorage.removeItem('isAuthenticated');
+            setUser(null);
+            setIsGuest(true);
           }
         } catch (error) {
-          console.error('Error loading user data from Firestore:', error);
-          const basicUser: UserProfile = {
-            id: firebaseUser.uid,
-            name: firebaseUser.email?.split('@')[0] || 'User',
-            email: firebaseUser.email || '',
-            stats: {
-              games: 0,
-              hours: 0,
-              level: 'Beginner',
-            },
-          };
-          setUser(basicUser);
+          console.error('Error fetching fresh user data:', error);
+          setUser(userData);
           setIsGuest(false);
-          await AsyncStorage.setItem('user', JSON.stringify(basicUser));
-          await AsyncStorage.setItem('isAuthenticated', 'true');
         }
       } else {
-        console.log('No Firebase user, checking local storage...');
-        await AsyncStorage.removeItem('isAuthenticated');
-        setUser(null);
+        console.log('No stored user found');
         setIsGuest(true);
       }
-      
+    } catch (error) {
+      console.error('Error loading user:', error);
+      setIsGuest(true);
+    } finally {
       setIsLoading(false);
-    });
-
-    return () => unsubscribe();
-  }, []);
+    }
+  };
 
   const signIn = async (email: string, password: string) => {
     setIsAuthenticating(true);
     try {
       console.log('Signing in with email:', email);
-      const userCredential = await signInWithEmailAndPassword(auth, email, password);
-      console.log('Sign in successful, user ID:', userCredential.user.uid);
-      setIsAuthenticating(false);
+      const authUser = await loginUser(email, password);
+      console.log('Sign in successful, user ID:', authUser.id);
+      
+      const userProfile: UserProfile = {
+        id: authUser.id,
+        name: authUser.name,
+        email: authUser.email,
+        stats: authUser.stats,
+      };
+      
+      setUser(userProfile);
+      setIsGuest(false);
+      await AsyncStorage.setItem('user', JSON.stringify(userProfile));
+      await AsyncStorage.setItem('isAuthenticated', 'true');
     } catch (error: any) {
-      console.error('Sign in error:', error.code, error.message);
-      setIsAuthenticating(false);
+      console.error('Sign in error:', error.message);
       throw error;
+    } finally {
+      setIsAuthenticating(false);
     }
   };
 
@@ -116,38 +102,24 @@ export const [UserProvider, useUser] = createContextHook(() => {
     setIsAuthenticating(true);
     
     try {
-      console.log('Creating Firebase Auth user...');
-      const userCredential = await Promise.race([
-        createUserWithEmailAndPassword(auth, email, password),
-        new Promise((_, reject) => 
-          setTimeout(() => reject(new Error('Auth timeout - please check your connection')), 15000)
-        )
-      ]) as any;
+      console.log('Creating user account...');
+      const authUser = await registerUser(name, email, password);
+      console.log('User account created with ID:', authUser.id);
       
-      const firebaseUser = userCredential.user;
-      console.log('Firebase user created with ID:', firebaseUser.uid);
-      
-      const newUser = {
-        name,
-        email,
-        stats: {
-          games: 0,
-          hours: 0,
-          level: 'Beginner',
-        },
-        createdAt: new Date().toISOString(),
+      const userProfile: UserProfile = {
+        id: authUser.id,
+        name: authUser.name,
+        email: authUser.email,
+        stats: authUser.stats,
       };
       
-      console.log('Saving user profile to Firestore...');
-      await Promise.race([
-        setDoc(doc(db, 'users', firebaseUser.uid), newUser),
-        new Promise((_, reject) => 
-          setTimeout(() => reject(new Error('Firestore timeout - please check your connection')), 15000)
-        )
-      ]);
+      setUser(userProfile);
+      setIsGuest(false);
+      await AsyncStorage.setItem('user', JSON.stringify(userProfile));
+      await AsyncStorage.setItem('isAuthenticated', 'true');
       console.log('User profile saved successfully!');
     } catch (error: any) {
-      console.error('Sign up error:', error.code || 'NO_CODE', '-', error.message);
+      console.error('Sign up error:', error.message);
       throw error;
     } finally {
       setIsAuthenticating(false);
@@ -164,7 +136,6 @@ export const [UserProvider, useUser] = createContextHook(() => {
   const signOut = async () => {
     try {
       console.log('Signing out...');
-      await firebaseSignOut(auth);
       await AsyncStorage.removeItem('user');
       await AsyncStorage.removeItem('isAuthenticated');
       setUser(null);
@@ -177,19 +148,21 @@ export const [UserProvider, useUser] = createContextHook(() => {
   };
 
   const updateProfile = async (updates: Partial<UserProfile>) => {
-    if (!user || !auth.currentUser) {
-      console.log('Cannot update profile: no user or not authenticated');
+    if (!user) {
+      console.log('Cannot update profile: no user');
       return;
     }
     
     try {
       console.log('Updating profile:', updates);
       const updatedUser = { ...user, ...updates };
-      await setDoc(doc(db, 'users', auth.currentUser.uid), {
+      
+      await dbUpdateUser(user.id, {
         name: updatedUser.name,
         email: updatedUser.email,
         stats: updatedUser.stats,
       });
+      
       await AsyncStorage.setItem('user', JSON.stringify(updatedUser));
       setUser(updatedUser);
       console.log('Profile updated successfully');
