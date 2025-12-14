@@ -39,7 +39,7 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
         },
       ]}
     >
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255, 255, 255, 0.85)' }]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255, 255, 255, 0.5)' }]} />
       
       <Animated.View
         style={[
@@ -50,7 +50,7 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
           },
         ]}
       >
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(232, 245, 241, 0.7)' }]} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(232, 245, 241, 0.5)' }]} />
       </Animated.View>
 
       <View style={styles.tabsRow}>
@@ -137,7 +137,7 @@ const styles = StyleSheet.create({
     height: 68,
     borderRadius: 34,
     overflow: 'hidden',
-    backgroundColor: 'rgba(255, 255, 255, 0.85)',
+    backgroundColor: 'rgba(255, 255, 255, 0.5)',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.08,
