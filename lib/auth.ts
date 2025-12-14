@@ -1,4 +1,5 @@
 import { create, findByEmail } from '@/backend/db';
+import { v4 as uuidv4 } from 'uuid';
 
 async function hashPassword(password: string): Promise<string> {
   const cryptoImpl = typeof window !== 'undefined' ? window.crypto : (globalThis as any).crypto;
@@ -43,7 +44,10 @@ export async function registerUser(name: string, email: string, password: string
     createdAt: new Date().toISOString(),
   };
   
-  const user = await create('users', userData);
+  const user = await create('users', {
+    id: uuidv4(),
+    ...userData,
+  });
   console.log('User created:', user);
   
   return {
