@@ -750,6 +750,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: Colors.light.border,
     gap: 16,
+    opacity: 0.95,
   },
   footerInfo: {
     flex: 1,

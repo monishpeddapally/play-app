@@ -454,6 +454,7 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     borderRadius: 12,
     alignItems: 'center',
+    opacity: 0.95,
   },
   createButtonText: {
     fontSize: 16,
