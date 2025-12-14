@@ -231,7 +231,17 @@ export default function ProfileScreen() {
           })}
         </View>
 
-        {!isGuest && (
+        {isGuest ? (
+          <TouchableOpacity
+            style={styles.signInButton}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.push('/auth');
+            }}
+          >
+            <Text style={styles.signInText}>Sign In</Text>
+          </TouchableOpacity>
+        ) : (
           <TouchableOpacity
             style={styles.logoutButton}
             onPress={() => {
@@ -403,6 +413,23 @@ const styles = StyleSheet.create({
   menuSubtitle: {
     fontSize: 13,
     color: Colors.light.secondaryText,
+  },
+  signInButton: {
+    marginHorizontal: 20,
+    backgroundColor: Colors.light.primary,
+    paddingVertical: 16,
+    borderRadius: 16,
+    alignItems: 'center',
+    shadowColor: Colors.light.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 10,
+    elevation: 4,
+  },
+  signInText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
   logoutButton: {
     marginHorizontal: 20,
