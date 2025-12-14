@@ -38,25 +38,16 @@ export async function connectDB() {
 export async function query<T = any>(sql: string, vars?: Record<string, any>): Promise<SurrealResponse<T>[]> {
   const cfg = await connectDB();
   
-  let processedSql = sql;
-  if (vars) {
-    for (const [key, value] of Object.entries(vars)) {
-      const placeholder = `${key}`;
-      const jsonValue = JSON.stringify(value);
-      processedSql = processedSql.replace(new RegExp(`\\${placeholder}`, 'g'), jsonValue);
-    }
-  }
-  
   const response = await fetch(`${cfg.endpoint}/sql`, {
     method: 'POST',
     headers: {
-      'Content-Type': 'text/plain',
+      'Content-Type': 'application/json',
       'Accept': 'application/json',
       'NS': cfg.namespace,
       'DB': cfg.database,
       'Authorization': `Bearer ${cfg.token}`,
     },
-    body: processedSql,
+    body: JSON.stringify({ query: sql, vars: vars || {} }),
   });
 
   if (!response.ok) {
@@ -72,19 +63,19 @@ export async function query<T = any>(sql: string, vars?: Record<string, any>): P
 export async function initializeDB() {
   try {
     await query(`
-      DEFINE TABLE IF NOT EXISTS users SCHEMAFULL;
-      DEFINE FIELD IF NOT EXISTS name ON TABLE users TYPE string;
-      DEFINE FIELD IF NOT EXISTS email ON TABLE users TYPE string;
-      DEFINE FIELD IF NOT EXISTS password ON TABLE users TYPE string;
-      DEFINE FIELD IF NOT EXISTS stats ON TABLE users TYPE object;
-      DEFINE INDEX IF NOT EXISTS email_idx ON TABLE users COLUMNS email UNIQUE;
+      DEFINE TABLE users SCHEMAFULL;
+      DEFINE FIELD name ON TABLE users TYPE string;
+      DEFINE FIELD email ON TABLE users TYPE string;
+      DEFINE FIELD password ON TABLE users TYPE string;
+      DEFINE FIELD stats ON TABLE users TYPE object;
+      DEFINE INDEX email_idx ON TABLE users COLUMNS email UNIQUE;
       
-      DEFINE TABLE IF NOT EXISTS bookings SCHEMAFULL;
-      DEFINE FIELD IF NOT EXISTS userId ON TABLE bookings TYPE string;
-      DEFINE FIELD IF NOT EXISTS venueId ON TABLE bookings TYPE string;
-      DEFINE FIELD IF NOT EXISTS date ON TABLE bookings TYPE string;
-      DEFINE FIELD IF NOT EXISTS timeSlot ON TABLE bookings TYPE string;
-      DEFINE FIELD IF NOT EXISTS status ON TABLE bookings TYPE string;
+      DEFINE TABLE bookings SCHEMAFULL;
+      DEFINE FIELD userId ON TABLE bookings TYPE string;
+      DEFINE FIELD venueId ON TABLE bookings TYPE string;
+      DEFINE FIELD date ON TABLE bookings TYPE string;
+      DEFINE FIELD timeSlot ON TABLE bookings TYPE string;
+      DEFINE FIELD status ON TABLE bookings TYPE string;
     `);
     console.log('Database tables initialized');
   } catch (error) {
