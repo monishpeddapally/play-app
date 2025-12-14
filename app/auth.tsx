@@ -17,11 +17,7 @@ import { LogIn, UserPlus, X } from 'lucide-react-native';
 
 import Colors from '@/constants/colors';
 import { useUser } from '@/providers/UserProvider';
-
-const isValidEmail = (email: string): boolean => {
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  return emailRegex.test(email);
-};
+import { validateEmail, EmailValidationResult } from '@/utils/emailValidation';
 
 export default function AuthScreen() {
   const [isSignUp, setIsSignUp] = useState(false);
@@ -29,6 +25,8 @@ export default function AuthScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const { signIn, signUp, isAuthenticating } = useUser();
+  const [emailValidation, setEmailValidation] = useState<EmailValidationResult | null>(null);
+  const [emailTouched, setEmailTouched] = useState(false);
 
   const handleAuth = async () => {
     if (!email.trim() || !password.trim()) {
@@ -36,8 +34,9 @@ export default function AuthScreen() {
       return;
     }
 
-    if (!isValidEmail(email.trim())) {
-      Alert.alert('Error', 'Please enter a valid email address');
+    const validation = validateEmail(email.trim());
+    if (!validation.isValid) {
+      Alert.alert('Invalid Email', validation.error || 'Please enter a valid email address');
       return;
     }
 
@@ -116,15 +115,43 @@ export default function AuthScreen() {
             <View style={styles.inputContainer}>
               <Text style={styles.inputLabel}>Email</Text>
               <TextInput
-                style={styles.input}
+                style={[
+                  styles.input,
+                  emailTouched && emailValidation && !emailValidation.isValid && styles.inputError,
+                  emailTouched && emailValidation?.isValid && styles.inputSuccess,
+                ]}
                 value={email}
-                onChangeText={setEmail}
+                onChangeText={(text) => {
+                  setEmail(text);
+                  if (text.trim()) {
+                    setEmailValidation(validateEmail(text.trim()));
+                  } else {
+                    setEmailValidation(null);
+                  }
+                }}
+                onBlur={() => setEmailTouched(true)}
                 placeholder="Enter your email"
                 placeholderTextColor={Colors.light.secondaryText}
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoCorrect={false}
               />
+              {emailTouched && emailValidation && !emailValidation.isValid && (
+                <Text style={styles.errorText}>{emailValidation.error}</Text>
+              )}
+              {emailValidation?.suggestion && (
+                <TouchableOpacity
+                  onPress={() => {
+                    setEmail(emailValidation.suggestion!);
+                    setEmailValidation(validateEmail(emailValidation.suggestion!));
+                  }}
+                >
+                  <Text style={styles.suggestionText}>Tap to use: {emailValidation.suggestion}</Text>
+                </TouchableOpacity>
+              )}
+              {emailTouched && emailValidation?.isValid && (
+                <Text style={styles.successText}>Email looks good!</Text>
+              )}
             </View>
 
             <View style={styles.inputContainer}>
@@ -166,6 +193,8 @@ export default function AuthScreen() {
                   setName('');
                   setEmail('');
                   setPassword('');
+                  setEmailValidation(null);
+                  setEmailTouched(false);
                 }}
               >
                 <Text style={styles.switchLink}>
@@ -261,6 +290,35 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.06,
     shadowRadius: 6,
     elevation: 2,
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  inputError: {
+    borderColor: '#FF3B30',
+    backgroundColor: '#FFF5F5',
+  },
+  inputSuccess: {
+    borderColor: '#34C759',
+    backgroundColor: '#F0FFF4',
+  },
+  errorText: {
+    fontSize: 13,
+    color: '#FF3B30',
+    marginTop: 6,
+    fontWeight: '500',
+  },
+  successText: {
+    fontSize: 13,
+    color: '#34C759',
+    marginTop: 6,
+    fontWeight: '500',
+  },
+  suggestionText: {
+    fontSize: 13,
+    color: Colors.light.primary,
+    marginTop: 6,
+    fontWeight: '600',
+    textDecorationLine: 'underline',
   },
   authButton: {
     backgroundColor: Colors.light.primary,

@@ -26,6 +26,7 @@ import * as Haptics from 'expo-haptics';
 
 import Colors from '@/constants/colors';
 import { useUser } from '@/providers/UserProvider';
+import { validateEmail, EmailValidationResult } from '@/utils/emailValidation';
 import { router } from 'expo-router';
 
 export default function ProfileScreen() {
@@ -33,11 +34,8 @@ export default function ProfileScreen() {
   const [isEditing, setIsEditing] = useState(false);
   const [name, setName] = useState(user?.name || '');
   const [email, setEmail] = useState(user?.email || '');
-
-  const validateEmail = (email: string) => {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    return emailRegex.test(email);
-  };
+  const [emailValidation, setEmailValidation] = useState<EmailValidationResult | null>(null);
+  const [emailTouched, setEmailTouched] = useState(false);
 
   const handleSave = async () => {
     if (!name.trim() || !email.trim()) {
@@ -45,8 +43,9 @@ export default function ProfileScreen() {
       return;
     }
 
-    if (!validateEmail(email.trim())) {
-      Alert.alert('Invalid Email', 'Please enter a valid email address');
+    const validation = validateEmail(email.trim());
+    if (!validation.isValid) {
+      Alert.alert('Invalid Email', validation.error || 'Please enter a valid email address');
       return;
     }
 
@@ -63,6 +62,8 @@ export default function ProfileScreen() {
   const handleCancel = () => {
     setName(user?.name || '');
     setEmail(user?.email || '');
+    setEmailValidation(null);
+    setEmailTouched(false);
     setIsEditing(false);
   };
 
@@ -172,14 +173,42 @@ export default function ProfileScreen() {
               <View style={styles.inputContainer}>
                 <Text style={styles.inputLabel}>Email</Text>
                 <TextInput
-                  style={styles.input}
+                  style={[
+                    styles.input,
+                    emailTouched && emailValidation && !emailValidation.isValid && styles.inputError,
+                    emailTouched && emailValidation?.isValid && styles.inputSuccess,
+                  ]}
                   value={email}
-                  onChangeText={setEmail}
+                  onChangeText={(text) => {
+                    setEmail(text);
+                    if (text.trim()) {
+                      setEmailValidation(validateEmail(text.trim()));
+                    } else {
+                      setEmailValidation(null);
+                    }
+                  }}
+                  onBlur={() => setEmailTouched(true)}
                   placeholder="Enter your email"
                   placeholderTextColor={Colors.light.secondaryText}
                   keyboardType="email-address"
                   autoCapitalize="none"
                 />
+                {emailTouched && emailValidation && !emailValidation.isValid && (
+                  <Text style={styles.errorText}>{emailValidation.error}</Text>
+                )}
+                {emailValidation?.suggestion && (
+                  <TouchableOpacity
+                    onPress={() => {
+                      setEmail(emailValidation.suggestion!);
+                      setEmailValidation(validateEmail(emailValidation.suggestion!));
+                    }}
+                  >
+                    <Text style={styles.suggestionText}>Tap to use: {emailValidation.suggestion}</Text>
+                  </TouchableOpacity>
+                )}
+                {emailTouched && emailValidation?.isValid && (
+                  <Text style={styles.successText}>Email looks good!</Text>
+                )}
               </View>
               <View style={styles.editActions}>
                 <TouchableOpacity
@@ -487,6 +516,35 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.06,
     shadowRadius: 6,
     elevation: 2,
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  inputError: {
+    borderColor: '#FF3B30',
+    backgroundColor: '#FFF5F5',
+  },
+  inputSuccess: {
+    borderColor: '#34C759',
+    backgroundColor: '#F0FFF4',
+  },
+  errorText: {
+    fontSize: 13,
+    color: '#FF3B30',
+    marginTop: 6,
+    fontWeight: '500',
+  },
+  successText: {
+    fontSize: 13,
+    color: '#34C759',
+    marginTop: 6,
+    fontWeight: '500',
+  },
+  suggestionText: {
+    fontSize: 13,
+    color: Colors.light.primary,
+    marginTop: 6,
+    fontWeight: '600',
+    textDecorationLine: 'underline',
   },
   editActions: {
     flexDirection: 'row',
