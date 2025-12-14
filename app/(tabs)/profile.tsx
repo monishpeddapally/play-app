@@ -187,6 +187,18 @@ export default function ProfileScreen() {
             <>
               <Text style={styles.name}>{isGuest ? 'Guest User' : user?.name}</Text>
               <Text style={styles.email}>{isGuest ? 'Sign in to save your data' : user?.email}</Text>
+              
+              {isGuest && (
+                <TouchableOpacity
+                  style={styles.signInButton}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    router.push('/auth');
+                  }}
+                >
+                  <Text style={styles.signInText}>Sign In</Text>
+                </TouchableOpacity>
+              )}
             </>
           )}
         </View>
@@ -231,17 +243,7 @@ export default function ProfileScreen() {
           })}
         </View>
 
-        {isGuest ? (
-          <TouchableOpacity
-            style={styles.signInButton}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              router.push('/auth');
-            }}
-          >
-            <Text style={styles.signInText}>Sign In</Text>
-          </TouchableOpacity>
-        ) : (
+        {!isGuest && (
           <TouchableOpacity
             style={styles.logoutButton}
             onPress={() => {
@@ -415,9 +417,10 @@ const styles = StyleSheet.create({
     color: Colors.light.secondaryText,
   },
   signInButton: {
-    marginHorizontal: 20,
+    marginTop: 16,
     backgroundColor: Colors.light.primary,
     paddingVertical: 16,
+    paddingHorizontal: 40,
     borderRadius: 16,
     alignItems: 'center',
     shadowColor: Colors.light.primary,
