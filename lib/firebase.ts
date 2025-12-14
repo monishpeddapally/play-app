@@ -1,6 +1,7 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import { getAuth, Auth } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
+import { initializeFirestore, getFirestore, Firestore, CACHE_SIZE_UNLIMITED } from 'firebase/firestore';
+import { Platform } from 'react-native';
 
 const firebaseConfig = {
   apiKey: "AIzaSyACgS6R0diAEiTHdA5VdAxcHliBkU2vSUQ",
@@ -11,8 +12,22 @@ const firebaseConfig = {
   appId: "1:255162633360:web:fc5767764044bb980adc15",
 };
 
-const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
+let app;
+let db: Firestore;
+
+if (getApps().length === 0) {
+  app = initializeApp(firebaseConfig);
+  
+  db = initializeFirestore(app, {
+    cacheSizeBytes: Platform.OS === 'web' ? CACHE_SIZE_UNLIMITED : 40000000,
+    experimentalForceLongPolling: Platform.OS === 'web',
+    ignoreUndefinedProperties: true,
+  });
+} else {
+  app = getApp();
+  db = getFirestore(app);
+}
+
 const auth: Auth = getAuth(app);
-const db = getFirestore(app);
 
 export { auth, db };
