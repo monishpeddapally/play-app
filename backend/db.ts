@@ -75,7 +75,30 @@ export async function initializeDB() {
   try {
     console.log('Starting database initialization...');
     
-    // Create tables with single query for better reliability
+    const cfg = await connectDB();
+    
+    // First, define the database itself at the namespace level
+    const defineDbResponse = await fetch(`${cfg.endpoint}/sql`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'text/plain',
+        'Accept': 'application/json',
+        'NS': cfg.namespace,
+        'Authorization': `Bearer ${cfg.token}`,
+      },
+      body: `DEFINE DATABASE IF NOT EXISTS ${cfg.database};`,
+    });
+    
+    if (!defineDbResponse.ok) {
+      const error = await defineDbResponse.text();
+      console.error('Failed to define database:', error);
+      throw new Error(`Failed to define database: ${error}`);
+    }
+    
+    const defineDbResult = await defineDbResponse.json();
+    console.log('Database defined:', JSON.stringify(defineDbResult));
+    
+    // Now create tables within the database
     const initQuery = `
       DEFINE TABLE IF NOT EXISTS users SCHEMALESS;
       DEFINE TABLE IF NOT EXISTS bookings SCHEMALESS;
