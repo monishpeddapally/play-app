@@ -1,29 +1,26 @@
 import { protectedProcedure } from "../../create-context";
 import { TRPCError } from "@trpc/server";
-import { query } from "@/backend/db";
+import { db } from "@/lib/firebase";
+import { doc, getDoc } from "firebase/firestore";
 
 export const meProcedure = protectedProcedure.query(async ({ ctx }) => {
   console.log("Get me for user:", ctx.user.email);
 
-  const result = await query<any[]>(
-    "SELECT * FROM users WHERE email = $email",
-    { email: ctx.user.email }
-  );
+  const userDoc = await getDoc(doc(db, "users", ctx.user.userId));
 
-  const users = result[0]?.result;
-  if (!users || !Array.isArray(users) || users.length === 0) {
+  if (!userDoc.exists()) {
     throw new TRPCError({
       code: "NOT_FOUND",
       message: "User not found",
     });
   }
 
-  const user = users[0];
+  const userData = userDoc.data();
 
   return {
-    id: String(user.id),
-    name: String(user.name),
-    email: String(user.email),
-    stats: user.stats as { games: number; hours: number; level: string },
+    id: ctx.user.userId,
+    name: userData.name,
+    email: userData.email,
+    stats: userData.stats as { games: number; hours: number; level: string },
   };
 });

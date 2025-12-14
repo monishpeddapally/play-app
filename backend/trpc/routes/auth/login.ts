@@ -1,11 +1,9 @@
 import { z } from "zod";
-import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
 import { publicProcedure } from "../../create-context";
 import { TRPCError } from "@trpc/server";
-import { query } from "@/backend/db";
-
-const JWT_SECRET = process.env.JWT_SECRET || "your-secret-key-change-in-production";
+import { auth, db } from "@/lib/firebase";
+import { signInWithEmailAndPassword } from "firebase/auth";
+import { doc, getDoc } from "firebase/firestore";
 
 export const loginProcedure = publicProcedure
   .input(
@@ -17,46 +15,52 @@ export const loginProcedure = publicProcedure
   .mutation(async ({ input }) => {
     console.log("Login attempt:", input.email);
 
-    const result = await query<any[]>(
-      "SELECT * FROM users WHERE email = $email",
-      { email: input.email }
-    );
+    try {
+      const userCredential = await signInWithEmailAndPassword(
+        auth,
+        input.email,
+        input.password
+      );
 
-    const users = result[0]?.result;
+      const user = userCredential.user;
 
-    if (!users || !Array.isArray(users) || users.length === 0) {
+      const userDoc = await getDoc(doc(db, "users", user.uid));
+
+      if (!userDoc.exists()) {
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "User data not found",
+        });
+      }
+
+      const userData = userDoc.data();
+
+      console.log("Login successful:", input.email);
+
+      const token = await user.getIdToken();
+
+      return {
+        token,
+        user: {
+          id: user.uid,
+          name: userData.name,
+          email: userData.email,
+          stats: userData.stats as { games: number; hours: number; level: string },
+        },
+      };
+    } catch (error: any) {
+      console.error("Login error:", error);
+
+      if (error.code === "auth/invalid-credential" || error.code === "auth/wrong-password" || error.code === "auth/user-not-found") {
+        throw new TRPCError({
+          code: "UNAUTHORIZED",
+          message: "Invalid email or password",
+        });
+      }
+
       throw new TRPCError({
-        code: "UNAUTHORIZED",
-        message: "Invalid email or password",
+        code: "INTERNAL_SERVER_ERROR",
+        message: error.message || "Login failed",
       });
     }
-
-    const user = users[0];
-
-    const isValidPassword = await bcrypt.compare(input.password, user.password);
-
-    if (!isValidPassword) {
-      throw new TRPCError({
-        code: "UNAUTHORIZED",
-        message: "Invalid email or password",
-      });
-    }
-
-    console.log("Login successful:", input.email);
-
-    const token = jwt.sign(
-      { userId: user.id, email: user.email },
-      JWT_SECRET,
-      { expiresIn: "30d" }
-    );
-
-    return {
-      token,
-      user: {
-        id: String(user.id),
-        name: String(user.name),
-        email: String(user.email),
-        stats: user.stats as { games: number; hours: number; level: string },
-      },
-    };
   });
