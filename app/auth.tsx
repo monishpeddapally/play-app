@@ -227,8 +227,7 @@ export default function AuthScreen() {
                 }}
                 disabled={isAuthenticating}
               >
-                <Chrome color="#4285F4" size={22} />
-                <Text style={styles.socialButtonText}>Google</Text>
+                <Chrome color="#4285F4" size={24} />
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -248,8 +247,7 @@ export default function AuthScreen() {
                 }}
                 disabled={isAuthenticating}
               >
-                <Apple color="#FFFFFF" size={22} />
-                <Text style={[styles.socialButtonText, styles.appleButtonText]}>Apple</Text>
+                <Apple color="#FFFFFF" size={24} />
               </TouchableOpacity>
             </View>
           </View>
@@ -433,9 +431,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
     backgroundColor: Colors.light.card,
-    paddingVertical: 16,
+    paddingVertical: 18,
     borderRadius: 16,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
