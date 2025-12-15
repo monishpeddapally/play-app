@@ -169,3 +169,37 @@ export async function getUserBookings(userId: string): Promise<any[]> {
   
   return data || [];
 }
+
+export async function query(
+  table: string, 
+  filters: { field: string; operator: string; value: any }[]
+): Promise<any[]> {
+  const client = getSupabase();
+  
+  console.log(`Querying ${table} with filters:`, filters);
+  
+  let queryBuilder = client.from(table).select('*');
+  
+  for (const filter of filters) {
+    if (filter.operator === '=') {
+      queryBuilder = queryBuilder.eq(filter.field, filter.value);
+    } else if (filter.operator === '>') {
+      queryBuilder = queryBuilder.gt(filter.field, filter.value);
+    } else if (filter.operator === '<') {
+      queryBuilder = queryBuilder.lt(filter.field, filter.value);
+    } else if (filter.operator === '>=') {
+      queryBuilder = queryBuilder.gte(filter.field, filter.value);
+    } else if (filter.operator === '<=') {
+      queryBuilder = queryBuilder.lte(filter.field, filter.value);
+    }
+  }
+  
+  const { data, error } = await queryBuilder;
+  
+  if (error) {
+    console.error('Query error:', error);
+    throw new Error(`Failed to query ${table}: ${error.message}`);
+  }
+  
+  return data || [];
+}

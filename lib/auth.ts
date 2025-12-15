@@ -1,5 +1,4 @@
-import { create, findByEmail, getSupabase } from '@/backend/db';
-import { v4 as uuidv4 } from 'uuid';
+import { create, findByEmail, getSupabase, query } from '@/backend/db';
 import * as Crypto from 'expo-crypto';
 import * as AuthSession from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
@@ -48,8 +47,13 @@ export async function registerUser(name: string, email: string, password: string
     created_at: new Date().toISOString(),
   };
   
+  const userId = await Crypto.digestStringAsync(
+    Crypto.CryptoDigestAlgorithm.SHA256,
+    email + Date.now().toString()
+  );
+  
   const user = await create('users', {
-    id: uuidv4(),
+    id: userId,
     ...userData,
   });
   console.log('User created:', user);
@@ -209,6 +213,47 @@ export async function signInWithApple(): Promise<AuthUser> {
   return await getOrCreateOAuthUser(supabaseUser);
 }
 
+export async function signInWithPhoneNumber(phoneNumber: string): Promise<void> {
+  console.log('Sending OTP to:', phoneNumber);
+  
+  const supabase = getSupabase();
+  
+  const { error } = await supabase.auth.signInWithOtp({
+    phone: phoneNumber,
+  });
+  
+  if (error) {
+    console.error('OTP send error:', error);
+    throw new Error(error.message);
+  }
+  
+  console.log('OTP sent successfully');
+}
+
+export async function verifyPhoneOtp(phoneNumber: string, token: string): Promise<AuthUser> {
+  console.log('Verifying OTP for:', phoneNumber);
+  
+  const supabase = getSupabase();
+  
+  const { data, error } = await supabase.auth.verifyOtp({
+    phone: phoneNumber,
+    token,
+    type: 'sms',
+  });
+  
+  if (error) {
+    console.error('OTP verification error:', error);
+    throw new Error(error.message);
+  }
+  
+  const supabaseUser = data.user;
+  if (!supabaseUser) {
+    throw new Error('No user data returned');
+  }
+  
+  return await getOrCreatePhoneUser(supabaseUser, phoneNumber);
+}
+
 async function getOrCreateOAuthUser(supabaseUser: any): Promise<AuthUser> {
   console.log('Getting or creating OAuth user:', supabaseUser.email);
   
@@ -243,6 +288,48 @@ async function getOrCreateOAuthUser(supabaseUser: any): Promise<AuthUser> {
     id: user.id,
     name: user.name,
     email: user.email,
+    stats: user.stats || { games: 0, hours: 0, level: 'Beginner' },
+  };
+}
+
+async function getOrCreatePhoneUser(supabaseUser: any, phoneNumber: string): Promise<AuthUser> {
+  console.log('Getting or creating phone user:', phoneNumber);
+  
+  const results = await query('users', [
+    { field: 'phone', operator: '=', value: phoneNumber }
+  ]);
+  
+  let user = results.length > 0 ? results[0] : null;
+  
+  if (!user) {
+    console.log('Creating new user from phone auth...');
+    const name = supabaseUser.user_metadata?.full_name || 
+                 supabaseUser.user_metadata?.name || 
+                 `User ${phoneNumber.slice(-4)}`;
+    
+    const userData = {
+      id: supabaseUser.id,
+      name,
+      email: supabaseUser.email || '',
+      phone: phoneNumber,
+      password: '',
+      stats: {
+        games: 0,
+        hours: 0,
+        level: 'Beginner',
+      },
+      oauth_provider: 'phone',
+      created_at: new Date().toISOString(),
+    };
+    
+    user = await create('users', userData);
+    console.log('Phone user created:', user);
+  }
+  
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email || '',
     stats: user.stats || { games: 0, hours: 0, level: 'Beginner' },
   };
 }

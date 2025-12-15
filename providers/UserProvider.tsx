@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import createContextHook from '@nkzw/create-context-hook';
-import { registerUser, loginUser, signInWithGoogle, signInWithApple } from '@/lib/auth';
+import { registerUser, loginUser, signInWithGoogle, signInWithApple, signInWithPhoneNumber, verifyPhoneOtp } from '@/lib/auth';
 import { getUser, updateUser as dbUpdateUser } from '@/backend/db';
 
 export interface UserProfile {
@@ -173,6 +173,46 @@ export const [UserProvider, useUser] = createContextHook(() => {
     }
   };
 
+  const signInWithPhone = async (phoneNumber: string) => {
+    setIsAuthenticating(true);
+    try {
+      console.log('Sending OTP to:', phoneNumber);
+      await signInWithPhoneNumber(phoneNumber);
+      console.log('OTP sent successfully');
+    } catch (error: any) {
+      console.error('Send OTP error:', error.message);
+      throw error;
+    } finally {
+      setIsAuthenticating(false);
+    }
+  };
+
+  const verifyOtp = async (phoneNumber: string, token: string) => {
+    setIsAuthenticating(true);
+    try {
+      console.log('Verifying OTP...');
+      const authUser = await verifyPhoneOtp(phoneNumber, token);
+      console.log('OTP verified, user ID:', authUser.id);
+      
+      const userProfile: UserProfile = {
+        id: authUser.id,
+        name: authUser.name,
+        email: authUser.email,
+        stats: authUser.stats,
+      };
+      
+      setUser(userProfile);
+      setIsGuest(false);
+      await AsyncStorage.setItem('user', JSON.stringify(userProfile));
+      await AsyncStorage.setItem('isAuthenticated', 'true');
+    } catch (error: any) {
+      console.error('Verify OTP error:', error.message);
+      throw error;
+    } finally {
+      setIsAuthenticating(false);
+    }
+  };
+
   const updateProfile = async (updates: Partial<UserProfile>) => {
     if (!user) {
       console.log('Cannot update profile: no user');
@@ -207,6 +247,8 @@ export const [UserProvider, useUser] = createContextHook(() => {
     signIn,
     signUp,
     signInWithOAuth,
+    signInWithPhone,
+    verifyOtp,
     signOut,
     continueAsGuest,
     updateProfile,

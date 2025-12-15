@@ -13,69 +13,59 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { LogIn, UserPlus, X } from 'lucide-react-native';
-import Svg, { Path } from 'react-native-svg';
+import { Smartphone, X } from 'lucide-react-native';
 
 import Colors from '@/constants/colors';
 import { useUser } from '@/providers/UserProvider';
-import { validateEmail, EmailValidationResult } from '@/utils/emailValidation';
-
-const GoogleIcon = () => (
-  <Svg width="24" height="24" viewBox="0 0 48 48">
-    <Path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
-    <Path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
-    <Path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
-    <Path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
-  </Svg>
-);
-
-const AppleIcon = () => (
-  <Svg width="24" height="24" viewBox="0 0 24 24" fill="white">
-    <Path d="M17.569 12.537c-.037-3.084 2.516-4.567 2.628-4.638-1.432-2.094-3.663-2.381-4.457-2.414-1.898-.192-3.703 1.117-4.666 1.117-.963 0-2.452-1.089-4.028-1.059-2.073.03-3.982 1.205-5.048 3.062-2.152 3.737-.551 9.271 1.546 12.303 1.026 1.485 2.249 3.154 3.855 3.094 1.574-.062 2.169-.987 4.069-.987 1.9 0 2.464.987 4.028.957 1.663-.03 2.736-1.513 3.762-2.998 1.186-1.717 1.674-3.381 1.704-3.467-.037-.015-3.27-1.255-3.304-4.97h-.089zM14.935 3.582C15.758 2.589 16.327 1.22 16.174 0c-1.116.045-2.469.743-3.269 1.676-.718.831-1.347 2.156-1.178 3.432 1.245.097 2.516-.632 3.208-1.526z" />
-  </Svg>
-);
 
 export default function AuthScreen() {
-  const [isSignUp, setIsSignUp] = useState(false);
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const { signIn, signUp, signInWithOAuth, isAuthenticating } = useUser();
-  const [emailValidation, setEmailValidation] = useState<EmailValidationResult | null>(null);
-  const [emailTouched, setEmailTouched] = useState(false);
+  const [step, setStep] = useState<'phone' | 'otp'>('phone');
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [otp, setOtp] = useState('');
+  const { signInWithPhone, verifyOtp, isAuthenticating } = useUser();
 
-  const handleAuth = async () => {
-    if (!email.trim() || !password.trim()) {
-      Alert.alert('Error', 'Please fill in all fields');
+  const formatPhoneNumber = (text: string) => {
+    const cleaned = text.replace(/\D/g, '');
+    return cleaned;
+  };
+
+  const handleSendOtp = async () => {
+    const cleaned = formatPhoneNumber(phoneNumber);
+    
+    if (cleaned.length < 10) {
+      Alert.alert('Invalid Phone Number', 'Please enter a valid phone number');
       return;
     }
 
-    const validation = validateEmail(email.trim());
-    if (!validation.isValid) {
-      Alert.alert('Invalid Email', validation.error || 'Please enter a valid email address');
+    const formattedPhone = `+${cleaned}`;
+    
+    try {
+      await signInWithPhone(formattedPhone);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setStep('otp');
+    } catch (error: any) {
+      console.error('Send OTP error:', error);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert('Error', error?.message || 'Failed to send OTP');
+    }
+  };
+
+  const handleVerifyOtp = async () => {
+    if (otp.length !== 6) {
+      Alert.alert('Invalid OTP', 'Please enter the 6-digit code');
       return;
     }
 
-    if (isSignUp && !name.trim()) {
-      Alert.alert('Error', 'Please enter your name');
-      return;
-    }
+    const formattedPhone = `+${formatPhoneNumber(phoneNumber)}`;
 
     try {
-      if (isSignUp) {
-        await signUp(name.trim(), email.trim(), password.trim());
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        Alert.alert('Success', 'Account created successfully!');
-      } else {
-        await signIn(email.trim(), password.trim());
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      }
+      await verifyOtp(formattedPhone, otp);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.back();
     } catch (error: any) {
-      console.error('Auth error:', error);
+      console.error('Verify OTP error:', error);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      const errorMessage = error?.message || (isSignUp ? 'Failed to create account' : 'Invalid email or password');
-      Alert.alert('Error', errorMessage);
+      Alert.alert('Error', error?.message || 'Invalid or expired code');
     }
   };
 
@@ -99,173 +89,102 @@ export default function AuthScreen() {
 
         <View style={styles.content}>
           <View style={styles.iconContainer}>
-            {isSignUp ? (
-              <UserPlus color={Colors.light.primary} size={48} />
-            ) : (
-              <LogIn color={Colors.light.primary} size={48} />
-            )}
+            <Smartphone color={Colors.light.primary} size={48} />
           </View>
 
-          <Text style={styles.title}>{isSignUp ? 'Create Account' : 'Welcome Back'}</Text>
+          <Text style={styles.title}>
+            {step === 'phone' ? 'Welcome' : 'Verify Code'}
+          </Text>
           <Text style={styles.subtitle}>
-            {isSignUp
-              ? 'Sign up to save your bookings and preferences'
-              : 'Sign in to access your account'}
+            {step === 'phone'
+              ? 'Enter your phone number to sign in or sign up'
+              : `Enter the 6-digit code sent to ${phoneNumber}`}
           </Text>
 
           <View style={styles.form}>
-            {isSignUp && (
-              <View style={styles.inputContainer}>
-                <Text style={styles.inputLabel}>Name</Text>
-                <TextInput
-                  style={styles.input}
-                  value={name}
-                  onChangeText={setName}
-                  placeholder="Enter your name"
-                  placeholderTextColor={Colors.light.secondaryText}
-                  autoCapitalize="words"
-                />
-              </View>
-            )}
+            {step === 'phone' ? (
+              <>
+                <View style={styles.inputContainer}>
+                  <Text style={styles.inputLabel}>Phone Number</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={phoneNumber}
+                    onChangeText={(text) => setPhoneNumber(formatPhoneNumber(text))}
+                    placeholder="1234567890"
+                    placeholderTextColor={Colors.light.secondaryText}
+                    keyboardType="phone-pad"
+                    autoComplete="tel"
+                    maxLength={15}
+                  />
+                  <Text style={styles.helperText}>Enter with country code (e.g., 1 for US)</Text>
+                </View>
 
-            <View style={styles.inputContainer}>
-              <Text style={styles.inputLabel}>Email</Text>
-              <TextInput
-                style={[
-                  styles.input,
-                  emailTouched && emailValidation && !emailValidation.isValid && styles.inputError,
-                  emailTouched && emailValidation?.isValid && styles.inputSuccess,
-                ]}
-                value={email}
-                onChangeText={(text) => {
-                  setEmail(text);
-                  if (text.trim()) {
-                    setEmailValidation(validateEmail(text.trim()));
-                  } else {
-                    setEmailValidation(null);
-                  }
-                }}
-                onBlur={() => setEmailTouched(true)}
-                placeholder="Enter your email"
-                placeholderTextColor={Colors.light.secondaryText}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
-              {emailTouched && emailValidation && !emailValidation.isValid && (
-                <Text style={styles.errorText}>{emailValidation.error}</Text>
-              )}
-              {emailValidation?.suggestion && (
                 <TouchableOpacity
-                  onPress={() => {
-                    setEmail(emailValidation.suggestion!);
-                    setEmailValidation(validateEmail(emailValidation.suggestion!));
-                  }}
+                  style={[styles.authButton, isAuthenticating && styles.authButtonDisabled]}
+                  onPress={handleSendOtp}
+                  disabled={isAuthenticating}
                 >
-                  <Text style={styles.suggestionText}>Tap to use: {emailValidation.suggestion}</Text>
+                  {isAuthenticating ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.authButtonText}>Send Code</Text>
+                  )}
                 </TouchableOpacity>
-              )}
-              {emailTouched && emailValidation?.isValid && (
-                <Text style={styles.successText}>Email looks good!</Text>
-              )}
-            </View>
+              </>
+            ) : (
+              <>
+                <View style={styles.inputContainer}>
+                  <Text style={styles.inputLabel}>Verification Code</Text>
+                  <TextInput
+                    style={[styles.input, styles.otpInput]}
+                    value={otp}
+                    onChangeText={(text) => setOtp(text.replace(/\D/g, ''))}
+                    placeholder="000000"
+                    placeholderTextColor={Colors.light.secondaryText}
+                    keyboardType="number-pad"
+                    maxLength={6}
+                    autoFocus
+                  />
+                </View>
 
-            <View style={styles.inputContainer}>
-              <Text style={styles.inputLabel}>Password</Text>
-              <TextInput
-                style={styles.input}
-                value={password}
-                onChangeText={setPassword}
-                placeholder="Enter your password"
-                placeholderTextColor={Colors.light.secondaryText}
-                secureTextEntry
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
-            </View>
+                <TouchableOpacity
+                  style={[styles.authButton, isAuthenticating && styles.authButtonDisabled]}
+                  onPress={handleVerifyOtp}
+                  disabled={isAuthenticating}
+                >
+                  {isAuthenticating ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.authButtonText}>Verify & Continue</Text>
+                  )}
+                </TouchableOpacity>
 
-            <TouchableOpacity
-              style={[styles.authButton, isAuthenticating && styles.authButtonDisabled]}
-              onPress={handleAuth}
-              disabled={isAuthenticating}
-            >
-              {isAuthenticating ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Text style={styles.authButtonText}>
-                  {isSignUp ? 'Sign Up' : 'Sign In'}
-                </Text>
-              )}
-            </TouchableOpacity>
+                <View style={styles.switchContainer}>
+                  <TouchableOpacity
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      setStep('phone');
+                      setOtp('');
+                    }}
+                  >
+                    <Text style={styles.switchLink}>Change phone number</Text>
+                  </TouchableOpacity>
+                </View>
 
-            <View style={styles.switchContainer}>
-              <Text style={styles.switchText}>
-                {isSignUp ? 'Already have an account?' : "Don't have an account?"}
-              </Text>
-              <TouchableOpacity
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  setIsSignUp(!isSignUp);
-                  setName('');
-                  setEmail('');
-                  setPassword('');
-                  setEmailValidation(null);
-                  setEmailTouched(false);
-                }}
-              >
-                <Text style={styles.switchLink}>
-                  {isSignUp ? 'Sign In' : 'Sign Up'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.dividerContainer}>
-              <View style={styles.dividerLine} />
-              <Text style={styles.dividerText}>or continue with</Text>
-              <View style={styles.dividerLine} />
-            </View>
-
-            <View style={styles.socialButtonsContainer}>
-              <TouchableOpacity
-                style={styles.socialButton}
-                onPress={async () => {
-                  try {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                    await signInWithOAuth('google');
-                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                    router.back();
-                  } catch (error: any) {
-                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-                    if (error.message !== 'Authentication cancelled') {
-                      Alert.alert('Error', error.message || 'Failed to sign in with Google');
-                    }
-                  }
-                }}
-                disabled={isAuthenticating}
-              >
-                <GoogleIcon />
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.socialButton, styles.appleButton]}
-                onPress={async () => {
-                  try {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                    await signInWithOAuth('apple');
-                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                    router.back();
-                  } catch (error: any) {
-                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-                    if (error.message !== 'Authentication cancelled') {
-                      Alert.alert('Error', error.message || 'Failed to sign in with Apple');
-                    }
-                  }
-                }}
-                disabled={isAuthenticating}
-              >
-                <AppleIcon />
-              </TouchableOpacity>
-            </View>
+                <View style={styles.switchContainer}>
+                  <Text style={styles.switchText}>Didn&apos;t receive code?</Text>
+                  <TouchableOpacity
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      handleSendOtp();
+                    }}
+                    disabled={isAuthenticating}
+                  >
+                    <Text style={styles.switchLink}>Resend</Text>
+                  </TouchableOpacity>
+                </View>
+              </>
+            )}
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -357,32 +276,16 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: 'transparent',
   },
-  inputError: {
-    borderColor: '#FF3B30',
-    backgroundColor: '#FFF5F5',
-  },
-  inputSuccess: {
-    borderColor: '#34C759',
-    backgroundColor: '#F0FFF4',
-  },
-  errorText: {
+  helperText: {
     fontSize: 13,
-    color: '#FF3B30',
+    color: Colors.light.secondaryText,
     marginTop: 6,
-    fontWeight: '500',
   },
-  successText: {
-    fontSize: 13,
-    color: '#34C759',
-    marginTop: 6,
-    fontWeight: '500',
-  },
-  suggestionText: {
-    fontSize: 13,
-    color: Colors.light.primary,
-    marginTop: 6,
+  otpInput: {
+    fontSize: 24,
     fontWeight: '600',
-    textDecorationLine: 'underline',
+    textAlign: 'center',
+    letterSpacing: 8,
   },
   authButton: {
     backgroundColor: Colors.light.primary,
@@ -409,7 +312,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     gap: 6,
-    marginTop: 8,
+    marginTop: 16,
   },
   switchText: {
     fontSize: 15,
@@ -419,55 +322,5 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
     color: Colors.light.primary,
-  },
-  dividerContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 24,
-    marginBottom: 4,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: Colors.light.border,
-  },
-  dividerText: {
-    fontSize: 13,
-    color: Colors.light.secondaryText,
-    paddingHorizontal: 16,
-    fontWeight: '500',
-  },
-  socialButtonsContainer: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 12,
-  },
-  socialButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.light.card,
-    paddingVertical: 18,
-    borderRadius: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    elevation: 2,
-    borderWidth: 1,
-    borderColor: Colors.light.border,
-  },
-  appleButton: {
-    backgroundColor: '#000000',
-    borderColor: '#000000',
-  },
-  socialButtonText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: Colors.light.text,
-  },
-  appleButtonText: {
-    color: '#FFFFFF',
   },
 });
