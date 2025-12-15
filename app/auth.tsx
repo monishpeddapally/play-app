@@ -116,7 +116,7 @@ export default function AuthScreen() {
                     autoComplete="tel"
                     maxLength={15}
                   />
-                  <Text style={styles.helperText}>Enter with country code (e.g., 1 for US)</Text>
+
                 </View>
 
                 <TouchableOpacity
