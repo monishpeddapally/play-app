@@ -1275,10 +1275,11 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   cardShapeForm: {
-    backgroundColor: 'rgba(255, 255, 255, 0.75)',
+    backgroundColor: 'rgba(255, 255, 255, 0.85)',
     borderRadius: 20,
     marginBottom: 16,
-    aspectRatio: 1.58,
+    aspectRatio: 1.586,
+    width: '100%',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.12,
@@ -1293,7 +1294,7 @@ const styles = StyleSheet.create({
   },
   cardFormContent: {
     flex: 1,
-    padding: 24,
+    padding: 20,
     justifyContent: 'space-between',
   },
   cardFormHeader: {
@@ -1322,11 +1323,11 @@ const styles = StyleSheet.create({
   cardInputWrapper: {
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(0, 0, 0, 0.1)',
-    marginRight: 8,
   },
   cardFieldInCard: {
     width: '100%',
     height: 40,
+    backgroundColor: 'transparent',
   },
   cardBottomRow: {
     flexDirection: 'row',
