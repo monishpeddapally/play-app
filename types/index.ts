@@ -7,6 +7,7 @@ export interface Venue {
   price: number;
   rating: number;
   image: string;
+  images: string[];
   amenities: string[];
   availableSlots: TimeSlot[];
 }

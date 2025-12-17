@@ -10,6 +10,12 @@ export const venues: Venue[] = [
     price: 25,
     rating: 4.8,
     image: 'https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?w=800',
+    images: [
+      'https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?w=800',
+      'https://images.unsplash.com/photo-1553778263-73a83bab9b0c?w=800',
+      'https://images.unsplash.com/photo-1612872087720-bb876e2e67d1?w=800',
+      'https://images.unsplash.com/photo-1519766304817-4f37bda74a26?w=800',
+    ],
     amenities: ['Parking', 'Changing Room', 'Equipment Rental', 'Coaching', 'Pro Shop', 'Water'],
     availableSlots: [
       { id: '1', time: '6:00 AM', available: true },

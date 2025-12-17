@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import {
   StyleSheet,
   Text,
@@ -11,6 +11,10 @@ import {
   TextInput,
   KeyboardAvoidingView,
   Platform,
+  Dimensions,
+  FlatList,
+  NativeSyntheticEvent,
+  NativeScrollEvent,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
@@ -53,6 +57,8 @@ export default function VenueDetailsScreen() {
   const [signUpName, setSignUpName] = useState('');
   const [signUpEmail, setSignUpEmail] = useState('');
   const [signUpPassword, setSignUpPassword] = useState('');
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const carouselRef = useRef<FlatList>(null);
 
   const calendarDays = useMemo(() => {
     const year = calendarMonth.getFullYear();
@@ -244,6 +250,12 @@ export default function VenueDetailsScreen() {
   const isToday = (date: Date) => {
     const today = new Date();
     return date.toDateString() === today.toDateString();
+  };
+
+  const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const contentOffsetX = event.nativeEvent.contentOffset.x;
+    const index = Math.round(contentOffsetX / Dimensions.get('window').width);
+    setActiveImageIndex(index);
   };
 
   return (
@@ -447,7 +459,32 @@ export default function VenueDetailsScreen() {
       </Modal>
 
       <ScrollView showsVerticalScrollIndicator={false}>
-        <Image source={{ uri: venue.image }} style={styles.heroImage} />
+        <View style={styles.carouselContainer}>
+          <FlatList
+            ref={carouselRef}
+            data={venue.images}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            onScroll={handleScroll}
+            scrollEventThrottle={16}
+            keyExtractor={(item, index) => index.toString()}
+            renderItem={({ item }) => (
+              <Image source={{ uri: item }} style={styles.carouselImage} />
+            )}
+          />
+          <View style={styles.dotsContainer}>
+            {venue.images.map((_, index) => (
+              <View
+                key={index}
+                style={[
+                  styles.dot,
+                  activeImageIndex === index && styles.dotActive,
+                ]}
+              />
+            ))}
+          </View>
+        </View>
 
         <View style={styles.content}>
           <View style={styles.header}>
@@ -569,10 +606,34 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.light.background,
   },
-  heroImage: {
-    width: '100%',
+  carouselContainer: {
+    height: 280,
+    position: 'relative',
+  },
+  carouselImage: {
+    width: Dimensions.get('window').width,
     height: 280,
     backgroundColor: '#E5E5EA',
+  },
+  dotsContainer: {
+    position: 'absolute',
+    bottom: 16,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 6,
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: 'rgba(255, 255, 255, 0.5)',
+  },
+  dotActive: {
+    width: 20,
+    backgroundColor: '#FFFFFF',
   },
   content: {
     flex: 1,
