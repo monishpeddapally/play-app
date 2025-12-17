@@ -40,11 +40,10 @@ export const createCustomerProcedure = protectedProcedure
         customerId: customer.id,
       };
     } catch (error: any) {
-      console.error('Error creating customer:', error);
+      console.error('Error creating customer:', error?.message || error);
       throw new TRPCError({
         code: 'INTERNAL_SERVER_ERROR',
-        message: error.message || 'Failed to create customer',
-        cause: error,
+        message: error?.message || 'Failed to create customer',
       });
     }
   });

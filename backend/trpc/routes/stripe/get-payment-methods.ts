@@ -7,7 +7,12 @@ if (!process.env.STRIPE_SECRET_KEY) {
   console.error('STRIPE_SECRET_KEY is not set');
 }
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '');
+const getStripe = () => {
+  if (!process.env.STRIPE_SECRET_KEY) {
+    throw new Error('STRIPE_SECRET_KEY is not configured');
+  }
+  return new Stripe(process.env.STRIPE_SECRET_KEY);
+};
 
 export const getPaymentMethodsProcedure = protectedProcedure
   .input(
@@ -19,6 +24,7 @@ export const getPaymentMethodsProcedure = protectedProcedure
     try {
       console.log('Fetching payment methods for customer:', input.customerId);
 
+      const stripe = getStripe();
       const paymentMethods = await stripe.paymentMethods.list({
         customer: input.customerId,
         type: 'card',
@@ -37,11 +43,10 @@ export const getPaymentMethodsProcedure = protectedProcedure
         } : null,
       }));
     } catch (error: any) {
-      console.error('Error fetching payment methods:', error);
+      console.error('Error fetching payment methods:', error?.message || error);
       throw new TRPCError({
         code: 'INTERNAL_SERVER_ERROR',
-        message: error.message || 'Failed to fetch payment methods',
-        cause: error,
+        message: error?.message || 'Failed to fetch payment methods',
       });
     }
   });

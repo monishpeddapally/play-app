@@ -7,7 +7,12 @@ if (!process.env.STRIPE_SECRET_KEY) {
   console.error('STRIPE_SECRET_KEY is not set');
 }
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '');
+const getStripe = () => {
+  if (!process.env.STRIPE_SECRET_KEY) {
+    throw new Error('STRIPE_SECRET_KEY is not configured');
+  }
+  return new Stripe(process.env.STRIPE_SECRET_KEY);
+};
 
 export const createRefundProcedure = protectedProcedure
   .input(
@@ -21,6 +26,7 @@ export const createRefundProcedure = protectedProcedure
     try {
       console.log('Creating refund:', input);
 
+      const stripe = getStripe();
       const refundData: Stripe.RefundCreateParams = {
         payment_intent: input.paymentIntentId,
       };
@@ -43,11 +49,10 @@ export const createRefundProcedure = protectedProcedure
         status: refund.status,
       };
     } catch (error: any) {
-      console.error('Error creating refund:', error);
+      console.error('Error creating refund:', error?.message || error);
       throw new TRPCError({
         code: 'INTERNAL_SERVER_ERROR',
-        message: error.message || 'Failed to create refund',
-        cause: error,
+        message: error?.message || 'Failed to create refund',
       });
     }
   });

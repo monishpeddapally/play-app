@@ -7,7 +7,12 @@ if (!process.env.STRIPE_SECRET_KEY) {
   console.error('STRIPE_SECRET_KEY is not set');
 }
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '');
+const getStripe = () => {
+  if (!process.env.STRIPE_SECRET_KEY) {
+    throw new Error('STRIPE_SECRET_KEY is not configured');
+  }
+  return new Stripe(process.env.STRIPE_SECRET_KEY);
+};
 
 export const savePaymentMethodProcedure = protectedProcedure
   .input(
@@ -20,6 +25,7 @@ export const savePaymentMethodProcedure = protectedProcedure
     try {
       console.log('Attaching payment method to customer:', input);
 
+      const stripe = getStripe();
       const paymentMethod = await stripe.paymentMethods.attach(
         input.paymentMethodId,
         {
@@ -46,11 +52,10 @@ export const savePaymentMethodProcedure = protectedProcedure
         } : null,
       };
     } catch (error: any) {
-      console.error('Error saving payment method:', error);
+      console.error('Error saving payment method:', error?.message || error);
       throw new TRPCError({
         code: 'INTERNAL_SERVER_ERROR',
-        message: error.message || 'Failed to save payment method',
-        cause: error,
+        message: error?.message || 'Failed to save payment method',
       });
     }
   });

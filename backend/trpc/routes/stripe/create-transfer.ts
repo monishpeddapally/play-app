@@ -7,7 +7,12 @@ if (!process.env.STRIPE_SECRET_KEY) {
   console.error('STRIPE_SECRET_KEY is not set');
 }
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '');
+const getStripe = () => {
+  if (!process.env.STRIPE_SECRET_KEY) {
+    throw new Error('STRIPE_SECRET_KEY is not configured');
+  }
+  return new Stripe(process.env.STRIPE_SECRET_KEY);
+};
 
 export const createTransferProcedure = protectedProcedure
   .input(
@@ -22,6 +27,7 @@ export const createTransferProcedure = protectedProcedure
     try {
       console.log('Creating transfer for split payment:', input);
 
+      const stripe = getStripe();
       const transfer = await stripe.transfers.create(
         {
           amount: Math.round(input.amount * 100),
@@ -43,11 +49,10 @@ export const createTransferProcedure = protectedProcedure
         destination: transfer.destination,
       };
     } catch (error: any) {
-      console.error('Error creating transfer:', error);
+      console.error('Error creating transfer:', error?.message || error);
       throw new TRPCError({
         code: 'INTERNAL_SERVER_ERROR',
-        message: error.message || 'Failed to create transfer',
-        cause: error,
+        message: error?.message || 'Failed to create transfer',
       });
     }
   });

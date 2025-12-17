@@ -61,11 +61,10 @@ export const createPaymentIntentProcedure = protectedProcedure
         status: paymentIntent.status,
       };
     } catch (error: any) {
-      console.error('Error creating payment intent:', error);
+      console.error('Error creating payment intent:', error?.message || error);
       throw new TRPCError({
         code: 'INTERNAL_SERVER_ERROR',
-        message: error.message || 'Failed to create payment intent',
-        cause: error,
+        message: error?.message || 'Failed to create payment intent',
       });
     }
   });
