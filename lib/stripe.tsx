@@ -34,21 +34,34 @@ export function usePlatformPay() {
 
 export const PlatformPay = {
   ApplePayButtonType: {
-    Pay: 'pay',
-    Book: 'book',
-    Checkout: 'checkout',
-    InStore: 'inStore',
+    Pay: 0,
+    Buy: 1,
+    SetUp: 2,
+    InStore: 3,
+    Donate: 4,
+    Checkout: 5,
+    Book: 6,
+    Subscribe: 7,
+    Reload: 8,
+    AddMoney: 9,
+    TopUp: 10,
+    Order: 11,
+    Rent: 12,
+    Support: 13,
+    Contribute: 14,
+    Tip: 15,
   },
   ApplePayButtonStyle: {
-    Black: 'black',
-    White: 'white',
-    WhiteOutline: 'whiteOutline',
+    White: 0,
+    WhiteOutline: 1,
+    Black: 2,
+    Automatic: 3,
   },
 };
 
 interface PlatformPayButtonProps {
-  type?: string;
-  appearance?: string;
+  type?: number;
+  buttonStyle?: number;
   borderRadius?: number;
   style?: any;
   onPress?: () => void;
