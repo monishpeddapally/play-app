@@ -1,10 +1,22 @@
 import React, { useState, useEffect } from 'react';
 import createContextHook from '@nkzw/create-context-hook';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { StripeProvider, initStripe, useStripe } from '@stripe/stripe-react-native';
+import { Platform } from 'react-native';
 import { PaymentMethod, StripeCustomer } from '@/types';
 import { useUser } from './UserProvider';
 import { trpc } from '@/lib/trpc';
+
+let StripeProvider: any;
+let initStripe: any;
+let useStripe: any;
+
+if (Platform.OS !== 'web') {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const stripeModule = require('@stripe/stripe-react-native');
+  StripeProvider = stripeModule.StripeProvider;
+  initStripe = stripeModule.initStripe;
+  useStripe = stripeModule.useStripe;
+}
 
 const STRIPE_PUBLISHABLE_KEY = process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY || '';
 
@@ -13,7 +25,8 @@ export const [PaymentContextProvider, usePayment] = createContextHook(() => {
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
   const [isInitialized, setIsInitialized] = useState(false);
   const { user, isSignedIn } = useUser();
-  const { initPaymentSheet, presentPaymentSheet } = useStripe();
+  const stripe = Platform.OS !== 'web' && useStripe ? useStripe() : null;
+  const { initPaymentSheet, presentPaymentSheet } = stripe || { initPaymentSheet: null, presentPaymentSheet: null };
 
   const createCustomerMutation = trpc.stripe.createCustomer.useMutation();
   const createPaymentIntentMutation = trpc.stripe.createPaymentIntent.useMutation();
@@ -37,7 +50,13 @@ export const [PaymentContextProvider, usePayment] = createContextHook(() => {
   }, [paymentMethodsQuery.data]);
 
   useEffect(() => {
-    if (STRIPE_PUBLISHABLE_KEY && !isInitialized) {
+    if (Platform.OS === 'web') {
+      console.log('PaymentProvider: Web platform, Stripe native SDK not available');
+      setIsInitialized(true);
+      return;
+    }
+
+    if (STRIPE_PUBLISHABLE_KEY && !isInitialized && initStripe) {
       console.log('PaymentProvider: Initializing Stripe');
       initStripe({
         publishableKey: STRIPE_PUBLISHABLE_KEY,
@@ -45,7 +64,7 @@ export const [PaymentContextProvider, usePayment] = createContextHook(() => {
       }).then(() => {
         console.log('PaymentProvider: Stripe initialized');
         setIsInitialized(true);
-      }).catch((error) => {
+      }).catch((error: any) => {
         console.error('PaymentProvider: Failed to initialize Stripe:', error);
       });
     }
@@ -110,8 +129,16 @@ export const [PaymentContextProvider, usePayment] = createContextHook(() => {
 
   const processPayment = async (amount: number, metadata?: Record<string, any>) => {
     try {
+      if (Platform.OS === 'web') {
+        throw new Error('Payment processing is not available on web. Please use a mobile device.');
+      }
+
       if (!user) {
         throw new Error('User must be authenticated');
+      }
+
+      if (!initPaymentSheet || !presentPaymentSheet) {
+        throw new Error('Stripe is not initialized');
       }
 
       console.log('PaymentProvider: Processing payment:', amount);
@@ -258,6 +285,14 @@ export const [PaymentContextProvider, usePayment] = createContextHook(() => {
 export function PaymentProvider({ children }: { children: React.ReactNode }) {
   if (!STRIPE_PUBLISHABLE_KEY) {
     console.warn('EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY is not set');
+    return (
+      <PaymentContextProvider>
+        {children}
+      </PaymentContextProvider>
+    );
+  }
+
+  if (Platform.OS === 'web' || !StripeProvider) {
     return (
       <PaymentContextProvider>
         {children}
