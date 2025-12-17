@@ -496,16 +496,32 @@ export default function VenueDetailsScreen() {
                 </View>
               </View>
 
-              {Platform.OS !== 'web' && isPlatformPaySupported && PlatformPay?.ApplePayButtonType && (
+              {Platform.OS !== 'web' && (
                 <>
                   <Text style={styles.paymentSectionTitle}>Express Checkout</Text>
-                  <PlatformPayButton
-                    type={PlatformPay.ApplePayButtonType.Book}
-                    buttonStyle={PlatformPay.ApplePayButtonStyle.Black}
-                    borderRadius={14}
-                    style={styles.applePayButton}
-                    onPress={handleApplePay}
-                  />
+                  {isPlatformPaySupported && PlatformPay?.ApplePayButtonType ? (
+                    <PlatformPayButton
+                      type={PlatformPay.ApplePayButtonType.Book}
+                      buttonStyle={PlatformPay.ApplePayButtonStyle.Black}
+                      borderRadius={14}
+                      style={styles.applePayButton}
+                      onPress={handleApplePay}
+                    />
+                  ) : (
+                    <TouchableOpacity
+                      style={styles.applePayButtonFallback}
+                      onPress={() => {
+                        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+                        Alert.alert(
+                          'Apple Pay',
+                          'Apple Pay requires a production build. Please use card payment for testing in Expo Go.',
+                          [{ text: 'OK' }]
+                        );
+                      }}
+                    >
+                      <Text style={styles.applePayButtonText}> Pay</Text>
+                    </TouchableOpacity>
+                  )}
                   <View style={styles.paymentDivider}>
                     <View style={styles.paymentDividerLine} />
                     <Text style={styles.paymentDividerText}>or pay with card</Text>
@@ -1366,6 +1382,21 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 50,
     marginBottom: 16,
+  },
+  applePayButtonFallback: {
+    width: '100%',
+    height: 50,
+    backgroundColor: '#000000',
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+  },
+  applePayButtonText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#FFFFFF',
+    letterSpacing: 0.5,
   },
   paymentDivider: {
     flexDirection: 'row',
