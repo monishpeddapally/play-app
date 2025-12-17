@@ -50,6 +50,8 @@ export default function VenueDetailsScreen() {
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [cardDetails, setCardDetails] = useState<any>(null);
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+  const [cardholderName, setCardholderName] = useState('');
+  const [billingZip, setBillingZip] = useState('');
 
   const createPaymentIntentMutation = trpc.payments.createPaymentIntent.useMutation();
 
@@ -122,6 +124,16 @@ export default function VenueDetailsScreen() {
   };
 
   const handlePayment = async () => {
+    if (!cardholderName.trim()) {
+      Alert.alert('Missing Information', 'Please enter the cardholder name');
+      return;
+    }
+
+    if (!billingZip.trim() || billingZip.length < 5) {
+      Alert.alert('Missing Information', 'Please enter a valid zip code');
+      return;
+    }
+
     if (!cardDetails?.complete) {
       Alert.alert('Invalid Card', 'Please enter complete card details');
       return;
@@ -450,6 +462,19 @@ export default function VenueDetailsScreen() {
                   </View>
                 ) : (
                   <>
+                    <View style={styles.billingInputContainer}>
+                      <User color={Colors.light.secondaryText} size={20} />
+                      <TextInput
+                        style={styles.billingInput}
+                        placeholder="Cardholder Name"
+                        placeholderTextColor={Colors.light.secondaryText}
+                        value={cardholderName}
+                        onChangeText={setCardholderName}
+                        autoCapitalize="words"
+                        autoCorrect={false}
+                      />
+                    </View>
+
                     <View style={styles.cardInputWrapper}>
                       <CardField
                         postalCodeEnabled={false}
@@ -472,6 +497,21 @@ export default function VenueDetailsScreen() {
                         }}
                       />
                     </View>
+
+                    <View style={styles.billingInputContainer}>
+                      <MapPin color={Colors.light.secondaryText} size={20} />
+                      <TextInput
+                        style={styles.billingInput}
+                        placeholder="Billing Zip Code"
+                        placeholderTextColor={Colors.light.secondaryText}
+                        value={billingZip}
+                        onChangeText={setBillingZip}
+                        keyboardType="numeric"
+                        maxLength={10}
+                        autoCorrect={false}
+                      />
+                    </View>
+
                     <Text style={styles.cardFieldHint}>Enter card number, expiry date (MM/YY), and CVC</Text>
                   </>
                 )}
@@ -1309,5 +1349,27 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: Colors.light.secondaryText,
     textAlign: 'center',
+  },
+  billingInputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 16,
+    height: 56,
+    borderRadius: 14,
+    marginBottom: 12,
+    borderWidth: 2,
+    borderColor: '#E5E5EA',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  billingInput: {
+    flex: 1,
+    marginLeft: 12,
+    fontSize: 17,
+    color: '#1C1C1E',
   },
 });
