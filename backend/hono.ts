@@ -27,6 +27,7 @@ app.use("*", async (c, next) => {
 app.use(
   "/trpc/*",
   trpcServer({
+    endpoint: "/api/trpc",
     router: appRouter,
     createContext,
   })
