@@ -419,29 +419,40 @@ export default function VenueDetailsScreen() {
               <Text style={styles.paymentSectionTitle}>Card Information</Text>
               
               <View style={styles.cardFieldContainer}>
-                <CardField
-                  postalCodeEnabled={false}
-                  placeholders={{
-                    number: '4242 4242 4242 4242',
-                  }}
-                  cardStyle={{
-                    backgroundColor: Colors.light.card,
-                    textColor: Colors.light.text,
-                    borderWidth: 1,
-                    borderColor: Colors.light.border,
-                    borderRadius: 14,
-                  }}
-                  style={styles.cardField}
-                  onCardChange={(cardDetails) => {
-                    setCardDetails(cardDetails);
-                  }}
-                />
+                {Platform.OS === 'web' ? (
+                  <View style={styles.webCardNotice}>
+                    <Text style={styles.webCardNoticeText}>
+                      💳 Card payments are only available on mobile devices.
+                    </Text>
+                    <Text style={styles.webCardNoticeSubtext}>
+                      Please scan the QR code to test payment on your phone.
+                    </Text>
+                  </View>
+                ) : (
+                  <CardField
+                    postalCodeEnabled={false}
+                    placeholders={{
+                      number: '4242 4242 4242 4242',
+                    }}
+                    cardStyle={{
+                      backgroundColor: Colors.light.card,
+                      textColor: Colors.light.text,
+                      borderWidth: 1,
+                      borderColor: Colors.light.border,
+                      borderRadius: 14,
+                    }}
+                    style={styles.cardField}
+                    onCardChange={(cardDetails) => {
+                      setCardDetails(cardDetails);
+                    }}
+                  />
+                )}
               </View>
 
               <TouchableOpacity
-                style={[styles.payButton, isProcessingPayment && styles.payButtonDisabled]}
+                style={[styles.payButton, (isProcessingPayment || Platform.OS === 'web') && styles.payButtonDisabled]}
                 onPress={handlePayment}
-                disabled={isProcessingPayment}
+                disabled={isProcessingPayment || Platform.OS === 'web'}
               >
                 {isProcessingPayment ? (
                   <View style={styles.payButtonContent}>
@@ -1231,5 +1242,25 @@ const styles = StyleSheet.create({
     color: Colors.light.secondaryText,
     textAlign: 'center',
     marginBottom: 16,
+  },
+  webCardNotice: {
+    backgroundColor: Colors.light.card,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+    borderRadius: 14,
+    padding: 20,
+    alignItems: 'center',
+  },
+  webCardNoticeText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: Colors.light.text,
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  webCardNoticeSubtext: {
+    fontSize: 13,
+    color: Colors.light.secondaryText,
+    textAlign: 'center',
   },
 });
