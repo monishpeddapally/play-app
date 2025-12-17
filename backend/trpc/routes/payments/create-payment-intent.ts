@@ -39,6 +39,9 @@ export const createPaymentIntentProcedure = publicProcedure
     }
 
     try {
+      console.log('💳 Stripe API Key (first 15 chars):', process.env.STRIPE_SECRET_KEY?.substring(0, 15) + '...');
+      console.log('💰 Creating payment intent with amount:', Math.round(input.amount * 100), 'cents');
+      
       const paymentIntent = await stripe.paymentIntents.create({
         amount: Math.round(input.amount * 100),
         currency: input.currency,
@@ -53,14 +56,24 @@ export const createPaymentIntentProcedure = publicProcedure
         },
       });
 
-      console.log("Payment intent created:", paymentIntent.id);
+      console.log('✅ Payment intent created successfully!');
+      console.log('   - ID:', paymentIntent.id);
+      console.log('   - Amount:', paymentIntent.amount, 'cents');
+      console.log('   - Status:', paymentIntent.status);
+      console.log('   - Currency:', paymentIntent.currency);
+      console.log('   - Client Secret:', paymentIntent.client_secret ? 'Present' : 'Missing');
 
       return {
         clientSecret: paymentIntent.client_secret,
         paymentIntentId: paymentIntent.id,
       };
     } catch (error: any) {
-      console.error("Stripe error:", error);
+      console.error('❌ Stripe API Error:', error.message);
+      console.error('   - Type:', error.type);
+      console.error('   - Code:', error.code);
+      if (error.raw) {
+        console.error('   - Raw:', JSON.stringify(error.raw, null, 2));
+      }
       throw new TRPCError({
         code: "INTERNAL_SERVER_ERROR",
         message: error.message || "Failed to create payment intent",
