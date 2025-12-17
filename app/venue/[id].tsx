@@ -434,6 +434,7 @@ export default function VenueDetailsScreen() {
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={styles.modalScrollContent}
+              keyboardDismissMode="interactive"
             >
               <View style={styles.paymentSummaryCard}>
                 <Text style={styles.summaryTitle}>Booking Summary</Text>
@@ -539,28 +540,28 @@ export default function VenueDetailsScreen() {
                   </View>
                 </View>
               )}
-            </ScrollView>
 
-            <View style={styles.paymentFooter}>
-              <View style={styles.poweredByStripe}>
-                <Lock color={Colors.light.secondaryText} size={14} />
-                <Text style={styles.poweredByText}>Powered by Stripe</Text>
+              <View style={styles.paymentFooterInline}>
+                <TouchableOpacity
+                  style={[styles.payButton, (isProcessingPayment || Platform.OS === 'web') && styles.payButtonDisabled]}
+                  onPress={handlePayment}
+                  disabled={isProcessingPayment || Platform.OS === 'web'}
+                >
+                  {isProcessingPayment ? (
+                    <View style={styles.payButtonContent}>
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                      <Text style={styles.payButtonText}>Processing...</Text>
+                    </View>
+                  ) : (
+                    <Text style={styles.payButtonText}>Pay ${venue.price}</Text>
+                  )}
+                </TouchableOpacity>
+                <View style={styles.poweredByStripe}>
+                  <Lock color={Colors.light.secondaryText} size={14} />
+                  <Text style={styles.poweredByText}>Powered by Stripe</Text>
+                </View>
               </View>
-              <TouchableOpacity
-                style={[styles.payButton, (isProcessingPayment || Platform.OS === 'web') && styles.payButtonDisabled]}
-                onPress={handlePayment}
-                disabled={isProcessingPayment || Platform.OS === 'web'}
-              >
-                {isProcessingPayment ? (
-                  <View style={styles.payButtonContent}>
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                    <Text style={styles.payButtonText}>Processing...</Text>
-                  </View>
-                ) : (
-                  <Text style={styles.payButtonText}>Pay ${venue.price}</Text>
-                )}
-              </TouchableOpacity>
-            </View>
+            </ScrollView>
           </SafeAreaView>
         </KeyboardAvoidingView>
       </Modal>
@@ -1089,7 +1090,8 @@ const styles = StyleSheet.create({
     paddingTop: 24,
   },
   modalScrollContent: {
-    paddingBottom: 16,
+    paddingBottom: 40,
+    flexGrow: 1,
   },
   modalSubtitle: {
     fontSize: 16,
@@ -1370,11 +1372,9 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     color: Colors.light.primary,
   },
-  paymentFooter: {
-    backgroundColor: Colors.light.background,
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: Platform.OS === 'ios' ? 8 : 16,
+  paymentFooterInline: {
+    marginTop: 24,
+    paddingTop: 20,
     borderTopWidth: 1,
     borderTopColor: Colors.light.border,
   },
