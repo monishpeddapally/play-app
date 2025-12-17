@@ -4,10 +4,11 @@ import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { StyleSheet, View, Animated, Image, Platform } from "react-native";
+import { StyleSheet, View, Animated, Image } from "react-native";
 import { BookingsProvider } from "@/providers/BookingsProvider";
 import { ActivitiesProvider } from "@/providers/ActivitiesProvider";
 import { UserProvider } from "@/providers/UserProvider";
+import { StripeProvider } from "@/providers/StripeProvider";
 import { trpc, trpcClient } from "@/lib/trpc";
 import { initializeDB } from "@/backend/db";
 
@@ -87,34 +88,22 @@ export default function RootLayout() {
     );
   }
 
-  const content = (
+  return (
     <trpc.Provider client={trpcClient} queryClient={queryClient}>
       <QueryClientProvider client={queryClient}>
         <UserProvider>
-          <BookingsProvider>
-            <ActivitiesProvider>
-              <GestureHandlerRootView style={styles.container}>
-                <RootLayoutNav />
-              </GestureHandlerRootView>
-            </ActivitiesProvider>
-          </BookingsProvider>
+          <StripeProvider>
+            <BookingsProvider>
+              <ActivitiesProvider>
+                <GestureHandlerRootView style={styles.container}>
+                  <RootLayoutNav />
+                </GestureHandlerRootView>
+              </ActivitiesProvider>
+            </BookingsProvider>
+          </StripeProvider>
         </UserProvider>
       </QueryClientProvider>
     </trpc.Provider>
-  );
-
-  if (Platform.OS === 'web') {
-    return content;
-  }
-
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const StripeProvider = require('@stripe/stripe-react-native').StripeProvider;
-  const publishableKey = process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY || "";
-
-  return (
-    <StripeProvider publishableKey={publishableKey}>
-      {content}
-    </StripeProvider>
   );
 }
 
