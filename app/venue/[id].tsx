@@ -15,6 +15,7 @@ import {
   FlatList,
   NativeSyntheticEvent,
   NativeScrollEvent,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
@@ -30,13 +31,15 @@ import {
   Lock,
   ChevronLeft,
   ChevronRight,
+  CreditCard,
 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
-
+import { initPaymentSheet, presentPaymentSheet } from '@stripe/stripe-react-native';
 import Colors from '@/constants/colors';
 import { venues } from '@/mocks/venues';
 import { useBookings } from '@/providers/BookingsProvider';
 import { useUser } from '@/providers/UserProvider';
+import { trpc } from '@/lib/trpc';
 
 export default function VenueDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -44,6 +47,9 @@ export default function VenueDetailsScreen() {
   const { addBooking } = useBookings();
   const { isSignedIn, signIn, signUp, continueAsGuest } = useUser();
   const [isBookingLoading, setIsBookingLoading] = useState(false);
+  const [isPaymentLoading, setIsPaymentLoading] = useState(false);
+  
+  const createPaymentIntent = trpc.payments.createPaymentIntent.useMutation();
 
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState(new Date());
@@ -111,7 +117,78 @@ export default function VenueDetailsScreen() {
       return;
     }
 
-    await completeBooking();
+    await processPayment();
+  };
+
+  const processPayment = async () => {
+    if (!venue || !selectedSlot) return;
+    
+    const slot = venue.availableSlots.find((s) => s.id === selectedSlot);
+    if (!slot) return;
+
+    setIsPaymentLoading(true);
+    
+    try {
+      console.log('Creating payment intent...');
+      const { clientSecret } = await createPaymentIntent.mutateAsync({
+        amount: venue.price,
+        currency: 'usd',
+        venueId: venue.id,
+        venueName: venue.name,
+        date: formatDisplayDate(selectedDate),
+        time: `${slot.time} - ${getEndTime(slot.time)}`,
+      });
+
+      if (!clientSecret) {
+        throw new Error('Failed to create payment intent');
+      }
+
+      console.log('Payment intent created, initializing sheet...');
+
+      if (Platform.OS === 'web') {
+        Alert.alert(
+          'Payment',
+          'Stripe payments are not available on web. In production, you would be redirected to a Stripe checkout page.',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Simulate Payment', onPress: () => completeBooking() },
+          ]
+        );
+        setIsPaymentLoading(false);
+        return;
+      }
+
+      const { error: initError } = await initPaymentSheet({
+        paymentIntentClientSecret: clientSecret,
+        merchantDisplayName: 'Sports Booking',
+      });
+
+      if (initError) {
+        console.error('Init payment sheet error:', initError);
+        throw new Error(initError.message);
+      }
+
+      console.log('Presenting payment sheet...');
+      const { error: presentError } = await presentPaymentSheet();
+
+      if (presentError) {
+        if (presentError.code === 'Canceled') {
+          console.log('Payment cancelled by user');
+          setIsPaymentLoading(false);
+          return;
+        }
+        console.error('Present payment sheet error:', presentError);
+        throw new Error(presentError.message);
+      }
+
+      console.log('Payment successful!');
+      await completeBooking();
+    } catch (error: any) {
+      console.error('Payment error:', error);
+      Alert.alert('Payment Error', error.message || 'Failed to process payment. Please try again.');
+    } finally {
+      setIsPaymentLoading(false);
+    }
   };
 
   const completeBooking = async () => {
@@ -165,7 +242,7 @@ export default function VenueDetailsScreen() {
       await signIn(signInEmail, signInPassword);
       setShowAuthModal(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      await completeBooking();
+      await processPayment();
     } catch (error: any) {
       console.error('Error signing in:', error);
       const message = error?.message || 'Failed to sign in. Please try again.';
@@ -186,7 +263,7 @@ export default function VenueDetailsScreen() {
       await signUp(signUpName, signUpEmail, signUpPassword);
       setShowAuthModal(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      await completeBooking();
+      await processPayment();
     } catch (error: any) {
       console.error('Error signing up:', error);
       const message = error?.message || 'Failed to sign up. Please try again.';
@@ -199,7 +276,7 @@ export default function VenueDetailsScreen() {
   const handleContinueAsGuest = async () => {
     continueAsGuest();
     setShowAuthModal(false);
-    await completeBooking();
+    await processPayment();
   };
 
   const getEndTime = (startTime: string) => {
@@ -593,14 +670,24 @@ export default function VenueDetailsScreen() {
         <TouchableOpacity
           style={[
             styles.bookButton,
-            (!selectedSlot || isBookingLoading) && styles.bookButtonDisabled,
+            (!selectedSlot || isBookingLoading || isPaymentLoading) && styles.bookButtonDisabled,
           ]}
           onPress={handleBooking}
-          disabled={!selectedSlot || isBookingLoading}
+          disabled={!selectedSlot || isBookingLoading || isPaymentLoading}
         >
-          <Text style={styles.bookButtonText}>
-            {isBookingLoading ? 'Processing...' : 'Book Now'}
-          </Text>
+          {(isBookingLoading || isPaymentLoading) ? (
+            <View style={styles.bookButtonContent}>
+              <ActivityIndicator size="small" color="#FFFFFF" />
+              <Text style={styles.bookButtonText}>
+                {isPaymentLoading ? 'Processing Payment...' : 'Completing...'}
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.bookButtonContent}>
+              <CreditCard color="#FFFFFF" size={20} />
+              <Text style={styles.bookButtonText}>Pay ${venue.price}</Text>
+            </View>
+          )}
         </TouchableOpacity>
       </View>
     </View>
@@ -842,6 +929,11 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: '#FFFFFF',
+  },
+  bookButtonContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   errorText: {
     fontSize: 18,

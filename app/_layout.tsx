@@ -4,12 +4,13 @@ import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { StyleSheet, View, Animated, Image } from "react-native";
+import { StyleSheet, View, Animated, Image, Platform } from "react-native";
 import { BookingsProvider } from "@/providers/BookingsProvider";
 import { ActivitiesProvider } from "@/providers/ActivitiesProvider";
 import { UserProvider } from "@/providers/UserProvider";
 import { trpc, trpcClient } from "@/lib/trpc";
 import { initializeDB } from "@/backend/db";
+import { StripeProvider } from "@stripe/stripe-react-native";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -87,7 +88,9 @@ export default function RootLayout() {
     );
   }
 
-  return (
+  const publishableKey = process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY || "";
+
+  const content = (
     <trpc.Provider client={trpcClient} queryClient={queryClient}>
       <QueryClientProvider client={queryClient}>
         <UserProvider>
@@ -101,6 +104,16 @@ export default function RootLayout() {
         </UserProvider>
       </QueryClientProvider>
     </trpc.Provider>
+  );
+
+  if (Platform.OS === 'web') {
+    return content;
+  }
+
+  return (
+    <StripeProvider publishableKey={publishableKey}>
+      {content}
+    </StripeProvider>
   );
 }
 
