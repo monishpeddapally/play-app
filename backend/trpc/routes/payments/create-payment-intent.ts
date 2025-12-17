@@ -27,9 +27,7 @@ export const createPaymentIntentProcedure = publicProcedure
 
     let stripe: Stripe;
     try {
-      stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
-        apiVersion: "2025-12-15.clover",
-      });
+      stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
     } catch (error: any) {
       console.error("Failed to initialize Stripe:", error);
       throw new TRPCError({
