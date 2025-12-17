@@ -429,7 +429,12 @@ export default function VenueDetailsScreen() {
               </TouchableOpacity>
             </View>
 
-            <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
+            <ScrollView 
+              style={styles.modalBody} 
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={styles.modalScrollContent}
+            >
               <View style={styles.paymentSummaryCard}>
                 <Text style={styles.summaryTitle}>Booking Summary</Text>
                 <View style={styles.summaryRow}>
@@ -534,7 +539,13 @@ export default function VenueDetailsScreen() {
                   </View>
                 </View>
               )}
+            </ScrollView>
 
+            <View style={styles.paymentFooter}>
+              <View style={styles.poweredByStripe}>
+                <Lock color={Colors.light.secondaryText} size={14} />
+                <Text style={styles.poweredByText}>Powered by Stripe</Text>
+              </View>
               <TouchableOpacity
                 style={[styles.payButton, (isProcessingPayment || Platform.OS === 'web') && styles.payButtonDisabled]}
                 onPress={handlePayment}
@@ -549,14 +560,7 @@ export default function VenueDetailsScreen() {
                   <Text style={styles.payButtonText}>Pay ${venue.price}</Text>
                 )}
               </TouchableOpacity>
-
-              <View style={styles.poweredByStripe}>
-                <Lock color={Colors.light.secondaryText} size={14} />
-                <Text style={styles.poweredByText}>Powered by Stripe</Text>
-              </View>
-              
-              <View style={styles.bottomPadding} />
-            </ScrollView>
+            </View>
           </SafeAreaView>
         </KeyboardAvoidingView>
       </Modal>
@@ -1084,6 +1088,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 24,
   },
+  modalScrollContent: {
+    paddingBottom: 16,
+  },
   modalSubtitle: {
     fontSize: 16,
     color: Colors.light.secondaryText,
@@ -1363,12 +1370,20 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     color: Colors.light.primary,
   },
+  paymentFooter: {
+    backgroundColor: Colors.light.background,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: Platform.OS === 'ios' ? 8 : 16,
+    borderTopWidth: 1,
+    borderTopColor: Colors.light.border,
+  },
   payButton: {
     backgroundColor: Colors.light.primary,
     paddingVertical: 18,
     borderRadius: 14,
     alignItems: 'center',
-    marginTop: 24,
+    marginTop: 8,
   },
   payButtonDisabled: {
     opacity: 0.6,
@@ -1388,15 +1403,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    marginTop: 16,
   },
   poweredByText: {
     fontSize: 12,
     color: Colors.light.secondaryText,
   },
-  bottomPadding: {
-    height: 24,
-  },
+
   webCardNotice: {
     backgroundColor: Colors.light.card,
     borderWidth: 1,
