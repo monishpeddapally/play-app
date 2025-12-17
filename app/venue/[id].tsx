@@ -482,7 +482,7 @@ export default function VenueDetailsScreen() {
                               number: '4242 4242 4242 4242',
                             }}
                             cardStyle={{
-                              backgroundColor: 'transparent',
+                              backgroundColor: '#FFFFFF',
                               textColor: '#1C1C1E',
                               placeholderColor: 'rgba(0,0,0,0.25)',
                               borderWidth: 0,
@@ -1327,7 +1327,7 @@ const styles = StyleSheet.create({
   cardFieldInCard: {
     width: '100%',
     height: 40,
-    backgroundColor: 'transparent',
+    backgroundColor: '#FFFFFF',
   },
   cardBottomRow: {
     flexDirection: 'row',
