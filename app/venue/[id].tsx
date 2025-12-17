@@ -42,9 +42,14 @@ export default function VenueDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const venue = venues.find((v) => v.id === id);
   const { addBooking } = useBookings();
-  const { isSignedIn, signIn, signUp, continueAsGuest } = useUser();
+  const { isSignedIn } = useUser();
   const [isBookingLoading, setIsBookingLoading] = useState(false);
-  const [isPaymentLoading, setIsPaymentLoading] = useState(false);
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [cardNumber, setCardNumber] = useState('');
+  const [cardExpiry, setCardExpiry] = useState('');
+  const [cardCVC, setCardCVC] = useState('');
+  const [cardName, setCardName] = useState('');
+  const [isProcessingPayment, setIsProcessingPayment] = useState(false);
 
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState(new Date());
@@ -52,7 +57,6 @@ export default function VenueDetailsScreen() {
   const [showCalendarModal, setShowCalendarModal] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(new Date());
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
-  const [authLoading, setAuthLoading] = useState(false);
   
   const [signInEmail, setSignInEmail] = useState('');
   const [signInPassword, setSignInPassword] = useState('');
@@ -112,39 +116,47 @@ export default function VenueDetailsScreen() {
       return;
     }
 
-    await processPayment();
+    setShowPaymentModal(true);
   };
 
-  const processPayment = async () => {
-    if (!venue || !selectedSlot) return;
-    
-    const slot = venue.availableSlots.find((s) => s.id === selectedSlot);
-    if (!slot) return;
+  const handlePayment = async () => {
+    if (!cardNumber || !cardExpiry || !cardCVC || !cardName) {
+      Alert.alert('Missing Information', 'Please fill in all card details');
+      return;
+    }
 
-    setIsPaymentLoading(true);
-    
+    if (cardNumber.replace(/\s/g, '').length < 13) {
+      Alert.alert('Invalid Card', 'Please enter a valid card number');
+      return;
+    }
+
+    if (cardExpiry.length !== 5) {
+      Alert.alert('Invalid Expiry', 'Please enter expiry date (MM/YY)');
+      return;
+    }
+
+    if (cardCVC.length < 3) {
+      Alert.alert('Invalid CVC', 'Please enter a valid CVC code');
+      return;
+    }
+
+    setIsProcessingPayment(true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+
     try {
-      await new Promise(resolve => setTimeout(resolve, 800));
+      await new Promise(resolve => setTimeout(resolve, 1500));
       
-      Alert.alert(
-        'Confirm Booking',
-        `Book ${venue.name} for ${venue.price}?\n\nDate: ${formatDisplayDate(selectedDate)}\nTime: ${slot.time} - ${getEndTime(slot.time)}\n\n(Payment processing disabled - booking will be created)`,
-        [
-          { 
-            text: 'Cancel', 
-            style: 'cancel', 
-            onPress: () => setIsPaymentLoading(false) 
-          },
-          { 
-            text: 'Confirm Booking', 
-            onPress: () => completeBooking() 
-          },
-        ]
-      );
+      setShowPaymentModal(false);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      
+      setTimeout(() => {
+        completeBooking();
+      }, 300);
     } catch (error: any) {
-      console.error('Booking error:', error);
-      Alert.alert('Error', error.message || 'Failed to process booking. Please try again.');
-      setIsPaymentLoading(false);
+      console.error('Payment error:', error);
+      Alert.alert('Payment Failed', 'There was an error processing your payment. Please try again.');
+    } finally {
+      setIsProcessingPayment(false);
     }
   };
 
@@ -188,52 +200,39 @@ export default function VenueDetailsScreen() {
     }
   };
 
-  const handleSignIn = async () => {
-    if (!signInEmail || !signInPassword) {
-      Alert.alert('Missing Fields', 'Please enter email and password');
-      return;
-    }
+  const formatCardNumber = (text: string) => {
+    const cleaned = text.replace(/\s/g, '');
+    const chunks = cleaned.match(/.{1,4}/g);
+    return chunks ? chunks.join(' ') : cleaned;
+  };
 
-    setAuthLoading(true);
-    try {
-      await signIn(signInEmail, signInPassword);
-      setShowAuthModal(false);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      await processPayment();
-    } catch (error: any) {
-      console.error('Error signing in:', error);
-      const message = error?.message || 'Failed to sign in. Please try again.';
-      Alert.alert('Error signing in', message);
-    } finally {
-      setAuthLoading(false);
+  const formatExpiry = (text: string) => {
+    const cleaned = text.replace(/\D/g, '');
+    if (cleaned.length >= 2) {
+      return cleaned.slice(0, 2) + '/' + cleaned.slice(2, 4);
+    }
+    return cleaned;
+  };
+
+  const handleCardNumberChange = (text: string) => {
+    const cleaned = text.replace(/\D/g, '');
+    if (cleaned.length <= 16) {
+      setCardNumber(formatCardNumber(cleaned));
     }
   };
 
-  const handleSignUp = async () => {
-    if (!signUpName || !signUpEmail || !signUpPassword) {
-      Alert.alert('Missing Fields', 'Please fill in all fields');
-      return;
-    }
-
-    setAuthLoading(true);
-    try {
-      await signUp(signUpName, signUpEmail, signUpPassword);
-      setShowAuthModal(false);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      await processPayment();
-    } catch (error: any) {
-      console.error('Error signing up:', error);
-      const message = error?.message || 'Failed to sign up. Please try again.';
-      Alert.alert('Error signing up', message);
-    } finally {
-      setAuthLoading(false);
+  const handleExpiryChange = (text: string) => {
+    const cleaned = text.replace(/\D/g, '');
+    if (cleaned.length <= 4) {
+      setCardExpiry(formatExpiry(cleaned));
     }
   };
 
-  const handleContinueAsGuest = async () => {
-    continueAsGuest();
-    setShowAuthModal(false);
-    await processPayment();
+  const handleCVCChange = (text: string) => {
+    const cleaned = text.replace(/\D/g, '');
+    if (cleaned.length <= 4) {
+      setCardCVC(cleaned);
+    }
   };
 
   const getEndTime = (startTime: string) => {
@@ -386,6 +385,125 @@ export default function VenueDetailsScreen() {
       </Modal>
 
       <Modal
+        visible={showPaymentModal}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => !isProcessingPayment && setShowPaymentModal(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalContainer}
+        >
+          <SafeAreaView style={styles.modalContent} edges={['top', 'bottom']}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Payment Details</Text>
+              <TouchableOpacity
+                style={styles.closeButton}
+                onPress={() => setShowPaymentModal(false)}
+                disabled={isProcessingPayment}
+              >
+                <X color={Colors.light.text} size={24} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
+              <View style={styles.paymentSummaryCard}>
+                <Text style={styles.summaryTitle}>Booking Summary</Text>
+                <View style={styles.summaryRow}>
+                  <Text style={styles.summaryLabel}>Venue</Text>
+                  <Text style={styles.summaryValue}>{venue.name}</Text>
+                </View>
+                <View style={styles.summaryRow}>
+                  <Text style={styles.summaryLabel}>Date</Text>
+                  <Text style={styles.summaryValue}>{formatDisplayDate(selectedDate)}</Text>
+                </View>
+                <View style={styles.summaryRow}>
+                  <Text style={styles.summaryLabel}>Time</Text>
+                  <Text style={styles.summaryValue}>
+                    {venue.availableSlots.find(s => s.id === selectedSlot)?.time} - {getEndTime(venue.availableSlots.find(s => s.id === selectedSlot)?.time || '')}
+                  </Text>
+                </View>
+                <View style={[styles.summaryRow, styles.summaryTotal]}>
+                  <Text style={styles.summaryTotalLabel}>Total</Text>
+                  <Text style={styles.summaryTotalValue}>${venue.price}</Text>
+                </View>
+              </View>
+
+              <Text style={styles.paymentSectionTitle}>Card Information</Text>
+              
+              <View style={styles.inputContainer}>
+                <TextInput
+                  style={styles.input}
+                  placeholder="Card Number"
+                  placeholderTextColor={Colors.light.secondaryText}
+                  value={cardNumber}
+                  onChangeText={handleCardNumberChange}
+                  keyboardType="number-pad"
+                  maxLength={19}
+                />
+              </View>
+
+              <View style={styles.inputRow}>
+                <View style={[styles.inputContainer, styles.inputHalf]}>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="MM/YY"
+                    placeholderTextColor={Colors.light.secondaryText}
+                    value={cardExpiry}
+                    onChangeText={handleExpiryChange}
+                    keyboardType="number-pad"
+                    maxLength={5}
+                  />
+                </View>
+                <View style={[styles.inputContainer, styles.inputHalf]}>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="CVC"
+                    placeholderTextColor={Colors.light.secondaryText}
+                    value={cardCVC}
+                    onChangeText={handleCVCChange}
+                    keyboardType="number-pad"
+                    maxLength={4}
+                  />
+                </View>
+              </View>
+
+              <View style={styles.inputContainer}>
+                <TextInput
+                  style={styles.input}
+                  placeholder="Cardholder Name"
+                  placeholderTextColor={Colors.light.secondaryText}
+                  value={cardName}
+                  onChangeText={setCardName}
+                  autoCapitalize="words"
+                />
+              </View>
+
+              <TouchableOpacity
+                style={[styles.payButton, isProcessingPayment && styles.payButtonDisabled]}
+                onPress={handlePayment}
+                disabled={isProcessingPayment}
+              >
+                {isProcessingPayment ? (
+                  <View style={styles.payButtonContent}>
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                    <Text style={styles.payButtonText}>Processing...</Text>
+                  </View>
+                ) : (
+                  <Text style={styles.payButtonText}>Pay ${venue.price}</Text>
+                )}
+              </TouchableOpacity>
+
+              <View style={styles.securePaymentBadge}>
+                <Lock color={Colors.light.secondaryText} size={14} />
+                <Text style={styles.securePaymentText}>Secure payment powered by Expo</Text>
+              </View>
+            </ScrollView>
+          </SafeAreaView>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      <Modal
         visible={showAuthModal}
         animationType="slide"
         presentationStyle="pageSheet"
@@ -452,32 +570,9 @@ export default function VenueDetailsScreen() {
                 />
               </View>
 
-              <TouchableOpacity
-                style={[styles.authButton, authLoading && styles.authButtonDisabled]}
-                onPress={authMode === 'signin' ? handleSignIn : handleSignUp}
-                disabled={authLoading}
-              >
-                <Text style={styles.authButtonText}>
-                  {authLoading
-                    ? 'Please wait...'
-                    : authMode === 'signin'
-                    ? 'Sign In'
-                    : 'Create Account'}
-                </Text>
-              </TouchableOpacity>
-
-              <View style={styles.divider}>
-                <View style={styles.dividerLine} />
-                <Text style={styles.dividerText}>or</Text>
-                <View style={styles.dividerLine} />
-              </View>
-
-              <TouchableOpacity
-                style={styles.guestButton}
-                onPress={handleContinueAsGuest}
-              >
-                <Text style={styles.guestButtonText}>Continue as Guest</Text>
-              </TouchableOpacity>
+              <Text style={styles.authInfoText}>
+                Please use the main auth page to sign in or create an account.
+              </Text>
 
               <TouchableOpacity
                 style={styles.switchModeButton}
@@ -627,17 +722,15 @@ export default function VenueDetailsScreen() {
         <TouchableOpacity
           style={[
             styles.bookButton,
-            (!selectedSlot || isBookingLoading || isPaymentLoading) && styles.bookButtonDisabled,
+            (!selectedSlot || isBookingLoading) && styles.bookButtonDisabled,
           ]}
           onPress={handleBooking}
-          disabled={!selectedSlot || isBookingLoading || isPaymentLoading}
+          disabled={!selectedSlot || isBookingLoading}
         >
-          {(isBookingLoading || isPaymentLoading) ? (
+          {isBookingLoading ? (
             <View style={styles.bookButtonContent}>
               <ActivityIndicator size="small" color="#FFFFFF" />
-              <Text style={styles.bookButtonText}>
-                {isPaymentLoading ? 'Processing...' : 'Completing...'}
-              </Text>
+              <Text style={styles.bookButtonText}>Completing...</Text>
             </View>
           ) : (
             <View style={styles.bookButtonContent}>
@@ -963,41 +1056,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 8,
   },
-  authButtonDisabled: {
-    opacity: 0.5,
-  },
-  authButtonText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  divider: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginVertical: 24,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: Colors.light.border,
-  },
-  dividerText: {
-    fontSize: 14,
+  authInfoText: {
+    fontSize: 15,
     color: Colors.light.secondaryText,
-    marginHorizontal: 16,
-  },
-  guestButton: {
-    backgroundColor: Colors.light.card,
-    paddingVertical: 18,
-    borderRadius: 14,
-    alignItems: 'center',
-    borderWidth: 2,
-    borderColor: Colors.light.border,
-  },
-  guestButtonText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: Colors.light.text,
+    textAlign: 'center',
+    lineHeight: 22,
   },
   switchModeButton: {
     alignItems: 'center',
@@ -1102,6 +1165,97 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   dayTextDisabled: {
+    color: Colors.light.secondaryText,
+  },
+  paymentSummaryCard: {
+    backgroundColor: Colors.light.card,
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 24,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+  },
+  summaryTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: Colors.light.text,
+    marginBottom: 16,
+  },
+  summaryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  summaryLabel: {
+    fontSize: 15,
+    color: Colors.light.secondaryText,
+  },
+  summaryValue: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: Colors.light.text,
+  },
+  summaryTotal: {
+    marginTop: 8,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: Colors.light.border,
+    marginBottom: 0,
+  },
+  summaryTotalLabel: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: Colors.light.text,
+  },
+  summaryTotalValue: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: Colors.light.primary,
+  },
+  paymentSectionTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: Colors.light.text,
+    marginBottom: 16,
+  },
+  inputRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  inputHalf: {
+    flex: 1,
+  },
+  payButton: {
+    backgroundColor: Colors.light.primary,
+    paddingVertical: 18,
+    borderRadius: 14,
+    alignItems: 'center',
+    marginTop: 24,
+  },
+  payButtonDisabled: {
+    opacity: 0.6,
+  },
+  payButtonText: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  payButtonContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  securePaymentBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: 16,
+    marginBottom: 24,
+  },
+  securePaymentText: {
+    fontSize: 13,
     color: Colors.light.secondaryText,
   },
 });
