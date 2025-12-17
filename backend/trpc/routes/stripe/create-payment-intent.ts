@@ -3,17 +3,21 @@ import { protectedProcedure } from '../../create-context';
 import Stripe from 'stripe';
 import { TRPCError } from '@trpc/server';
 
-if (!process.env.STRIPE_SECRET_KEY) {
-  console.error('STRIPE_SECRET_KEY is not set');
-}
+let stripeInstance: Stripe | null = null;
 
-const getStripe = () => {
+const getStripe = (): Stripe => {
   if (!process.env.STRIPE_SECRET_KEY) {
-    throw new Error('STRIPE_SECRET_KEY is not configured');
+    throw new TRPCError({
+      code: 'INTERNAL_SERVER_ERROR',
+      message: 'Payment service is not configured',
+    });
   }
-  return new Stripe(process.env.STRIPE_SECRET_KEY, {
-    apiVersion: '2024-11-20.acacia' as any,
-  });
+  
+  if (!stripeInstance) {
+    stripeInstance = new Stripe(process.env.STRIPE_SECRET_KEY);
+  }
+  
+  return stripeInstance;
 };
 
 export const createPaymentIntentProcedure = protectedProcedure
