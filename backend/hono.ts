@@ -42,22 +42,9 @@ app.use("*", async (c, next) => {
   return next();
 });
 
-app.use(
-  "/trpc/*",
-  trpcServer({
-    endpoint: "/trpc",
-    router: appRouter,
-    createContext,
-    onError({ error, path }) {
-      console.error(`[tRPC] Error on ${path}:`, error.message);
-    },
-  })
-);
-
-app.use(
+app.all(
   "/api/trpc/*",
   trpcServer({
-    endpoint: "/api/trpc",
     router: appRouter,
     createContext,
     onError({ error, path }) {
