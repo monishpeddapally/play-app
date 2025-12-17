@@ -18,7 +18,7 @@ const getBaseUrl = () => {
 export const trpcClient = trpc.createClient({
   links: [
     httpLink({
-      url: `${getBaseUrl()}/api/trpc`,
+      url: `${getBaseUrl()}/trpc`,
       async headers() {
         const token = await AsyncStorage.getItem("authToken");
         return token ? { authorization: `Bearer ${token}` } : {};
