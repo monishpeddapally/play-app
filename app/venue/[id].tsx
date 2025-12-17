@@ -33,7 +33,9 @@ import {
   ChevronRight,
   CreditCard,
   Shield,
+  Wifi,
 } from 'lucide-react-native';
+import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import Colors from '@/constants/colors';
 import { venues } from '@/mocks/venues';
@@ -462,61 +464,66 @@ export default function VenueDetailsScreen() {
               ) : (
                 <View style={styles.cardFormContainer}>
                   <View style={styles.cardShapeForm}>
-                    <View style={styles.cardFormHeader}>
-                      <View style={styles.cardChipSmall} />
-                      <CreditCard color="rgba(255,255,255,0.6)" size={24} />
-                    </View>
-
-                    <View style={styles.cardNumberSection}>
-                      <Text style={styles.cardFormLabel}>CARD NUMBER</Text>
-                      <View style={styles.cardInputWrapper}>
-                        <CardField
-                          postalCodeEnabled={false}
-                          placeholders={{
-                            number: '4242 4242 4242 4242',
-                          }}
-                          cardStyle={{
-                            backgroundColor: 'transparent',
-                            textColor: '#FFFFFF',
-                            placeholderColor: 'rgba(255,255,255,0.4)',
-                            borderWidth: 0,
-                            borderRadius: 0,
-                            fontSize: 18,
-                            cursorColor: '#FFFFFF',
-                          }}
-                          style={styles.cardFieldInCard}
-                          onCardChange={(cardDetails) => {
-                            setCardDetails(cardDetails);
-                          }}
-                        />
+                    <BlurView intensity={60} tint="light" style={styles.glassOverlay} />
+                    <View style={styles.cardFormContent}>
+                      <View style={styles.cardFormHeader}>
+                        <View style={styles.cardChipSmall}>
+                          <Wifi color="#8B7355" size={12} style={{ transform: [{ rotate: '90deg' }] }} />
+                        </View>
+                        <CreditCard color="rgba(0,0,0,0.25)" size={24} />
                       </View>
-                    </View>
 
-                    <View style={styles.cardBottomRow}>
-                      <View style={styles.cardHolderSection}>
-                        <Text style={styles.cardFormLabel}>CARDHOLDER NAME</Text>
-                        <TextInput
-                          style={styles.cardFormInput}
-                          placeholder="Your Name"
-                          placeholderTextColor="rgba(255,255,255,0.4)"
-                          value={cardholderName}
-                          onChangeText={setCardholderName}
-                          autoCapitalize="words"
-                          autoCorrect={false}
-                        />
+                      <View style={styles.cardNumberSection}>
+                        <Text style={styles.cardFormLabel}>CARD NUMBER</Text>
+                        <View style={styles.cardInputWrapper}>
+                          <CardField
+                            postalCodeEnabled={false}
+                            placeholders={{
+                              number: '4242 4242 4242 4242',
+                            }}
+                            cardStyle={{
+                              backgroundColor: 'transparent',
+                              textColor: '#1C1C1E',
+                              placeholderColor: 'rgba(0,0,0,0.25)',
+                              borderWidth: 0,
+                              borderRadius: 0,
+                              fontSize: 18,
+                              cursorColor: '#007AFF',
+                            }}
+                            style={styles.cardFieldInCard}
+                            onCardChange={(cardDetails) => {
+                              setCardDetails(cardDetails);
+                            }}
+                          />
+                        </View>
                       </View>
-                      <View style={styles.cardZipSection}>
-                        <Text style={styles.cardFormLabel}>ZIP CODE</Text>
-                        <TextInput
-                          style={styles.cardFormInput}
-                          placeholder="10001"
-                          placeholderTextColor="rgba(255,255,255,0.4)"
-                          value={billingZip}
-                          onChangeText={setBillingZip}
-                          keyboardType="numeric"
-                          maxLength={10}
-                          autoCorrect={false}
-                        />
+
+                      <View style={styles.cardBottomRow}>
+                        <View style={styles.cardHolderSection}>
+                          <Text style={styles.cardFormLabel}>CARDHOLDER NAME</Text>
+                          <TextInput
+                            style={styles.cardFormInput}
+                            placeholder="Your Name"
+                            placeholderTextColor="rgba(0,0,0,0.25)"
+                            value={cardholderName}
+                            onChangeText={setCardholderName}
+                            autoCapitalize="words"
+                            autoCorrect={false}
+                          />
+                        </View>
+                        <View style={styles.cardZipSection}>
+                          <Text style={styles.cardFormLabel}>ZIP CODE</Text>
+                          <TextInput
+                            style={styles.cardFormInput}
+                            placeholder="10001"
+                            placeholderTextColor="rgba(0,0,0,0.25)"
+                            value={billingZip}
+                            onChangeText={setBillingZip}
+                            keyboardType="numeric"
+                            maxLength={10}
+                            autoCorrect={false}
+                          />
+                        </View>
                       </View>
                     </View>
                   </View>
@@ -1268,16 +1275,25 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   cardShapeForm: {
-    backgroundColor: '#1A1A2E',
+    backgroundColor: 'rgba(255, 255, 255, 0.75)',
     borderRadius: 20,
-    padding: 24,
     marginBottom: 16,
     aspectRatio: 1.58,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.35,
-    shadowRadius: 20,
-    elevation: 12,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.12,
+    shadowRadius: 24,
+    elevation: 8,
+    overflow: 'hidden',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.9)',
+  },
+  glassOverlay: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  cardFormContent: {
+    flex: 1,
+    padding: 24,
     justifyContent: 'space-between',
   },
   cardFormHeader: {
@@ -1288,8 +1304,10 @@ const styles = StyleSheet.create({
   cardChipSmall: {
     width: 45,
     height: 32,
-    backgroundColor: '#C9A227',
+    backgroundColor: '#D4AF37',
     borderRadius: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cardNumberSection: {
     marginTop: 8,
@@ -1297,13 +1315,13 @@ const styles = StyleSheet.create({
   cardFormLabel: {
     fontSize: 9,
     fontWeight: '700',
-    color: 'rgba(255, 255, 255, 0.45)',
+    color: 'rgba(0, 0, 0, 0.4)',
     letterSpacing: 1.5,
     marginBottom: 6,
   },
   cardInputWrapper: {
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.2)',
+    borderBottomColor: 'rgba(0, 0, 0, 0.1)',
     marginRight: 8,
   },
   cardFieldInCard: {
@@ -1323,10 +1341,10 @@ const styles = StyleSheet.create({
   cardFormInput: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#FFFFFF',
+    color: '#1C1C1E',
     paddingVertical: 4,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.2)',
+    borderBottomColor: 'rgba(0, 0, 0, 0.1)',
   },
   securityBadge: {
     flexDirection: 'row',
