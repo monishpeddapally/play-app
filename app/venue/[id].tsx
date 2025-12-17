@@ -519,7 +519,7 @@ export default function VenueDetailsScreen() {
                         );
                       }}
                     >
-                      <Text style={styles.applePayButtonText}> Pay</Text>
+                      <Text style={styles.applePayButtonText}><Text style={styles.appleLogo}></Text> Pay</Text>
                     </TouchableOpacity>
                   )}
                   <View style={styles.paymentDivider}>
@@ -1397,6 +1397,11 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#FFFFFF',
     letterSpacing: 0.5,
+  },
+  appleLogo: {
+    fontFamily: Platform.OS === 'ios' ? 'System' : 'sans-serif',
+    fontSize: 22,
+    fontWeight: '500' as const,
   },
   paymentDivider: {
     flexDirection: 'row',
