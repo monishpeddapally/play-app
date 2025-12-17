@@ -7,7 +7,14 @@ if (!process.env.STRIPE_SECRET_KEY) {
   console.error('STRIPE_SECRET_KEY is not set');
 }
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '');
+const getStripe = () => {
+  if (!process.env.STRIPE_SECRET_KEY) {
+    throw new Error('STRIPE_SECRET_KEY is not configured');
+  }
+  return new Stripe(process.env.STRIPE_SECRET_KEY, {
+    apiVersion: '2025-12-15.clover',
+  });
+};
 
 export const createPaymentIntentProcedure = protectedProcedure
   .input(
@@ -23,6 +30,7 @@ export const createPaymentIntentProcedure = protectedProcedure
     try {
       console.log('Creating payment intent:', input);
 
+      const stripe = getStripe();
       const paymentIntentData: Stripe.PaymentIntentCreateParams = {
         amount: Math.round(input.amount * 100),
         currency: input.currency,

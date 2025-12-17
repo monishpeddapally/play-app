@@ -7,7 +7,14 @@ if (!process.env.STRIPE_SECRET_KEY) {
   console.error('STRIPE_SECRET_KEY is not set');
 }
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '');
+const getStripe = () => {
+  if (!process.env.STRIPE_SECRET_KEY) {
+    throw new Error('STRIPE_SECRET_KEY is not configured');
+  }
+  return new Stripe(process.env.STRIPE_SECRET_KEY, {
+    apiVersion: '2025-12-15.clover',
+  });
+};
 
 export const createCustomerProcedure = protectedProcedure
   .input(
@@ -20,6 +27,7 @@ export const createCustomerProcedure = protectedProcedure
     try {
       console.log('Creating Stripe customer:', input);
 
+      const stripe = getStripe();
       const customer = await stripe.customers.create({
         email: input.email,
         name: input.name,
