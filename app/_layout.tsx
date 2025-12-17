@@ -4,13 +4,23 @@ import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { StyleSheet, View, Animated, Image } from "react-native";
+import { StyleSheet, View, Animated, Image, Platform } from "react-native";
 import { BookingsProvider } from "@/providers/BookingsProvider";
 import { ActivitiesProvider } from "@/providers/ActivitiesProvider";
 import { UserProvider } from "@/providers/UserProvider";
-import { PaymentProvider } from "@/providers/PaymentProvider";
 import { trpc, trpcClient } from "@/lib/trpc";
 import { initializeDB } from "@/backend/db";
+
+let PaymentProvider: React.ComponentType<{ children: React.ReactNode }>;
+
+if (Platform.OS !== 'web') {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  PaymentProvider = require('@/providers/PaymentProvider').PaymentProvider;
+} else {
+  const WebPaymentProvider = ({ children }: { children: React.ReactNode }) => <>{children}</>;
+  WebPaymentProvider.displayName = 'WebPaymentProvider';
+  PaymentProvider = WebPaymentProvider;
+}
 
 SplashScreen.preventAutoHideAsync();
 
