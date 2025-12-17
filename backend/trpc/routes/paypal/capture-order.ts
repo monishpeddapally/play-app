@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { publicProcedure } from "../../create-context";
+import { TRPCError } from "@trpc/server";
 
 const PAYPAL_CLIENT_ID = process.env.PAYPAL_CLIENT_ID || '';
 const PAYPAL_CLIENT_SECRET = process.env.PAYPAL_CLIENT_SECRET || '';
@@ -22,7 +23,10 @@ async function getPayPalAccessToken(): Promise<string> {
   if (!response.ok) {
     const error = await response.text();
     console.error('PayPal auth error:', error);
-    throw new Error('Failed to authenticate with PayPal');
+    throw new TRPCError({
+      code: 'INTERNAL_SERVER_ERROR',
+      message: 'Failed to authenticate with PayPal',
+    });
   }
 
   const data = await response.json();
@@ -39,7 +43,10 @@ export const captureOrderProcedure = publicProcedure
     console.log('PayPal: Capturing order:', input.orderId);
 
     if (!PAYPAL_CLIENT_ID || !PAYPAL_CLIENT_SECRET) {
-      throw new Error('PayPal credentials not configured');
+      throw new TRPCError({
+        code: 'INTERNAL_SERVER_ERROR',
+        message: 'PayPal credentials not configured',
+      });
     }
 
     try {
@@ -59,7 +66,10 @@ export const captureOrderProcedure = publicProcedure
       if (!response.ok) {
         const error = await response.text();
         console.error('PayPal capture error:', error);
-        throw new Error('Failed to capture PayPal payment');
+        throw new TRPCError({
+          code: 'INTERNAL_SERVER_ERROR',
+          message: 'Failed to capture PayPal payment',
+        });
       }
 
       const captureData = await response.json();
@@ -77,6 +87,12 @@ export const captureOrderProcedure = publicProcedure
       };
     } catch (error: any) {
       console.error('PayPal capture error:', error);
-      throw new Error(error.message || 'Failed to capture PayPal payment');
+      if (error instanceof TRPCError) {
+        throw error;
+      }
+      throw new TRPCError({
+        code: 'INTERNAL_SERVER_ERROR',
+        message: error.message || 'Failed to capture PayPal payment',
+      });
     }
   });
