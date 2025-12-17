@@ -37,12 +37,14 @@ import Colors from '@/constants/colors';
 import { venues } from '@/mocks/venues';
 import { useBookings } from '@/providers/BookingsProvider';
 import { useUser } from '@/providers/UserProvider';
+import { usePayment } from '@/providers/PaymentProvider';
 
 export default function VenueDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const venue = venues.find((v) => v.id === id);
-  const { addBooking } = useBookings();
+  const { addBooking, updateBookingPayment } = useBookings();
   const { isSignedIn, signIn, signUp, continueAsGuest } = useUser();
+  const { processPayment, isLoading: isPaymentLoading } = usePayment();
 
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState(new Date());
@@ -118,19 +120,42 @@ export default function VenueDetailsScreen() {
     if (!slot) return;
 
     try {
-      await addBooking({
+      const paymentResult = await processPayment(venue.price, {
+        venueName: venue.name,
+        sport: venue.sport,
+        date: formatDisplayDate(selectedDate),
+        time: slot.time,
+      });
+
+      if (paymentResult.canceled) {
+        Alert.alert('Payment Cancelled', 'Your payment was cancelled. Please try again.');
+        return;
+      }
+
+      if (!paymentResult.success || !paymentResult.paymentIntentId) {
+        Alert.alert('Payment Failed', 'Your payment failed. Please try again.');
+        return;
+      }
+
+      const newBooking = await addBooking({
         venueName: venue.name,
         sport: venue.sport,
         date: formatDisplayDate(selectedDate),
         time: `${slot.time} - ${getEndTime(slot.time)}`,
         price: venue.price,
+        paymentIntentId: paymentResult.paymentIntentId,
+        paymentStatus: 'succeeded',
       });
+
+      if (newBooking) {
+        await updateBookingPayment(newBooking.id, paymentResult.paymentIntentId, 'succeeded');
+      }
 
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
       Alert.alert(
         'Booking Confirmed! 🎉',
-        `Your booking at ${venue.name} for ${slot.time} is confirmed.`,
+        `Your booking at ${venue.name} for ${slot.time} is confirmed and paid.`,
         [
           {
             text: 'View Bookings',
@@ -144,8 +169,9 @@ export default function VenueDetailsScreen() {
           { text: 'OK', onPress: () => router.back() },
         ]
       );
-    } catch {
-      Alert.alert('Error', 'Failed to create booking. Please try again.');
+    } catch (error: any) {
+      console.error('Error completing booking:', error);
+      Alert.alert('Error', error.message || 'Failed to create booking. Please try again.');
     }
   };
 
@@ -588,12 +614,14 @@ export default function VenueDetailsScreen() {
         <TouchableOpacity
           style={[
             styles.bookButton,
-            !selectedSlot && styles.bookButtonDisabled,
+            (!selectedSlot || isPaymentLoading) && styles.bookButtonDisabled,
           ]}
           onPress={handleBooking}
-          disabled={!selectedSlot}
+          disabled={!selectedSlot || isPaymentLoading}
         >
-          <Text style={styles.bookButtonText}>Book Now</Text>
+          <Text style={styles.bookButtonText}>
+            {isPaymentLoading ? 'Processing...' : 'Book Now'}
+          </Text>
         </TouchableOpacity>
       </View>
     </View>

@@ -67,6 +67,47 @@ export const [BookingsProvider, useBookings] = createContextHook(() => {
     }
   };
 
+  const updateBookingPayment = async (
+    bookingId: string,
+    paymentIntentId: string,
+    paymentStatus: 'pending' | 'succeeded' | 'failed' | 'refunded'
+  ) => {
+    try {
+      const updatedBookings = bookings.map((booking) =>
+        booking.id === bookingId
+          ? { ...booking, paymentIntentId, paymentStatus }
+          : booking
+      );
+      await saveBookings(updatedBookings);
+    } catch (error) {
+      console.error('Error updating booking payment:', error);
+      throw error;
+    }
+  };
+
+  const updateBookingRefund = async (
+    bookingId: string,
+    refundId: string,
+    refundAmount: number
+  ) => {
+    try {
+      const updatedBookings = bookings.map((booking) =>
+        booking.id === bookingId
+          ? { 
+              ...booking, 
+              refundId, 
+              refundAmount,
+              paymentStatus: 'refunded' as const,
+            }
+          : booking
+      );
+      await saveBookings(updatedBookings);
+    } catch (error) {
+      console.error('Error updating booking refund:', error);
+      throw error;
+    }
+  };
+
   const cancelBooking = async (bookingId: string) => {
     try {
       const updatedBookings = bookings.map((booking) =>
@@ -101,5 +142,7 @@ export const [BookingsProvider, useBookings] = createContextHook(() => {
     addBooking,
     cancelBooking,
     rescheduleBooking,
+    updateBookingPayment,
+    updateBookingRefund,
   };
 });

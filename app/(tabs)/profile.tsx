@@ -26,16 +26,19 @@ import * as Haptics from 'expo-haptics';
 
 import Colors from '@/constants/colors';
 import { useUser } from '@/providers/UserProvider';
+import { usePayment } from '@/providers/PaymentProvider';
 import { validateEmail, EmailValidationResult } from '@/utils/emailValidation';
 import { router } from 'expo-router';
 
 export default function ProfileScreen() {
   const { user, isGuest, signOut, updateProfile } = useUser();
+  const { paymentMethods, deletePaymentMethod, isLoading: isPaymentLoading } = usePayment();
   const [isEditing, setIsEditing] = useState(false);
   const [name, setName] = useState(user?.name || '');
   const [email, setEmail] = useState(user?.email || '');
   const [emailValidation, setEmailValidation] = useState<EmailValidationResult | null>(null);
   const [emailTouched, setEmailTouched] = useState(false);
+  const [showPaymentMethods, setShowPaymentMethods] = useState(false);
 
   const handleSave = async () => {
     if (!name.trim() || !email.trim()) {
@@ -98,10 +101,14 @@ export default function ProfileScreen() {
     {
       icon: CreditCard,
       label: 'Payment Methods',
-      subtitle: 'Cards & wallets',
+      subtitle: `${paymentMethods.length} card${paymentMethods.length !== 1 ? 's' : ''} saved`,
       action: () => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        Alert.alert('Payment Methods', 'Add or manage your credit cards, debit cards, and digital wallets.');
+        if (isGuest) {
+          Alert.alert('Sign In Required', 'Please sign in to manage payment methods.');
+          return;
+        }
+        setShowPaymentMethods(true);
       },
     },
     {
@@ -311,6 +318,88 @@ export default function ProfileScreen() {
 
         <View style={styles.bottomSpacing} />
       </ScrollView>
+
+      {showPaymentMethods && (
+        <View style={styles.modalOverlay}>
+          <View style={styles.paymentMethodsModal}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Payment Methods</Text>
+              <TouchableOpacity
+                onPress={() => setShowPaymentMethods(false)}
+                style={styles.closeModalButton}
+              >
+                <Text style={styles.closeModalText}>×</Text>
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={styles.modalContent}>
+              {paymentMethods.length === 0 ? (
+                <View style={styles.emptyPaymentMethods}>
+                  <CreditCard color={Colors.light.secondaryText} size={48} />
+                  <Text style={styles.emptyText}>No payment methods</Text>
+                  <Text style={styles.emptySubtext}>Add a card during checkout</Text>
+                </View>
+              ) : (
+                paymentMethods.map((method) => (
+                  <View key={method.id} style={styles.paymentMethodCard}>
+                    <View style={styles.paymentMethodInfo}>
+                      <View style={styles.cardIconContainer}>
+                        <CreditCard color={Colors.light.text} size={20} />
+                      </View>
+                      <View style={styles.cardDetails}>
+                        <Text style={styles.cardBrand}>
+                          {method.card?.brand.toUpperCase()} •••• {method.card?.last4}
+                        </Text>
+                        <Text style={styles.cardExpiry}>
+                          Expires {method.card?.expMonth}/{method.card?.expYear}
+                        </Text>
+                      </View>
+                    </View>
+                    <TouchableOpacity
+                      style={styles.deleteButton}
+                      onPress={() => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                        Alert.alert(
+                          'Remove Card',
+                          `Remove ${method.card?.brand.toUpperCase()} ending in ${method.card?.last4}?`,
+                          [
+                            { text: 'Cancel', style: 'cancel' },
+                            {
+                              text: 'Remove',
+                              style: 'destructive',
+                              onPress: async () => {
+                                try {
+                                  await deletePaymentMethod(method.id);
+                                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                                } catch {
+                                  Alert.alert('Error', 'Failed to remove payment method');
+                                }
+                              },
+                            },
+                          ]
+                        );
+                      }}
+                      disabled={isPaymentLoading}
+                    >
+                      <Text style={styles.deleteButtonText}>Remove</Text>
+                    </TouchableOpacity>
+                  </View>
+                ))
+              )}
+            </ScrollView>
+
+            <TouchableOpacity
+              style={styles.addCardButton}
+              onPress={() => {
+                setShowPaymentMethods(false);
+                Alert.alert('Add Card', 'Cards are automatically saved when you make a booking.');
+              }}
+            >
+              <Text style={styles.addCardButtonText}>Cards are saved during checkout</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
     </SafeAreaView>
   );
 }
@@ -492,6 +581,134 @@ const styles = StyleSheet.create({
   },
   bottomSpacing: {
     height: 120,
+  },
+  modalOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'flex-end',
+  },
+  paymentMethodsModal: {
+    backgroundColor: Colors.light.background,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    maxHeight: '80%',
+    paddingBottom: 40,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.light.border,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: Colors.light.text,
+  },
+  closeModalButton: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  closeModalText: {
+    fontSize: 32,
+    fontWeight: '300',
+    color: Colors.light.secondaryText,
+  },
+  modalContent: {
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+  },
+  emptyPaymentMethods: {
+    alignItems: 'center',
+    paddingVertical: 60,
+  },
+  emptyText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: Colors.light.text,
+    marginTop: 16,
+  },
+  emptySubtext: {
+    fontSize: 14,
+    color: Colors.light.secondaryText,
+    marginTop: 8,
+  },
+  paymentMethodCard: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: Colors.light.card,
+    padding: 16,
+    borderRadius: 16,
+    marginBottom: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  paymentMethodInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  cardIconContainer: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: Colors.light.background,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  cardDetails: {
+    marginLeft: 12,
+    flex: 1,
+  },
+  cardBrand: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: Colors.light.text,
+    marginBottom: 4,
+  },
+  cardExpiry: {
+    fontSize: 13,
+    color: Colors.light.secondaryText,
+  },
+  deleteButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
+    backgroundColor: Colors.light.background,
+  },
+  deleteButtonText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#FF3B30',
+  },
+  addCardButton: {
+    marginHorizontal: 20,
+    marginTop: 16,
+    backgroundColor: Colors.light.card,
+    paddingVertical: 16,
+    borderRadius: 14,
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: Colors.light.border,
+    borderStyle: 'dashed',
+  },
+  addCardButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.light.secondaryText,
   },
   editForm: {
     width: '100%',

@@ -41,4 +41,25 @@ export interface Booking {
   time: string;
   price: number;
   status: 'upcoming' | 'completed' | 'cancelled';
+  paymentIntentId?: string;
+  paymentStatus?: 'pending' | 'succeeded' | 'failed' | 'refunded';
+  refundId?: string;
+  refundAmount?: number;
+}
+
+export interface PaymentMethod {
+  id: string;
+  type: string;
+  card: {
+    brand: string;
+    last4: string;
+    expMonth: number;
+    expYear: number;
+  } | null;
+}
+
+export interface StripeCustomer {
+  customerId: string;
+  email: string;
+  name?: string;
 }

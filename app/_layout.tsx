@@ -8,6 +8,7 @@ import { StyleSheet, View, Animated, Image } from "react-native";
 import { BookingsProvider } from "@/providers/BookingsProvider";
 import { ActivitiesProvider } from "@/providers/ActivitiesProvider";
 import { UserProvider } from "@/providers/UserProvider";
+import { PaymentProvider } from "@/providers/PaymentProvider";
 import { trpc, trpcClient } from "@/lib/trpc";
 import { initializeDB } from "@/backend/db";
 
@@ -91,13 +92,15 @@ export default function RootLayout() {
     <trpc.Provider client={trpcClient} queryClient={queryClient}>
       <QueryClientProvider client={queryClient}>
         <UserProvider>
-          <BookingsProvider>
-            <ActivitiesProvider>
-              <GestureHandlerRootView style={styles.container}>
-                <RootLayoutNav />
-              </GestureHandlerRootView>
-            </ActivitiesProvider>
-          </BookingsProvider>
+          <PaymentProvider>
+            <BookingsProvider>
+              <ActivitiesProvider>
+                <GestureHandlerRootView style={styles.container}>
+                  <RootLayoutNav />
+                </GestureHandlerRootView>
+              </ActivitiesProvider>
+            </BookingsProvider>
+          </PaymentProvider>
         </UserProvider>
       </QueryClientProvider>
     </trpc.Provider>
