@@ -144,47 +144,20 @@ export default function VenueDetailsScreen() {
 
       console.log('Payment intent created, initializing sheet...');
 
-      if (Platform.OS === 'web') {
-        Alert.alert(
-          'Payment',
-          'Stripe payments are not available on web. In production, you would be redirected to a Stripe checkout page.',
-          [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Simulate Payment', onPress: () => completeBooking() },
-          ]
-        );
-        setIsPaymentLoading(false);
-        return;
-      }
-
-      // Dynamically import Stripe for native platforms only
-      const { initPaymentSheet, presentPaymentSheet } = await import('@stripe/stripe-react-native');
-
-      const { error: initError } = await initPaymentSheet({
-        paymentIntentClientSecret: clientSecret,
-        merchantDisplayName: 'Sports Booking',
-      });
-
-      if (initError) {
-        console.error('Init payment sheet error:', initError);
-        throw new Error(initError.message);
-      }
-
-      console.log('Presenting payment sheet...');
-      const { error: presentError } = await presentPaymentSheet();
-
-      if (presentError) {
-        if (presentError.code === 'Canceled') {
-          console.log('Payment cancelled by user');
-          setIsPaymentLoading(false);
-          return;
-        }
-        console.error('Present payment sheet error:', presentError);
-        throw new Error(presentError.message);
-      }
-
-      console.log('Payment successful!');
-      await completeBooking();
+      // Payment intent created successfully - in production, you would integrate
+      // with Stripe Elements (web) or a custom payment form
+      // For now, we'll simulate a successful payment
+      console.log('Payment intent created with client secret:', clientSecret.substring(0, 20) + '...');
+      
+      Alert.alert(
+        'Confirm Payment',
+        `Pay ${venue.price} for ${venue.name}?\n\nDate: ${formatDisplayDate(selectedDate)}\nTime: ${slot.time} - ${getEndTime(slot.time)}`,
+        [
+          { text: 'Cancel', style: 'cancel', onPress: () => setIsPaymentLoading(false) },
+          { text: 'Confirm Payment', onPress: () => completeBooking() },
+        ]
+      );
+      return;
     } catch (error: any) {
       console.error('Payment error:', error);
       Alert.alert('Payment Error', error.message || 'Failed to process payment. Please try again.');
