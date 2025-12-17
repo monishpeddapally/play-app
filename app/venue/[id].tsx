@@ -112,7 +112,7 @@ export default function VenueDetailsScreen() {
     }
 
     if (!isSignedIn) {
-      setShowAuthModal(true);
+      router.push('/auth');
       return;
     }
 
