@@ -18,7 +18,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useLocalSearchParams, router } from 'expo-router';
+import { useLocalSearchParams, router, Href } from 'expo-router';
 import {
   MapPin,
   Star,
@@ -114,7 +114,7 @@ export default function VenueDetailsScreen() {
     }
 
     if (!isSignedIn) {
-      router.push('/auth');
+      router.push('/auth' as Href);
       return;
     }
 
@@ -205,7 +205,7 @@ export default function VenueDetailsScreen() {
             onPress: () => {
               router.back();
               setTimeout(() => {
-                router.push('/(tabs)/bookings');
+                router.push('/(tabs)/bookings' as Href);
               }, 100);
             },
           },

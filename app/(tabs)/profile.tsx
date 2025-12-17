@@ -28,7 +28,7 @@ import Colors from '@/constants/colors';
 import { useUser } from '@/providers/UserProvider';
 
 import { validateEmail, EmailValidationResult } from '@/utils/emailValidation';
-import { router } from 'expo-router';
+import { router, Href } from 'expo-router';
 
 export default function ProfileScreen() {
   const { user, isGuest, signOut, updateProfile } = useUser();
@@ -77,7 +77,7 @@ export default function ProfileScreen() {
       subtitle: 'View all bookings',
       action: () => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        router.push('/(tabs)/bookings');
+        router.push('/(tabs)/bookings' as Href);
       },
     },
     {
@@ -235,7 +235,7 @@ export default function ProfileScreen() {
                   style={styles.signInButton}
                   onPress={() => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    router.push('/auth');
+                    router.push('/auth' as Href);
                   }}
                 >
                   <Text style={styles.signInText}>Sign In</Text>

@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MapPin, Star, Clock } from 'lucide-react-native';
-import { router } from 'expo-router';
+import { router, Href } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 
 import Colors from '@/constants/colors';
@@ -33,7 +33,7 @@ export default function ExploreScreen() {
             activeOpacity={0.7}
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              router.push(`/venue/${venue.id}`);
+              router.push(`/venue/${venue.id}` as Href);
             }}
           >
             <Image source={{ uri: venue.image }} style={styles.venueImage} />
