@@ -42,9 +42,10 @@ app.use("*", async (c, next) => {
   return next();
 });
 
-app.all(
+app.use(
   "/api/trpc/*",
   trpcServer({
+    endpoint: "/api/trpc",
     router: appRouter,
     createContext,
     onError({ error, path }) {
