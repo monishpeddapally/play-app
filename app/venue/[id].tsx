@@ -484,7 +484,7 @@ export default function VenueDetailsScreen() {
                             cardStyle={{
                               backgroundColor: '#FFFFFF',
                               textColor: '#1C1C1E',
-                              placeholderColor: 'rgba(0,0,0,0.25)',
+                              placeholderColor: '#999999',
                               borderWidth: 0,
                               borderRadius: 0,
                               fontSize: 18,
@@ -504,7 +504,7 @@ export default function VenueDetailsScreen() {
                           <TextInput
                             style={styles.cardFormInput}
                             placeholder="Your Name"
-                            placeholderTextColor="rgba(0,0,0,0.25)"
+                            placeholderTextColor="#999999"
                             value={cardholderName}
                             onChangeText={setCardholderName}
                             autoCapitalize="words"
@@ -516,7 +516,7 @@ export default function VenueDetailsScreen() {
                           <TextInput
                             style={styles.cardFormInput}
                             placeholder="10001"
-                            placeholderTextColor="rgba(0,0,0,0.25)"
+                            placeholderTextColor="#999999"
                             value={billingZip}
                             onChangeText={setBillingZip}
                             keyboardType="numeric"
