@@ -37,19 +37,21 @@ import Colors from '@/constants/colors';
 import { venues } from '@/mocks/venues';
 import { useBookings } from '@/providers/BookingsProvider';
 import { useUser } from '@/providers/UserProvider';
+import { trpc } from '@/lib/trpc';
+import { useStripe, CardField } from '@stripe/stripe-react-native';
 
 export default function VenueDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const venue = venues.find((v) => v.id === id);
   const { addBooking } = useBookings();
   const { isSignedIn } = useUser();
+  const { confirmPayment } = useStripe();
   const [isBookingLoading, setIsBookingLoading] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
-  const [cardNumber, setCardNumber] = useState('');
-  const [cardExpiry, setCardExpiry] = useState('');
-  const [cardCVC, setCardCVC] = useState('');
-  const [cardName, setCardName] = useState('');
+  const [cardDetails, setCardDetails] = useState<any>(null);
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+
+  const createPaymentIntentMutation = trpc.payments.createPaymentIntent.useMutation();
 
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState(new Date());
@@ -120,23 +122,13 @@ export default function VenueDetailsScreen() {
   };
 
   const handlePayment = async () => {
-    if (!cardNumber || !cardExpiry || !cardCVC || !cardName) {
-      Alert.alert('Missing Information', 'Please fill in all card details');
+    if (!cardDetails?.complete) {
+      Alert.alert('Invalid Card', 'Please enter complete card details');
       return;
     }
 
-    if (cardNumber.replace(/\s/g, '').length < 13) {
-      Alert.alert('Invalid Card', 'Please enter a valid card number');
-      return;
-    }
-
-    if (cardExpiry.length !== 5) {
-      Alert.alert('Invalid Expiry', 'Please enter expiry date (MM/YY)');
-      return;
-    }
-
-    if (cardCVC.length < 3) {
-      Alert.alert('Invalid CVC', 'Please enter a valid CVC code');
+    if (!selectedSlot) {
+      Alert.alert('Error', 'Please select a time slot');
       return;
     }
 
@@ -144,7 +136,35 @@ export default function VenueDetailsScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     try {
-      await new Promise(resolve => setTimeout(resolve, 1500));
+      console.log('Creating payment intent...');
+      const slot = venue.availableSlots.find((s) => s.id === selectedSlot);
+      if (!slot) throw new Error('Slot not found');
+
+      const paymentIntentData = await createPaymentIntentMutation.mutateAsync({
+        amount: venue.price,
+        currency: 'usd',
+        venueId: venue.id,
+        venueName: venue.name,
+        date: formatDisplayDate(selectedDate),
+        time: `${slot.time} - ${getEndTime(slot.time)}`,
+      });
+
+      console.log('Payment intent created:', paymentIntentData.paymentIntentId);
+
+      if (!paymentIntentData.clientSecret) {
+        throw new Error('Failed to create payment intent');
+      }
+
+      const { error, paymentIntent } = await confirmPayment(paymentIntentData.clientSecret, {
+        paymentMethodType: 'Card',
+      });
+
+      if (error) {
+        console.error('Payment confirmation error:', error);
+        throw new Error(error.message);
+      }
+
+      console.log('Payment confirmed:', paymentIntent?.id);
       
       setShowPaymentModal(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -154,7 +174,7 @@ export default function VenueDetailsScreen() {
       }, 300);
     } catch (error: any) {
       console.error('Payment error:', error);
-      Alert.alert('Payment Failed', 'There was an error processing your payment. Please try again.');
+      Alert.alert('Payment Failed', error.message || 'There was an error processing your payment. Please try again.');
     } finally {
       setIsProcessingPayment(false);
     }
@@ -200,40 +220,7 @@ export default function VenueDetailsScreen() {
     }
   };
 
-  const formatCardNumber = (text: string) => {
-    const cleaned = text.replace(/\s/g, '');
-    const chunks = cleaned.match(/.{1,4}/g);
-    return chunks ? chunks.join(' ') : cleaned;
-  };
 
-  const formatExpiry = (text: string) => {
-    const cleaned = text.replace(/\D/g, '');
-    if (cleaned.length >= 2) {
-      return cleaned.slice(0, 2) + '/' + cleaned.slice(2, 4);
-    }
-    return cleaned;
-  };
-
-  const handleCardNumberChange = (text: string) => {
-    const cleaned = text.replace(/\D/g, '');
-    if (cleaned.length <= 16) {
-      setCardNumber(formatCardNumber(cleaned));
-    }
-  };
-
-  const handleExpiryChange = (text: string) => {
-    const cleaned = text.replace(/\D/g, '');
-    if (cleaned.length <= 4) {
-      setCardExpiry(formatExpiry(cleaned));
-    }
-  };
-
-  const handleCVCChange = (text: string) => {
-    const cleaned = text.replace(/\D/g, '');
-    if (cleaned.length <= 4) {
-      setCardCVC(cleaned);
-    }
-  };
 
   const getEndTime = (startTime: string) => {
     const hour = parseInt(startTime.split(':')[0]);
@@ -431,51 +418,23 @@ export default function VenueDetailsScreen() {
 
               <Text style={styles.paymentSectionTitle}>Card Information</Text>
               
-              <View style={styles.inputContainer}>
-                <TextInput
-                  style={styles.input}
-                  placeholder="Card Number"
-                  placeholderTextColor={Colors.light.secondaryText}
-                  value={cardNumber}
-                  onChangeText={handleCardNumberChange}
-                  keyboardType="number-pad"
-                  maxLength={19}
-                />
-              </View>
-
-              <View style={styles.inputRow}>
-                <View style={[styles.inputContainer, styles.inputHalf]}>
-                  <TextInput
-                    style={styles.input}
-                    placeholder="MM/YY"
-                    placeholderTextColor={Colors.light.secondaryText}
-                    value={cardExpiry}
-                    onChangeText={handleExpiryChange}
-                    keyboardType="number-pad"
-                    maxLength={5}
-                  />
-                </View>
-                <View style={[styles.inputContainer, styles.inputHalf]}>
-                  <TextInput
-                    style={styles.input}
-                    placeholder="CVC"
-                    placeholderTextColor={Colors.light.secondaryText}
-                    value={cardCVC}
-                    onChangeText={handleCVCChange}
-                    keyboardType="number-pad"
-                    maxLength={4}
-                  />
-                </View>
-              </View>
-
-              <View style={styles.inputContainer}>
-                <TextInput
-                  style={styles.input}
-                  placeholder="Cardholder Name"
-                  placeholderTextColor={Colors.light.secondaryText}
-                  value={cardName}
-                  onChangeText={setCardName}
-                  autoCapitalize="words"
+              <View style={styles.cardFieldContainer}>
+                <CardField
+                  postalCodeEnabled={false}
+                  placeholders={{
+                    number: '4242 4242 4242 4242',
+                  }}
+                  cardStyle={{
+                    backgroundColor: Colors.light.card,
+                    textColor: Colors.light.text,
+                    borderWidth: 1,
+                    borderColor: Colors.light.border,
+                    borderRadius: 14,
+                  }}
+                  style={styles.cardField}
+                  onCardChange={(cardDetails) => {
+                    setCardDetails(cardDetails);
+                  }}
                 />
               </View>
 
@@ -496,8 +455,10 @@ export default function VenueDetailsScreen() {
 
               <View style={styles.securePaymentBadge}>
                 <Lock color={Colors.light.secondaryText} size={14} />
-                <Text style={styles.securePaymentText}>Secure payment powered by Expo</Text>
+                <Text style={styles.securePaymentText}>Secure payment powered by Stripe</Text>
               </View>
+              
+              <Text style={styles.testCardHint}>Test card: 4242 4242 4242 4242</Text>
             </ScrollView>
           </SafeAreaView>
         </KeyboardAvoidingView>
@@ -1257,5 +1218,18 @@ const styles = StyleSheet.create({
   securePaymentText: {
     fontSize: 13,
     color: Colors.light.secondaryText,
+  },
+  cardFieldContainer: {
+    marginBottom: 24,
+  },
+  cardField: {
+    width: '100%',
+    height: 50,
+  },
+  testCardHint: {
+    fontSize: 13,
+    color: Colors.light.secondaryText,
+    textAlign: 'center',
+    marginBottom: 16,
   },
 });
