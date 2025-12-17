@@ -2,9 +2,7 @@ import { z } from 'zod';
 import { protectedProcedure } from '../../create-context';
 import Stripe from 'stripe';
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '', {
-  apiVersion: '2025-12-15.clover',
-});
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '');
 
 export const createTransferProcedure = protectedProcedure
   .input(
