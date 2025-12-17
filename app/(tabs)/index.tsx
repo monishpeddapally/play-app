@@ -65,17 +65,6 @@ export default function ExploreScreen() {
           </TouchableOpacity>
         </View>
 
-        <View style={styles.amenitiesSection}>
-          <Text style={styles.amenitiesTitle}>Amenities</Text>
-          <View style={styles.amenitiesGrid}>
-            {venue.amenities.map((amenity, index) => (
-              <View key={index} style={styles.amenityItem}>
-                <Text style={styles.amenityText}>{amenity}</Text>
-              </View>
-            ))}
-          </View>
-        </View>
-
         <View style={styles.bottomSpacing} />
       </ScrollView>
     </SafeAreaView>
@@ -192,37 +181,6 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '700',
     color: Colors.light.primary,
-  },
-  amenitiesSection: {
-    paddingHorizontal: 20,
-    marginTop: 24,
-  },
-  amenitiesTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: Colors.light.text,
-    marginBottom: 16,
-  },
-  amenitiesGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  amenityItem: {
-    backgroundColor: Colors.light.card,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  amenityText: {
-    fontSize: 14,
-    color: Colors.light.text,
-    fontWeight: '500',
   },
   bottomSpacing: {
     height: 120,
