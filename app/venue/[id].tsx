@@ -34,7 +34,6 @@ import {
   CreditCard,
 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
-import { initPaymentSheet, presentPaymentSheet } from '@stripe/stripe-react-native';
 import Colors from '@/constants/colors';
 import { venues } from '@/mocks/venues';
 import { useBookings } from '@/providers/BookingsProvider';
@@ -157,6 +156,9 @@ export default function VenueDetailsScreen() {
         setIsPaymentLoading(false);
         return;
       }
+
+      // Dynamically import Stripe for native platforms only
+      const { initPaymentSheet, presentPaymentSheet } = await import('@stripe/stripe-react-native');
 
       const { error: initError } = await initPaymentSheet({
         paymentIntentClientSecret: clientSecret,
