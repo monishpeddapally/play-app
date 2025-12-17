@@ -54,6 +54,18 @@ app.use(
   })
 );
 
+app.use(
+  "/api/trpc/*",
+  trpcServer({
+    endpoint: "/api/trpc",
+    router: appRouter,
+    createContext,
+    onError({ error, path }) {
+      console.error(`[tRPC] Error on ${path}:`, error.message);
+    },
+  })
+);
+
 app.get("/", (c) => {
   return c.json({ status: "ok", message: "API is running", dbInitialized });
 });
