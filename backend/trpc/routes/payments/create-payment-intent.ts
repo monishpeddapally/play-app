@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { publicProcedure } from "../../create-context";
 import { TRPCError } from "@trpc/server";
-import Stripe from "stripe";
 
 export const createPaymentIntentProcedure = publicProcedure
   .input(
@@ -15,9 +14,11 @@ export const createPaymentIntentProcedure = publicProcedure
     })
   )
   .mutation(async ({ input }) => {
-    console.log("Creating payment intent:", input);
+    console.log("Creating payment intent:", JSON.stringify(input));
 
-    if (!process.env.STRIPE_SECRET_KEY) {
+    const secretKey = process.env.STRIPE_SECRET_KEY;
+    
+    if (!secretKey) {
       console.error("STRIPE_SECRET_KEY not configured");
       throw new TRPCError({
         code: "INTERNAL_SERVER_ERROR",
@@ -25,40 +26,59 @@ export const createPaymentIntentProcedure = publicProcedure
       });
     }
 
-    let stripe: Stripe;
-    try {
-      stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
-    } catch (error: any) {
-      console.error("Failed to initialize Stripe:", error);
+    if (!secretKey.startsWith('sk_')) {
+      console.error("Invalid STRIPE_SECRET_KEY format - must start with sk_");
       throw new TRPCError({
         code: "INTERNAL_SERVER_ERROR",
-        message: "Failed to initialize payment processor",
+        message: "Invalid Stripe configuration",
       });
     }
 
     try {
-      console.log('💳 Stripe API Key (first 15 chars):', process.env.STRIPE_SECRET_KEY?.substring(0, 15) + '...');
-      console.log('💰 Creating payment intent with amount:', Math.round(input.amount * 100), 'cents');
+      const amountInCents = Math.round(input.amount * 100);
+      console.log('💰 Creating payment intent with amount:', amountInCents, 'cents');
       
-      const paymentIntent = await stripe.paymentIntents.create({
-        amount: Math.round(input.amount * 100),
-        currency: input.currency,
-        automatic_payment_methods: {
-          enabled: true,
+      const response = await fetch('https://api.stripe.com/v1/payment_intents', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${secretKey}`,
+          'Content-Type': 'application/x-www-form-urlencoded',
         },
-        metadata: {
-          venueId: input.venueId,
-          venueName: input.venueName,
-          date: input.date,
-          time: input.time,
-        },
+        body: new URLSearchParams({
+          'amount': amountInCents.toString(),
+          'currency': input.currency,
+          'automatic_payment_methods[enabled]': 'true',
+          'metadata[venueId]': input.venueId,
+          'metadata[venueName]': input.venueName,
+          'metadata[date]': input.date,
+          'metadata[time]': input.time,
+        }).toString(),
       });
+
+      const responseText = await response.text();
+      console.log('Stripe response status:', response.status);
+      
+      let paymentIntent;
+      try {
+        paymentIntent = JSON.parse(responseText);
+      } catch {
+        console.error('Failed to parse Stripe response:', responseText.substring(0, 200));
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "Invalid response from payment processor",
+        });
+      }
+
+      if (!response.ok) {
+        console.error('Stripe API error:', paymentIntent.error?.message || 'Unknown error');
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: paymentIntent.error?.message || "Failed to create payment intent",
+        });
+      }
 
       console.log('✅ Payment intent created successfully!');
       console.log('   - ID:', paymentIntent.id);
-      console.log('   - Amount:', paymentIntent.amount, 'cents');
-      console.log('   - Status:', paymentIntent.status);
-      console.log('   - Currency:', paymentIntent.currency);
       console.log('   - Client Secret:', paymentIntent.client_secret ? 'Present' : 'Missing');
 
       return {
@@ -66,17 +86,15 @@ export const createPaymentIntentProcedure = publicProcedure
         paymentIntentId: paymentIntent.id,
       };
     } catch (error: any) {
-      console.error('❌ Stripe API Error:', error.message);
-      console.error('   - Type:', error.type);
-      console.error('   - Code:', error.code);
+      console.error('❌ Payment error:', error.message || error);
       
-      const errorMessage = typeof error.message === 'string' 
-        ? error.message 
-        : 'Failed to create payment intent';
+      if (error instanceof TRPCError) {
+        throw error;
+      }
       
       throw new TRPCError({
         code: "INTERNAL_SERVER_ERROR",
-        message: errorMessage,
+        message: error.message || "Failed to process payment",
       });
     }
   });
