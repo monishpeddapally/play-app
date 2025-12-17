@@ -26,18 +26,25 @@ export default function AuthScreen() {
 
   const formatPhoneNumber = (text: string) => {
     const cleaned = text.replace(/\D/g, '');
-    return cleaned;
+    
+    if (cleaned.length <= 3) {
+      return cleaned;
+    } else if (cleaned.length <= 6) {
+      return `(${cleaned.slice(0, 3)}) ${cleaned.slice(3)}`;
+    } else {
+      return `(${cleaned.slice(0, 3)}) ${cleaned.slice(3, 6)}-${cleaned.slice(6, 10)}`;
+    }
   };
 
   const handleSendOtp = async () => {
-    const cleaned = formatPhoneNumber(phoneNumber);
+    const cleaned = phoneNumber.replace(/\D/g, '');
     
     if (cleaned.length < 10) {
-      Alert.alert('Invalid Phone Number', 'Please enter a valid phone number');
+      Alert.alert('Invalid Phone Number', 'Please enter a valid 10-digit phone number');
       return;
     }
 
-    const formattedPhone = `+${cleaned}`;
+    const formattedPhone = `+1${cleaned}`;
     
     try {
       await signInWithPhone(formattedPhone);
@@ -56,7 +63,8 @@ export default function AuthScreen() {
       return;
     }
 
-    const formattedPhone = `+${formatPhoneNumber(phoneNumber)}`;
+    const cleaned = phoneNumber.replace(/\D/g, '');
+    const formattedPhone = `+1${cleaned}`;
 
     try {
       await verifyOtp(formattedPhone, otp);
@@ -98,7 +106,7 @@ export default function AuthScreen() {
           <Text style={styles.subtitle}>
             {step === 'phone'
               ? 'Enter your phone number to sign in or sign up'
-              : `Enter the 6-digit code sent to ${phoneNumber}`}
+              : `Enter the 6-digit code sent to +1 ${phoneNumber}`}
           </Text>
 
           <View style={styles.form}>
@@ -106,17 +114,24 @@ export default function AuthScreen() {
               <>
                 <View style={styles.inputContainer}>
                   <Text style={styles.inputLabel}>Phone Number</Text>
-                  <TextInput
-                    style={styles.input}
-                    value={phoneNumber}
-                    onChangeText={(text) => setPhoneNumber(formatPhoneNumber(text))}
-                    placeholder="1234567890"
-                    placeholderTextColor={Colors.light.secondaryText}
-                    keyboardType="phone-pad"
-                    autoComplete="tel"
-                    maxLength={15}
-                  />
-
+                  <View style={styles.phoneInputWrapper}>
+                    <View style={styles.countryCodeContainer}>
+                      <Text style={styles.countryCodeText}>+1</Text>
+                    </View>
+                    <TextInput
+                      style={styles.phoneInput}
+                      value={phoneNumber}
+                      onChangeText={(text) => {
+                        const cleaned = text.replace(/\D/g, '');
+                        setPhoneNumber(formatPhoneNumber(cleaned));
+                      }}
+                      placeholder="(555) 123-4567"
+                      placeholderTextColor={Colors.light.secondaryText}
+                      keyboardType="phone-pad"
+                      autoComplete="tel"
+                      maxLength={14}
+                    />
+                  </View>
                 </View>
 
                 <TouchableOpacity
@@ -275,6 +290,38 @@ const styles = StyleSheet.create({
     elevation: 2,
     borderWidth: 2,
     borderColor: 'transparent',
+  },
+  phoneInputWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.light.card,
+    borderRadius: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    elevation: 2,
+    borderWidth: 2,
+    borderColor: 'transparent',
+    paddingLeft: 16,
+  },
+  countryCodeContainer: {
+    paddingRight: 12,
+    borderRightWidth: 1,
+    borderRightColor: Colors.light.border,
+    marginRight: 12,
+  },
+  countryCodeText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: Colors.light.text,
+  },
+  phoneInput: {
+    flex: 1,
+    paddingVertical: 16,
+    paddingRight: 16,
+    fontSize: 16,
+    color: Colors.light.text,
   },
   helperText: {
     fontSize: 13,
