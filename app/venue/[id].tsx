@@ -38,7 +38,7 @@ import { venues } from '@/mocks/venues';
 import { useBookings } from '@/providers/BookingsProvider';
 import { useUser } from '@/providers/UserProvider';
 import { trpc } from '@/lib/trpc';
-import { useStripe, CardField, usePlatformPay, PlatformPayButton, PlatformPay } from '@/lib/stripe';
+import { useStripe, CardField } from '@/lib/stripe';
 
 export default function VenueDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -46,7 +46,6 @@ export default function VenueDetailsScreen() {
   const { addBooking } = useBookings();
   const { isSignedIn } = useUser();
   const { confirmPayment } = useStripe();
-  const { isPlatformPaySupported, confirmPlatformPayPayment } = usePlatformPay();
   const [isBookingLoading, setIsBookingLoading] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [cardDetails, setCardDetails] = useState<any>(null);
@@ -120,65 +119,6 @@ export default function VenueDetailsScreen() {
     }
 
     setShowPaymentModal(true);
-  };
-
-  const handleApplePay = async () => {
-    if (!selectedSlot) {
-      Alert.alert('Error', 'Please select a time slot');
-      return;
-    }
-
-    setIsProcessingPayment(true);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-
-    try {
-      console.log('[Apple Pay] Starting payment flow...');
-      const slot = venue.availableSlots.find((s) => s.id === selectedSlot);
-      if (!slot) throw new Error('Slot not found');
-
-      const paymentIntentData = await createPaymentIntentMutation.mutateAsync({
-        amount: venue.price,
-        currency: 'usd',
-        venueId: venue.id,
-        venueName: venue.name,
-        date: formatDisplayDate(selectedDate),
-        time: `${slot.time} - ${getEndTime(slot.time)}`,
-      });
-
-      if (!paymentIntentData.clientSecret) {
-        throw new Error('No client secret received from server');
-      }
-
-      const { error } = await confirmPlatformPayPayment(paymentIntentData.clientSecret, {
-        applePay: {
-          cartItems: [
-            {
-              label: venue.name,
-              amount: venue.price.toString(),
-              paymentType: 'Immediate' as const,
-            },
-          ],
-          merchantCountryCode: 'US',
-          currencyCode: 'USD',
-        },
-      });
-
-      if (error) {
-        throw new Error(error.message);
-      }
-
-      setShowPaymentModal(false);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      
-      setTimeout(() => {
-        completeBooking();
-      }, 300);
-    } catch (error: any) {
-      console.error('[Apple Pay] Error:', error?.message);
-      Alert.alert('Payment Failed', error?.message || 'Apple Pay failed');
-    } finally {
-      setIsProcessingPayment(false);
-    }
   };
 
   const handlePayment = async () => {
@@ -495,46 +435,6 @@ export default function VenueDetailsScreen() {
                   <Text style={styles.summaryTotalValue}>${venue.price}</Text>
                 </View>
               </View>
-
-              {Platform.OS !== 'web' && (
-                <>
-                  <Text style={styles.paymentSectionTitle}>Express Checkout</Text>
-                  {isPlatformPaySupported && PlatformPay?.ApplePayButtonType ? (
-                    <PlatformPayButton
-                      type={PlatformPay.ApplePayButtonType.Book}
-                      buttonStyle={PlatformPay.ApplePayButtonStyle.Black}
-                      borderRadius={14}
-                      style={styles.applePayButton}
-                      onPress={handleApplePay}
-                    />
-                  ) : (
-                    <TouchableOpacity
-                      style={styles.applePayButtonFallback}
-                      onPress={() => {
-                        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-                        Alert.alert(
-                          'Apple Pay',
-                          'Apple Pay requires a production build. Please use card payment for testing in Expo Go.',
-                          [{ text: 'OK' }]
-                        );
-                      }}
-                    >
-                      <View style={styles.applePayContent}>
-                        <View style={styles.appleLogoContainer}>
-                          <View style={styles.appleLeaf} />
-                          <View style={styles.appleBody} />
-                        </View>
-                        <Text style={styles.applePayButtonText}>Pay</Text>
-                      </View>
-                    </TouchableOpacity>
-                  )}
-                  <View style={styles.paymentDivider}>
-                    <View style={styles.paymentDividerLine} />
-                    <Text style={styles.paymentDividerText}>or pay with card</Text>
-                    <View style={styles.paymentDividerLine} />
-                  </View>
-                </>
-              )}
 
               <Text style={styles.paymentSectionTitle}>Card Information</Text>
               
@@ -1383,74 +1283,6 @@ const styles = StyleSheet.create({
     color: Colors.light.secondaryText,
     marginTop: 10,
     marginBottom: 16,
-  },
-  applePayButton: {
-    width: '100%',
-    height: 50,
-    marginBottom: 16,
-  },
-  applePayButtonFallback: {
-    width: '100%',
-    height: 50,
-    backgroundColor: '#000000',
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-  },
-  applePayButtonText: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#FFFFFF',
-    letterSpacing: 0.5,
-  },
-  applePayContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  appleLogoContainer: {
-    width: 20,
-    height: 24,
-    position: 'relative',
-    marginRight: 2,
-  },
-  appleLeaf: {
-    position: 'absolute',
-    top: 0,
-    right: 4,
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#FFFFFF',
-    transform: [{ rotate: '45deg' }],
-  },
-  appleBody: {
-    position: 'absolute',
-    top: 5,
-    left: 0,
-    width: 18,
-    height: 19,
-    borderRadius: 9,
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 6,
-    borderTopRightRadius: 6,
-  },
-  paymentDivider: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 20,
-    gap: 12,
-  },
-  paymentDividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: Colors.light.border,
-  },
-  paymentDividerText: {
-    fontSize: 13,
-    color: Colors.light.secondaryText,
-    fontWeight: '500',
   },
   testCardHint: {
     fontSize: 13,
