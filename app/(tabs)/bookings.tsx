@@ -26,7 +26,7 @@ export default function BookingsScreen() {
       : booking.status === 'completed' || booking.status === 'cancelled'
   );
 
-  const handleCancelBooking = (bookingId: string, paymentIntentId?: string, price?: number) => {
+  const handleCancelBooking = (bookingId: string, captureId?: string, price?: number) => {
     const booking = bookings.find(b => b.id === bookingId);
     const hasPayment = booking && booking.paymentIntentId && booking.paymentStatus === 'succeeded';
 
@@ -44,22 +44,22 @@ export default function BookingsScreen() {
             try {
               await cancelBooking(bookingId);
 
-              if (hasPayment && paymentIntentId) {
+              if (hasPayment && captureId && price) {
                 try {
                   const refundResult = await refundPayment(
-                    paymentIntentId,
+                    captureId,
                     price,
-                    'requested_by_customer'
+                    'Booking cancellation'
                   );
                   await updateBookingRefund(
                     bookingId,
-                    refundResult.refundId,
-                    refundResult.amount
+                    refundResult.refundId || '',
+                    refundResult.amount || price
                   );
                   Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
                   Alert.alert(
                     'Cancelled & Refunded',
-                    `Your booking has been cancelled and ${refundResult.amount.toFixed(2)} will be refunded to your payment method.`
+                    `Your booking has been cancelled and ${(refundResult.amount || price).toFixed(2)} will be refunded to your PayPal account.`
                   );
                 } catch (refundError) {
                   console.error('Refund error:', refundError);

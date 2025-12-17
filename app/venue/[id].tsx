@@ -132,7 +132,7 @@ export default function VenueDetailsScreen() {
         return;
       }
 
-      if (!paymentResult.success || !paymentResult.paymentIntentId) {
+      if (!paymentResult.success || !paymentResult.captureId) {
         Alert.alert('Payment Failed', 'Your payment failed. Please try again.');
         return;
       }
@@ -143,12 +143,12 @@ export default function VenueDetailsScreen() {
         date: formatDisplayDate(selectedDate),
         time: `${slot.time} - ${getEndTime(slot.time)}`,
         price: venue.price,
-        paymentIntentId: paymentResult.paymentIntentId,
+        paymentIntentId: paymentResult.captureId,
         paymentStatus: 'succeeded',
       });
 
       if (newBooking) {
-        await updateBookingPayment(newBooking.id, paymentResult.paymentIntentId, 'succeeded');
+        await updateBookingPayment(newBooking.id, paymentResult.captureId, 'succeeded');
       }
 
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);

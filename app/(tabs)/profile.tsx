@@ -26,19 +26,19 @@ import * as Haptics from 'expo-haptics';
 
 import Colors from '@/constants/colors';
 import { useUser } from '@/providers/UserProvider';
-import { usePayment } from '@/providers/PaymentProvider';
+
 import { validateEmail, EmailValidationResult } from '@/utils/emailValidation';
 import { router } from 'expo-router';
 
 export default function ProfileScreen() {
   const { user, isGuest, signOut, updateProfile } = useUser();
-  const { paymentMethods, deletePaymentMethod, isLoading: isPaymentLoading } = usePayment();
+  
   const [isEditing, setIsEditing] = useState(false);
   const [name, setName] = useState(user?.name || '');
   const [email, setEmail] = useState(user?.email || '');
   const [emailValidation, setEmailValidation] = useState<EmailValidationResult | null>(null);
   const [emailTouched, setEmailTouched] = useState(false);
-  const [showPaymentMethods, setShowPaymentMethods] = useState(false);
+  
 
   const handleSave = async () => {
     if (!name.trim() || !email.trim()) {
@@ -101,14 +101,10 @@ export default function ProfileScreen() {
     {
       icon: CreditCard,
       label: 'Payment Methods',
-      subtitle: `${paymentMethods.length} card${paymentMethods.length !== 1 ? 's' : ''} saved`,
+      subtitle: 'Managed via PayPal',
       action: () => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        if (isGuest) {
-          Alert.alert('Sign In Required', 'Please sign in to manage payment methods.');
-          return;
-        }
-        setShowPaymentMethods(true);
+        Alert.alert('PayPal', 'Your payment methods are managed through your PayPal account.');
       },
     },
     {
@@ -319,87 +315,6 @@ export default function ProfileScreen() {
         <View style={styles.bottomSpacing} />
       </ScrollView>
 
-      {showPaymentMethods && (
-        <View style={styles.modalOverlay}>
-          <View style={styles.paymentMethodsModal}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Payment Methods</Text>
-              <TouchableOpacity
-                onPress={() => setShowPaymentMethods(false)}
-                style={styles.closeModalButton}
-              >
-                <Text style={styles.closeModalText}>×</Text>
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView style={styles.modalContent}>
-              {paymentMethods.length === 0 ? (
-                <View style={styles.emptyPaymentMethods}>
-                  <CreditCard color={Colors.light.secondaryText} size={48} />
-                  <Text style={styles.emptyText}>No payment methods</Text>
-                  <Text style={styles.emptySubtext}>Add a card during checkout</Text>
-                </View>
-              ) : (
-                paymentMethods.map((method) => (
-                  <View key={method.id} style={styles.paymentMethodCard}>
-                    <View style={styles.paymentMethodInfo}>
-                      <View style={styles.cardIconContainer}>
-                        <CreditCard color={Colors.light.text} size={20} />
-                      </View>
-                      <View style={styles.cardDetails}>
-                        <Text style={styles.cardBrand}>
-                          {method.card?.brand.toUpperCase()} •••• {method.card?.last4}
-                        </Text>
-                        <Text style={styles.cardExpiry}>
-                          Expires {method.card?.expMonth}/{method.card?.expYear}
-                        </Text>
-                      </View>
-                    </View>
-                    <TouchableOpacity
-                      style={styles.deleteButton}
-                      onPress={() => {
-                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                        Alert.alert(
-                          'Remove Card',
-                          `Remove ${method.card?.brand.toUpperCase()} ending in ${method.card?.last4}?`,
-                          [
-                            { text: 'Cancel', style: 'cancel' },
-                            {
-                              text: 'Remove',
-                              style: 'destructive',
-                              onPress: async () => {
-                                try {
-                                  await deletePaymentMethod(method.id);
-                                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                                } catch {
-                                  Alert.alert('Error', 'Failed to remove payment method');
-                                }
-                              },
-                            },
-                          ]
-                        );
-                      }}
-                      disabled={isPaymentLoading}
-                    >
-                      <Text style={styles.deleteButtonText}>Remove</Text>
-                    </TouchableOpacity>
-                  </View>
-                ))
-              )}
-            </ScrollView>
-
-            <TouchableOpacity
-              style={styles.addCardButton}
-              onPress={() => {
-                setShowPaymentMethods(false);
-                Alert.alert('Add Card', 'Cards are automatically saved when you make a booking.');
-              }}
-            >
-              <Text style={styles.addCardButtonText}>Cards are saved during checkout</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      )}
     </SafeAreaView>
   );
 }
