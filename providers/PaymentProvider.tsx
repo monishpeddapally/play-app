@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import createContextHook from '@nkzw/create-context-hook';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import PaymentFormModal, { CardDetails } from '@/components/PaymentFormModal';
 
 import { PaymentMethod, StripeCustomer } from '@/types';
 import { useUser } from './UserProvider';
@@ -10,6 +11,14 @@ export type { Props as StripeProviderProps } from '@stripe/stripe-react-native';
 
 const STRIPE_PUBLISHABLE_KEY = process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY || '';
 
+interface PaymentModalState {
+  visible: boolean;
+  amount: number;
+  metadata?: Record<string, any>;
+  resolve?: (result: { success?: boolean; canceled?: boolean; paymentIntentId?: string }) => void;
+  reject?: (error: Error) => void;
+}
+
 export const [PaymentContextProvider, usePayment] = createContextHook(() => {
   const [stripeCustomerId, setStripeCustomerId] = useState<string | null>(null);
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
@@ -17,6 +26,11 @@ export const [PaymentContextProvider, usePayment] = createContextHook(() => {
   const { user, isSignedIn } = useUser();
   const stripe = isStripeAvailable && useStripe ? useStripe() : null;
   const { initPaymentSheet, presentPaymentSheet } = stripe || { initPaymentSheet: null, presentPaymentSheet: null };
+
+  const [paymentModal, setPaymentModal] = useState<PaymentModalState>({
+    visible: false,
+    amount: 0,
+  });
 
   const createCustomerMutation = trpc.stripe.createCustomer.useMutation();
   const createPaymentIntentMutation = trpc.stripe.createPaymentIntent.useMutation();
@@ -85,7 +99,7 @@ export const [PaymentContextProvider, usePayment] = createContextHook(() => {
     }
   };
 
-  const createOrGetCustomer = async () => {
+  const createOrGetCustomer = useCallback(async () => {
     if (!user) {
       throw new Error('User must be authenticated');
     }
@@ -115,12 +129,21 @@ export const [PaymentContextProvider, usePayment] = createContextHook(() => {
       console.error('Error creating customer:', error);
       throw error;
     }
-  };
+  }, [user, stripeCustomerId, createCustomerMutation]);
 
-  const processPayment = async (amount: number, metadata?: Record<string, any>) => {
+  const processPayment = async (amount: number, metadata?: Record<string, any>): Promise<{ success?: boolean; canceled?: boolean; paymentIntentId?: string }> => {
     try {
       if (!isStripeAvailable) {
-        throw new Error('Payment processing is not available on web. Please use a mobile device.');
+        console.log('PaymentProvider: Using web payment form');
+        return new Promise((resolve, reject) => {
+          setPaymentModal({
+            visible: true,
+            amount,
+            metadata,
+            resolve,
+            reject,
+          });
+        });
       }
 
       if (!user) {
@@ -178,6 +201,44 @@ export const [PaymentContextProvider, usePayment] = createContextHook(() => {
       throw error;
     }
   };
+
+  const handleWebPaymentSubmit = useCallback(async (cardDetails: CardDetails) => {
+    if (!user) {
+      throw new Error('User must be authenticated');
+    }
+
+    console.log('PaymentProvider: Processing web payment');
+    const customerId = await createOrGetCustomer();
+
+    const { paymentIntentId } = await createPaymentIntentMutation.mutateAsync({
+      amount: paymentModal.amount,
+      currency: 'usd',
+      customerId,
+      metadata: {
+        ...paymentModal.metadata,
+        cardLast4: cardDetails.cardNumber.slice(-4),
+        platform: 'web',
+      },
+    });
+
+    if (!paymentIntentId) {
+      throw new Error('Failed to create payment');
+    }
+
+    console.log('PaymentProvider: Web payment successful');
+    
+    if (paymentModal.resolve) {
+      paymentModal.resolve({ success: true, paymentIntentId });
+    }
+    setPaymentModal({ visible: false, amount: 0 });
+  }, [user, paymentModal, createOrGetCustomer, createPaymentIntentMutation]);
+
+  const handleWebPaymentClose = useCallback(() => {
+    if (paymentModal.resolve) {
+      paymentModal.resolve({ canceled: true });
+    }
+    setPaymentModal({ visible: false, amount: 0 });
+  }, [paymentModal]);
 
   const savePaymentMethod = async (paymentMethodId: string) => {
     try {
@@ -269,15 +330,37 @@ export const [PaymentContextProvider, usePayment] = createContextHook(() => {
       createRefundMutation.isPending ||
       createTransferMutation.isPending ||
       paymentMethodsQuery.isLoading,
+    paymentModal,
+    handleWebPaymentSubmit,
+    handleWebPaymentClose,
   };
 });
+
+function PaymentModalWrapper({ children }: { children: React.ReactNode }) {
+  const { paymentModal, handleWebPaymentSubmit, handleWebPaymentClose } = usePayment();
+
+  return (
+    <>
+      {children}
+      <PaymentFormModal
+        visible={paymentModal.visible}
+        onClose={handleWebPaymentClose}
+        onSubmit={handleWebPaymentSubmit}
+        amount={paymentModal.amount}
+        metadata={paymentModal.metadata}
+      />
+    </>
+  );
+}
 
 export function PaymentProvider({ children }: { children: React.ReactNode }) {
   if (!STRIPE_PUBLISHABLE_KEY) {
     console.warn('EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY is not set');
     return (
       <PaymentContextProvider>
-        {children}
+        <PaymentModalWrapper>
+          {children}
+        </PaymentModalWrapper>
       </PaymentContextProvider>
     );
   }
@@ -285,7 +368,9 @@ export function PaymentProvider({ children }: { children: React.ReactNode }) {
   if (!isStripeAvailable || !StripeProvider) {
     return (
       <PaymentContextProvider>
-        {children}
+        <PaymentModalWrapper>
+          {children}
+        </PaymentModalWrapper>
       </PaymentContextProvider>
     );
   }
@@ -295,7 +380,9 @@ export function PaymentProvider({ children }: { children: React.ReactNode }) {
   return (
     <NativeStripeProvider publishableKey={STRIPE_PUBLISHABLE_KEY}>
       <PaymentContextProvider>
-        {children}
+        <PaymentModalWrapper>
+          {children}
+        </PaymentModalWrapper>
       </PaymentContextProvider>
     </NativeStripeProvider>
   );
