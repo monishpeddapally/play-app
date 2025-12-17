@@ -30,13 +30,14 @@ app.onError((err, c) => {
 
 app.use("*", async (c, next) => {
   if (!dbInitialized) {
-    try {
-      await initializeDB();
-      dbInitialized = true;
-      console.log('[Hono] Database initialized');
-    } catch (error: any) {
-      console.error('[Hono] DB init error:', error?.message || error);
-    }
+    initializeDB()
+      .then(() => {
+        dbInitialized = true;
+        console.log('[Hono] Database initialized');
+      })
+      .catch((error: any) => {
+        console.error('[Hono] DB init error:', error?.message || error);
+      });
   }
   return next();
 });
@@ -44,6 +45,7 @@ app.use("*", async (c, next) => {
 app.use(
   "/trpc/*",
   trpcServer({
+    endpoint: "/api/trpc",
     router: appRouter,
     createContext,
     onError({ error, path }) {
