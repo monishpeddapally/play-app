@@ -9,10 +9,15 @@ const app = new Hono();
 
 let dbInitialized = false;
 
-app.use("*", cors());
+app.use("*", cors({
+  origin: "*",
+  allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+  allowHeaders: ["Content-Type", "Authorization"],
+}));
 
 app.onError((err, c) => {
-  console.error('Hono global error:', err.message);
+  console.error('[Hono] Global error:', err.message);
+  c.header('Content-Type', 'application/json');
   return c.json(
     {
       error: {
@@ -28,9 +33,9 @@ app.use("*", async (c, next) => {
     try {
       await initializeDB();
       dbInitialized = true;
-      console.log('Database initialized on first request');
-    } catch (error) {
-      console.error('DB init error:', error);
+      console.log('[Hono] Database initialized');
+    } catch (error: any) {
+      console.error('[Hono] DB init error:', error?.message || error);
     }
   }
   return next();
@@ -42,7 +47,7 @@ app.use(
     router: appRouter,
     createContext,
     onError({ error, path }) {
-      console.error(`tRPC error on ${path}:`, error.message);
+      console.error(`[tRPC] Error on ${path}:`, error.message);
     },
   })
 );

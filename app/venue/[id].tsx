@@ -136,9 +136,14 @@ export default function VenueDetailsScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     try {
-      console.log('Creating payment intent...');
+      console.log('[Payment] Starting payment flow...');
       const slot = venue.availableSlots.find((s) => s.id === selectedSlot);
       if (!slot) throw new Error('Slot not found');
+
+      console.log('[Payment] Creating payment intent with:', {
+        amount: venue.price,
+        venueId: venue.id,
+      });
 
       const paymentIntentData = await createPaymentIntentMutation.mutateAsync({
         amount: venue.price,
@@ -149,22 +154,23 @@ export default function VenueDetailsScreen() {
         time: `${slot.time} - ${getEndTime(slot.time)}`,
       });
 
-      console.log('Payment intent created:', paymentIntentData.paymentIntentId);
+      console.log('[Payment] Payment intent response:', JSON.stringify(paymentIntentData));
 
       if (!paymentIntentData.clientSecret) {
-        throw new Error('Failed to create payment intent');
+        throw new Error('No client secret received from server');
       }
 
+      console.log('[Payment] Confirming payment with Stripe...');
       const { error, paymentIntent } = await confirmPayment(paymentIntentData.clientSecret, {
         paymentMethodType: 'Card',
       });
 
       if (error) {
-        console.error('Payment confirmation error:', error);
+        console.error('[Payment] Stripe confirmation error:', error);
         throw new Error(error.message);
       }
 
-      console.log('Payment confirmed:', paymentIntent?.id);
+      console.log('[Payment] Payment confirmed:', paymentIntent?.id);
       
       setShowPaymentModal(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -173,8 +179,22 @@ export default function VenueDetailsScreen() {
         completeBooking();
       }, 300);
     } catch (error: any) {
-      console.error('Payment error:', error);
-      Alert.alert('Payment Failed', error.message || 'There was an error processing your payment. Please try again.');
+      console.error('[Payment] Error details:', {
+        name: error?.name,
+        message: error?.message,
+        cause: error?.cause,
+      });
+      
+      let errorMessage = 'There was an error processing your payment.';
+      if (error?.message) {
+        if (error.message.includes('JSON Parse')) {
+          errorMessage = 'Server communication error. Please try again.';
+        } else {
+          errorMessage = error.message;
+        }
+      }
+      
+      Alert.alert('Payment Failed', errorMessage);
     } finally {
       setIsProcessingPayment(false);
     }
