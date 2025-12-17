@@ -461,86 +461,63 @@ export default function VenueDetailsScreen() {
                 </View>
               ) : (
                 <View style={styles.cardFormContainer}>
-                  <View style={styles.cardVisual}>
-                    <View style={styles.cardVisualHeader}>
-                      <CreditCard color="#FFFFFF" size={28} />
-                      <View style={styles.cardChip} />
+                  <View style={styles.cardShapeForm}>
+                    <View style={styles.cardFormHeader}>
+                      <View style={styles.cardChipSmall} />
+                      <CreditCard color="rgba(255,255,255,0.6)" size={24} />
                     </View>
-                    <Text style={styles.cardVisualNumber}>
-                      {cardDetails?.last4 ? `•••• •••• •••• ${cardDetails.last4}` : '•••• •••• •••• ••••'}
-                    </Text>
-                    <View style={styles.cardVisualFooter}>
-                      <View>
-                        <Text style={styles.cardVisualLabel}>CARDHOLDER</Text>
-                        <Text style={styles.cardVisualValue}>
-                          {cardholderName || 'YOUR NAME'}
-                        </Text>
+
+                    <View style={styles.cardNumberSection}>
+                      <Text style={styles.cardFormLabel}>CARD NUMBER</Text>
+                      <View style={styles.cardInputWrapper}>
+                        <CardField
+                          postalCodeEnabled={false}
+                          placeholders={{
+                            number: '4242 4242 4242 4242',
+                          }}
+                          cardStyle={{
+                            backgroundColor: 'transparent',
+                            textColor: '#FFFFFF',
+                            placeholderColor: 'rgba(255,255,255,0.4)',
+                            borderWidth: 0,
+                            borderRadius: 0,
+                            fontSize: 18,
+                            cursorColor: '#FFFFFF',
+                          }}
+                          style={styles.cardFieldInCard}
+                          onCardChange={(cardDetails) => {
+                            setCardDetails(cardDetails);
+                          }}
+                        />
                       </View>
-                      <View style={styles.cardVisualExpiry}>
-                        <Text style={styles.cardVisualLabel}>EXPIRES</Text>
-                        <Text style={styles.cardVisualValue}>
-                          {cardDetails?.expiryMonth && cardDetails?.expiryYear 
-                            ? `${String(cardDetails.expiryMonth).padStart(2, '0')}/${String(cardDetails.expiryYear).slice(-2)}` 
-                            : 'MM/YY'}
-                        </Text>
+                    </View>
+
+                    <View style={styles.cardBottomRow}>
+                      <View style={styles.cardHolderSection}>
+                        <Text style={styles.cardFormLabel}>CARDHOLDER NAME</Text>
+                        <TextInput
+                          style={styles.cardFormInput}
+                          placeholder="Your Name"
+                          placeholderTextColor="rgba(255,255,255,0.4)"
+                          value={cardholderName}
+                          onChangeText={setCardholderName}
+                          autoCapitalize="words"
+                          autoCorrect={false}
+                        />
                       </View>
-                    </View>
-                  </View>
-
-                  <View style={styles.formSection}>
-                    <Text style={styles.fieldLabel}>Cardholder Name</Text>
-                    <View style={styles.modernInput}>
-                      <TextInput
-                        style={styles.modernInputText}
-                        placeholder="John Doe"
-                        placeholderTextColor="#A0A0A5"
-                        value={cardholderName}
-                        onChangeText={setCardholderName}
-                        autoCapitalize="words"
-                        autoCorrect={false}
-                      />
-                    </View>
-                  </View>
-
-                  <View style={styles.formSection}>
-                    <Text style={styles.fieldLabel}>Card Details</Text>
-                    <View style={styles.stripeCardWrapper}>
-                      <CardField
-                        postalCodeEnabled={false}
-                        placeholders={{
-                          number: '4242 4242 4242 4242',
-                        }}
-                        cardStyle={{
-                          backgroundColor: '#FFFFFF',
-                          textColor: '#1C1C1E',
-                          placeholderColor: '#A0A0A5',
-                          borderWidth: 0,
-                          borderRadius: 0,
-                          fontSize: 16,
-                          cursorColor: Colors.light.primary,
-                        }}
-                        style={styles.stripeCardField}
-                        onCardChange={(cardDetails) => {
-                          setCardDetails(cardDetails);
-                        }}
-                      />
-                    </View>
-                    <Text style={styles.cardFieldSubtext}>Card number, expiry (MM/YY), CVC</Text>
-                  </View>
-
-                  <View style={styles.formSection}>
-                    <Text style={styles.fieldLabel}>Billing Zip Code</Text>
-                    <View style={styles.modernInput}>
-                      <TextInput
-                        style={styles.modernInputText}
-                        placeholder="10001"
-                        placeholderTextColor="#A0A0A5"
-                        value={billingZip}
-                        onChangeText={setBillingZip}
-                        keyboardType="numeric"
-                        maxLength={10}
-                        autoCorrect={false}
-                      />
+                      <View style={styles.cardZipSection}>
+                        <Text style={styles.cardFormLabel}>ZIP CODE</Text>
+                        <TextInput
+                          style={styles.cardFormInput}
+                          placeholder="10001"
+                          placeholderTextColor="rgba(255,255,255,0.4)"
+                          value={billingZip}
+                          onChangeText={setBillingZip}
+                          keyboardType="numeric"
+                          maxLength={10}
+                          autoCorrect={false}
+                        />
+                      </View>
                     </View>
                   </View>
 
@@ -1290,97 +1267,66 @@ const styles = StyleSheet.create({
   cardFormContainer: {
     marginBottom: 8,
   },
-  cardVisual: {
-    backgroundColor: '#1C1C1E',
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 24,
-    aspectRatio: 1.6,
-    justifyContent: 'space-between',
+  cardShapeForm: {
+    backgroundColor: '#1A1A2E',
+    borderRadius: 20,
+    padding: 24,
+    marginBottom: 16,
+    aspectRatio: 1.58,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    elevation: 8,
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.35,
+    shadowRadius: 20,
+    elevation: 12,
+    justifyContent: 'space-between',
   },
-  cardVisualHeader: {
+  cardFormHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  cardChip: {
-    width: 40,
-    height: 28,
-    backgroundColor: '#D4AF37',
+  cardChipSmall: {
+    width: 45,
+    height: 32,
+    backgroundColor: '#C9A227',
     borderRadius: 6,
   },
-  cardVisualNumber: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#FFFFFF',
-    letterSpacing: 2,
-    fontVariant: ['tabular-nums'],
+  cardNumberSection: {
+    marginTop: 8,
   },
-  cardVisualFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-end',
-  },
-  cardVisualExpiry: {
-    alignItems: 'flex-end',
-  },
-  cardVisualLabel: {
+  cardFormLabel: {
     fontSize: 9,
-    fontWeight: '600',
-    color: 'rgba(255, 255, 255, 0.5)',
-    letterSpacing: 1,
-    marginBottom: 4,
+    fontWeight: '700',
+    color: 'rgba(255, 255, 255, 0.45)',
+    letterSpacing: 1.5,
+    marginBottom: 6,
   },
-  cardVisualValue: {
-    fontSize: 14,
+  cardInputWrapper: {
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255, 255, 255, 0.2)',
+    marginRight: 8,
+  },
+  cardFieldInCard: {
+    width: '100%',
+    height: 40,
+  },
+  cardBottomRow: {
+    flexDirection: 'row',
+    gap: 20,
+  },
+  cardHolderSection: {
+    flex: 1,
+  },
+  cardZipSection: {
+    width: 100,
+  },
+  cardFormInput: {
+    fontSize: 15,
     fontWeight: '600',
     color: '#FFFFFF',
-    textTransform: 'uppercase',
-  },
-  formSection: {
-    marginBottom: 20,
-  },
-  fieldLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: Colors.light.secondaryText,
-    marginBottom: 8,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  modernInput: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    borderWidth: 1.5,
-    borderColor: '#E5E5EA',
-    paddingHorizontal: 16,
-    height: 52,
-    justifyContent: 'center',
-  },
-  modernInputText: {
-    fontSize: 16,
-    color: '#1C1C1E',
-  },
-  stripeCardWrapper: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    borderWidth: 1.5,
-    borderColor: '#E5E5EA',
-    overflow: 'hidden',
-  },
-  stripeCardField: {
-    width: '100%',
-    height: 52,
-  },
-  cardFieldSubtext: {
-    fontSize: 12,
-    color: Colors.light.secondaryText,
-    marginTop: 6,
+    paddingVertical: 4,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255, 255, 255, 0.2)',
   },
   securityBadge: {
     flexDirection: 'row',
