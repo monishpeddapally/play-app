@@ -1,5 +1,4 @@
 import { Hono } from "hono";
-import { trpcServer } from "@hono/trpc-server";
 import { cors } from "hono/cors";
 import { appRouter } from "./trpc/app-router";
 import { createContext } from "./trpc/create-context";
@@ -42,16 +41,20 @@ app.use("*", async (c, next) => {
   return next();
 });
 
-app.use(
+app.all(
   "/api/trpc/*",
-  trpcServer({
-    endpoint: "/api/trpc",
-    router: appRouter,
-    createContext,
-    onError({ error, path }) {
-      console.error(`[tRPC] Error on ${path}:`, error.message);
-    },
-  })
+  async (c) => {
+    const { fetchRequestHandler } = await import('@trpc/server/adapters/fetch');
+    return fetchRequestHandler({
+      endpoint: '/api/trpc',
+      req: c.req.raw,
+      router: appRouter,
+      createContext,
+      onError({ error, path }) {
+        console.error(`[tRPC] Error on ${path}:`, error.message);
+      },
+    });
+  }
 );
 
 app.get("/", (c) => {
