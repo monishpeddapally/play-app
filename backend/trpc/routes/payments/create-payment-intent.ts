@@ -69,12 +69,14 @@ export const createPaymentIntentProcedure = publicProcedure
       console.error('❌ Stripe API Error:', error.message);
       console.error('   - Type:', error.type);
       console.error('   - Code:', error.code);
-      if (error.raw) {
-        console.error('   - Raw:', JSON.stringify(error.raw, null, 2));
-      }
+      
+      const errorMessage = typeof error.message === 'string' 
+        ? error.message 
+        : 'Failed to create payment intent';
+      
       throw new TRPCError({
         code: "INTERNAL_SERVER_ERROR",
-        message: error.message || "Failed to create payment intent",
+        message: errorMessage,
       });
     }
   });

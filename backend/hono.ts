@@ -11,6 +11,18 @@ let dbInitialized = false;
 
 app.use("*", cors());
 
+app.onError((err, c) => {
+  console.error('Hono global error:', err.message);
+  return c.json(
+    {
+      error: {
+        message: err.message || 'Internal server error',
+      },
+    },
+    500
+  );
+});
+
 app.use("*", async (c, next) => {
   if (!dbInitialized) {
     try {
@@ -29,6 +41,9 @@ app.use(
   trpcServer({
     router: appRouter,
     createContext,
+    onError({ error, path }) {
+      console.error(`tRPC error on ${path}:`, error.message);
+    },
   })
 );
 

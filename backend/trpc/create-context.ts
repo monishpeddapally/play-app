@@ -30,7 +30,19 @@ export const createContext = async (opts: FetchCreateContextFnOptions) => {
 
 export type Context = Awaited<ReturnType<typeof createContext>>;
 
-const t = initTRPC.context<Context>().create();
+const t = initTRPC.context<Context>().create({
+  errorFormatter({ shape, error }) {
+    console.log('tRPC Error:', error.message);
+    return {
+      ...shape,
+      data: {
+        ...shape.data,
+        zodError: null,
+      },
+      message: error.message || 'An error occurred',
+    };
+  },
+});
 
 export const createTRPCRouter = t.router;
 export const publicProcedure = t.procedure;
