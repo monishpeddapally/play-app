@@ -28,7 +28,7 @@
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "package": "app.rork.playo_app_clone_occm3mc",
+      "package": "app.play",
       "permissions": [
         "android.permission.VIBRATE"
       ]
