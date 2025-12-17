@@ -212,7 +212,7 @@ export default function VenueDetailsScreen() {
 
     setIsBookingLoading(true);
     try {
-      await addBooking({
+      const newBooking = await addBooking({
         venueName: venue.name,
         sport: venue.sport,
         date: formatDisplayDate(selectedDate),
@@ -220,24 +220,18 @@ export default function VenueDetailsScreen() {
         price: venue.price,
       });
 
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-
-      Alert.alert(
-        'Booking Confirmed! 🎉',
-        `Your booking at ${venue.name} for ${slot.time} is confirmed.`,
-        [
-          {
-            text: 'View Bookings',
-            onPress: () => {
-              router.back();
-              setTimeout(() => {
-                router.push('/(tabs)/bookings' as Href);
-              }, 100);
-            },
-          },
-          { text: 'OK', onPress: () => router.back() },
-        ]
-      );
+      router.replace({
+        pathname: '/booking-confirmation',
+        params: {
+          venueId: venue.id,
+          venueName: venue.name,
+          sport: venue.sport,
+          date: formatDisplayDate(selectedDate),
+          time: `${slot.time} - ${getEndTime(slot.time)}`,
+          price: venue.price.toString(),
+          bookingId: newBooking?.id || Date.now().toString(),
+        },
+      } as Href);
     } catch (error: any) {
       console.error('Error completing booking:', error);
       Alert.alert('Error', error.message || 'Failed to create booking. Please try again.');
