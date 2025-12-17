@@ -8,6 +8,8 @@ import {
   Image,
   Animated,
   Dimensions,
+  Linking,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router, Href } from 'expo-router';
@@ -20,6 +22,7 @@ import {
   Star,
   ArrowRight,
   Home,
+  Navigation,
 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import Colors from '@/constants/colors';
@@ -83,6 +86,22 @@ export default function BookingConfirmationScreen() {
   const handleGoHome = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     router.replace('/(tabs)' as Href);
+  };
+
+  const handleGetDirections = () => {
+    if (!venue) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    
+    const address = encodeURIComponent(venue.location);
+    const url = Platform.select({
+      ios: `maps://app?daddr=${address}`,
+      android: `google.navigation:q=${address}`,
+      default: `https://www.google.com/maps/dir/?api=1&destination=${address}`,
+    });
+    
+    Linking.openURL(url).catch(() => {
+      Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${address}`);
+    });
   };
 
   return (
@@ -158,7 +177,7 @@ export default function BookingConfirmationScreen() {
           </View>
 
           <View style={styles.detailsGrid}>
-            <View style={styles.detailItem}>
+            <View style={[styles.detailItem, styles.detailItemFull]}>
               <View style={styles.detailIconContainer}>
                 <Calendar color={Colors.light.primary} size={20} />
               </View>
@@ -168,7 +187,7 @@ export default function BookingConfirmationScreen() {
               </View>
             </View>
 
-            <View style={styles.detailItem}>
+            <View style={[styles.detailItem, styles.detailItemFull]}>
               <View style={styles.detailIconContainer}>
                 <Clock color={Colors.light.primary} size={20} />
               </View>
@@ -190,6 +209,13 @@ export default function BookingConfirmationScreen() {
               </View>
             )}
           </View>
+
+          {venue && (
+            <TouchableOpacity style={styles.directionsButton} onPress={handleGetDirections}>
+              <Navigation color="#FFFFFF" size={18} />
+              <Text style={styles.directionsButtonText}>Get Directions</Text>
+            </TouchableOpacity>
+          )}
 
           <View style={styles.paymentSection}>
             <View style={styles.paymentHeader}>
@@ -496,6 +522,21 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '700',
     color: Colors.light.primary,
+  },
+  directionsButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.light.primary,
+    paddingVertical: 14,
+    borderRadius: 12,
+    marginBottom: 20,
+    gap: 8,
+  },
+  directionsButtonText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#FFFFFF',
   },
   amenitiesCard: {
     backgroundColor: Colors.light.card,

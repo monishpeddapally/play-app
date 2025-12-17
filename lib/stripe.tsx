@@ -23,6 +23,41 @@ export function useStripe() {
   };
 }
 
+export function usePlatformPay() {
+  return {
+    isPlatformPaySupported: false,
+    confirmPlatformPayPayment: async (_clientSecret: string, _params: any) => ({
+      error: { message: 'Apple Pay is only supported on native devices' },
+    }),
+  };
+}
+
+export const PlatformPay = {
+  ApplePayButtonType: {
+    Pay: 'pay',
+    Book: 'book',
+    Checkout: 'checkout',
+    InStore: 'inStore',
+  },
+  ApplePayButtonStyle: {
+    Black: 'black',
+    White: 'white',
+    WhiteOutline: 'whiteOutline',
+  },
+};
+
+interface PlatformPayButtonProps {
+  type?: string;
+  appearance?: string;
+  borderRadius?: number;
+  style?: any;
+  onPress?: () => void;
+}
+
+export function PlatformPayButton(props: PlatformPayButtonProps) {
+  return null;
+}
+
 interface CardFieldProps {
   postalCodeEnabled?: boolean;
   placeholders?: any;

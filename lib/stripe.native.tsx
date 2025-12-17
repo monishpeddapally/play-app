@@ -1,1 +1,1 @@
-export { useStripe, CardField } from '@stripe/stripe-react-native';
+export { useStripe, CardField, usePlatformPay, PlatformPayButton, PlatformPay } from '@stripe/stripe-react-native';

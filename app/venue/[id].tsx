@@ -38,7 +38,7 @@ import { venues } from '@/mocks/venues';
 import { useBookings } from '@/providers/BookingsProvider';
 import { useUser } from '@/providers/UserProvider';
 import { trpc } from '@/lib/trpc';
-import { useStripe, CardField } from '@/lib/stripe';
+import { useStripe, CardField, usePlatformPay, PlatformPayButton, PlatformPay } from '@/lib/stripe';
 
 export default function VenueDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -46,6 +46,7 @@ export default function VenueDetailsScreen() {
   const { addBooking } = useBookings();
   const { isSignedIn } = useUser();
   const { confirmPayment } = useStripe();
+  const { isPlatformPaySupported, confirmPlatformPayPayment } = usePlatformPay();
   const [isBookingLoading, setIsBookingLoading] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [cardDetails, setCardDetails] = useState<any>(null);
@@ -119,6 +120,65 @@ export default function VenueDetailsScreen() {
     }
 
     setShowPaymentModal(true);
+  };
+
+  const handleApplePay = async () => {
+    if (!selectedSlot) {
+      Alert.alert('Error', 'Please select a time slot');
+      return;
+    }
+
+    setIsProcessingPayment(true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+
+    try {
+      console.log('[Apple Pay] Starting payment flow...');
+      const slot = venue.availableSlots.find((s) => s.id === selectedSlot);
+      if (!slot) throw new Error('Slot not found');
+
+      const paymentIntentData = await createPaymentIntentMutation.mutateAsync({
+        amount: venue.price,
+        currency: 'usd',
+        venueId: venue.id,
+        venueName: venue.name,
+        date: formatDisplayDate(selectedDate),
+        time: `${slot.time} - ${getEndTime(slot.time)}`,
+      });
+
+      if (!paymentIntentData.clientSecret) {
+        throw new Error('No client secret received from server');
+      }
+
+      const { error } = await confirmPlatformPayPayment(paymentIntentData.clientSecret, {
+        applePay: {
+          cartItems: [
+            {
+              label: venue.name,
+              amount: venue.price.toString(),
+              paymentType: 'Immediate' as const,
+            },
+          ],
+          merchantCountryCode: 'US',
+          currencyCode: 'USD',
+        },
+      });
+
+      if (error) {
+        throw new Error(error.message);
+      }
+
+      setShowPaymentModal(false);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      
+      setTimeout(() => {
+        completeBooking();
+      }, 300);
+    } catch (error: any) {
+      console.error('[Apple Pay] Error:', error?.message);
+      Alert.alert('Payment Failed', error?.message || 'Apple Pay failed');
+    } finally {
+      setIsProcessingPayment(false);
+    }
   };
 
   const handlePayment = async () => {
@@ -436,6 +496,24 @@ export default function VenueDetailsScreen() {
                 </View>
               </View>
 
+              {Platform.OS !== 'web' && isPlatformPaySupported && (
+                <>
+                  <Text style={styles.paymentSectionTitle}>Express Checkout</Text>
+                  <PlatformPayButton
+                    type={PlatformPay.ApplePayButtonType.Book}
+                    appearance={PlatformPay.ApplePayButtonStyle.Black}
+                    borderRadius={14}
+                    style={styles.applePayButton}
+                    onPress={handleApplePay}
+                  />
+                  <View style={styles.paymentDivider}>
+                    <View style={styles.paymentDividerLine} />
+                    <Text style={styles.paymentDividerText}>or pay with card</Text>
+                    <View style={styles.paymentDividerLine} />
+                  </View>
+                </>
+              )}
+
               <Text style={styles.paymentSectionTitle}>Card Information</Text>
               
               <View style={styles.cardFieldContainer}>
@@ -449,23 +527,29 @@ export default function VenueDetailsScreen() {
                     </Text>
                   </View>
                 ) : (
-                  <CardField
-                    postalCodeEnabled={false}
-                    placeholders={{
-                      number: '4242 4242 4242 4242',
-                    }}
-                    cardStyle={{
-                      backgroundColor: Colors.light.card,
-                      textColor: Colors.light.text,
-                      borderWidth: 1,
-                      borderColor: Colors.light.border,
-                      borderRadius: 14,
-                    }}
-                    style={styles.cardField}
-                    onCardChange={(cardDetails) => {
-                      setCardDetails(cardDetails);
-                    }}
-                  />
+                  <View style={styles.cardInputWrapper}>
+                    <View style={styles.cardNumberRow}>
+                      <CardField
+                        postalCodeEnabled={false}
+                        placeholders={{
+                          number: '4242 4242 4242 4242',
+                        }}
+                        cardStyle={{
+                          backgroundColor: Colors.light.background,
+                          textColor: Colors.light.text,
+                          placeholderColor: Colors.light.secondaryText,
+                          borderWidth: 0,
+                          borderRadius: 0,
+                          fontSize: 16,
+                        }}
+                        style={styles.cardField}
+                        onCardChange={(cardDetails) => {
+                          setCardDetails(cardDetails);
+                        }}
+                      />
+                    </View>
+                    <Text style={styles.cardFieldHint}>Card number, expiry date, and CVC</Text>
+                  </View>
                 )}
               </View>
 
@@ -1253,9 +1337,47 @@ const styles = StyleSheet.create({
   cardFieldContainer: {
     marginBottom: 24,
   },
+  cardInputWrapper: {
+    backgroundColor: Colors.light.background,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+    overflow: 'hidden',
+  },
+  cardNumberRow: {
+    paddingHorizontal: 4,
+  },
   cardField: {
     width: '100%',
+    height: 54,
+  },
+  cardFieldHint: {
+    fontSize: 12,
+    color: Colors.light.secondaryText,
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+    marginTop: -4,
+  },
+  applePayButton: {
+    width: '100%',
     height: 50,
+    marginBottom: 16,
+  },
+  paymentDivider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 20,
+    gap: 12,
+  },
+  paymentDividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: Colors.light.border,
+  },
+  paymentDividerText: {
+    fontSize: 13,
+    color: Colors.light.secondaryText,
+    fontWeight: '500',
   },
   testCardHint: {
     fontSize: 13,
