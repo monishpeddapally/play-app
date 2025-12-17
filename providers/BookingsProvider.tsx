@@ -3,6 +3,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import createContextHook from '@nkzw/create-context-hook';
 import { Booking } from '@/types';
 import { useUser } from './UserProvider';
+import { trpcVanilla } from '@/lib/trpc';
+import { useMutation } from '@tanstack/react-query';
 
 export const [BookingsProvider, useBookings] = createContextHook(() => {
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -120,6 +122,42 @@ export const [BookingsProvider, useBookings] = createContextHook(() => {
     }
   };
 
+  const cancelBookingWithRefund = useMutation({
+    mutationFn: async (bookingId: string) => {
+      console.log('Cancelling booking with refund:', bookingId);
+      const booking = bookings.find((b) => b.id === bookingId);
+      
+      if (!booking) {
+        throw new Error('Booking not found');
+      }
+
+      if (!booking.paymentIntentId) {
+        await cancelBooking(bookingId);
+        return { refunded: false };
+      }
+
+      if (booking.paymentStatus === 'refunded') {
+        throw new Error('This booking has already been refunded');
+      }
+
+      const refundResult = await trpcVanilla.payments.createRefund.mutate({
+        paymentIntentId: booking.paymentIntentId,
+      });
+
+      console.log('Refund successful:', refundResult);
+
+      await updateBookingRefund(
+        bookingId,
+        refundResult.refundId,
+        refundResult.amount
+      );
+
+      await cancelBooking(bookingId);
+
+      return { refunded: true, ...refundResult };
+    },
+  });
+
   const rescheduleBooking = async (
     bookingId: string,
     newDate: string,
@@ -141,6 +179,7 @@ export const [BookingsProvider, useBookings] = createContextHook(() => {
     isLoading,
     addBooking,
     cancelBooking,
+    cancelBookingWithRefund,
     rescheduleBooking,
     updateBookingPayment,
     updateBookingRefund,

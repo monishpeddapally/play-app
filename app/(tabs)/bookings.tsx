@@ -6,9 +6,10 @@ import {
   ScrollView,
   TouchableOpacity,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Calendar, Clock, CheckCircle, XCircle } from 'lucide-react-native';
+import { Calendar, Clock, CheckCircle, XCircle, DollarSign } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 
 import Colors from '@/constants/colors';
@@ -16,7 +17,7 @@ import { useBookings } from '@/providers/BookingsProvider';
 
 export default function BookingsScreen() {
   const [selectedTab, setSelectedTab] = useState<'upcoming' | 'past'>('upcoming');
-  const { bookings, cancelBooking } = useBookings();
+  const { bookings, cancelBookingWithRefund } = useBookings();
 
   const filteredBookings = bookings.filter((booking) =>
     selectedTab === 'upcoming'
@@ -24,22 +25,40 @@ export default function BookingsScreen() {
       : booking.status === 'completed' || booking.status === 'cancelled'
   );
 
-  const handleCancelBooking = (bookingId: string) => {
+  const handleCancelBooking = (bookingId: string, hasPayment: boolean) => {
+    const booking = bookings.find((b) => b.id === bookingId);
+    const isRefunded = booking?.paymentStatus === 'refunded';
+
+    if (isRefunded) {
+      Alert.alert('Already Refunded', 'This booking has already been refunded');
+      return;
+    }
+
+    const message = hasPayment
+      ? 'Your booking will be cancelled and a full refund will be processed to your payment method.'
+      : 'Are you sure you want to cancel this booking?';
+
     Alert.alert(
       'Cancel Booking',
-      'Are you sure you want to cancel this booking?',
+      message,
       [
         { text: 'No', style: 'cancel' },
         {
-          text: 'Yes, Cancel',
+          text: hasPayment ? 'Cancel & Refund' : 'Yes, Cancel',
           style: 'destructive',
           onPress: async () => {
             try {
-              await cancelBooking(bookingId);
+              await cancelBookingWithRefund.mutateAsync(bookingId);
               Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-              Alert.alert('Cancelled', 'Your booking has been cancelled');
-            } catch {
-              Alert.alert('Error', 'Failed to cancel booking');
+              
+              const successMessage = hasPayment
+                ? 'Your booking has been cancelled and refund is being processed'
+                : 'Your booking has been cancelled';
+              
+              Alert.alert('Success', successMessage);
+            } catch (error: any) {
+              console.error('Cancel error:', error);
+              Alert.alert('Error', error.message || 'Failed to cancel booking');
             }
           },
         },
@@ -195,17 +214,38 @@ export default function BookingsScreen() {
                 </View>
 
                 <View style={styles.cardFooter}>
-                  <Text style={styles.price}>${booking.price}</Text>
+                  <View>
+                    <Text style={styles.price}>${booking.price}</Text>
+                    {booking.paymentStatus === 'refunded' && booking.refundAmount && (
+                      <View style={styles.refundBadge}>
+                        <DollarSign color="#34C759" size={12} />
+                        <Text style={styles.refundText}>
+                          ${booking.refundAmount.toFixed(2)} refunded
+                        </Text>
+                      </View>
+                    )}
+                  </View>
                   {booking.status === 'upcoming' && (
                     <View style={styles.actionButtons}>
                       <TouchableOpacity
-                        style={styles.outlineButton}
+                        style={[
+                          styles.outlineButton,
+                          cancelBookingWithRefund.isPending && styles.buttonDisabled,
+                        ]}
                         onPress={() => {
                           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                          handleCancelBooking(booking.id);
+                          handleCancelBooking(
+                            booking.id,
+                            !!booking.paymentIntentId
+                          );
                         }}
+                        disabled={cancelBookingWithRefund.isPending}
                       >
-                        <Text style={styles.outlineButtonText}>Cancel</Text>
+                        {cancelBookingWithRefund.isPending ? (
+                          <ActivityIndicator size="small" color={Colors.light.text} />
+                        ) : (
+                          <Text style={styles.outlineButtonText}>Cancel</Text>
+                        )}
                       </TouchableOpacity>
                       <TouchableOpacity
                         style={styles.primaryButton}
@@ -413,5 +453,18 @@ const styles = StyleSheet.create({
   bottomSpacing: {
     height: 120,
   },
-  
+  refundBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 4,
+    gap: 4,
+  },
+  refundText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#34C759',
+  },
+  buttonDisabled: {
+    opacity: 0.5,
+  },
 });
