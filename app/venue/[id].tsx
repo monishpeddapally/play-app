@@ -527,20 +527,22 @@ export default function VenueDetailsScreen() {
                     </Text>
                   </View>
                 ) : (
-                  <View style={styles.cardInputWrapper}>
-                    <View style={styles.cardNumberRow}>
+                  <>
+                    <View style={styles.cardInputWrapper}>
                       <CardField
                         postalCodeEnabled={false}
                         placeholders={{
                           number: '4242 4242 4242 4242',
                         }}
                         cardStyle={{
-                          backgroundColor: Colors.light.background,
-                          textColor: Colors.light.text,
-                          placeholderColor: Colors.light.secondaryText,
-                          borderWidth: 0,
-                          borderRadius: 0,
-                          fontSize: 16,
+                          backgroundColor: '#FFFFFF',
+                          textColor: '#1C1C1E',
+                          placeholderColor: '#A0A0A5',
+                          borderWidth: 1,
+                          borderColor: '#E5E5EA',
+                          borderRadius: 10,
+                          fontSize: 17,
+                          cursorColor: '#00D084',
                         }}
                         style={styles.cardField}
                         onCardChange={(cardDetails) => {
@@ -548,8 +550,8 @@ export default function VenueDetailsScreen() {
                         }}
                       />
                     </View>
-                    <Text style={styles.cardFieldHint}>Card number, expiry date, and CVC</Text>
-                  </View>
+                    <Text style={styles.cardFieldHint}>Enter card number, expiry date (MM/YY), and CVC</Text>
+                  </>
                 )}
               </View>
 
@@ -1335,28 +1337,30 @@ const styles = StyleSheet.create({
     color: Colors.light.secondaryText,
   },
   cardFieldContainer: {
-    marginBottom: 24,
+    marginBottom: 8,
   },
   cardInputWrapper: {
-    backgroundColor: Colors.light.background,
+    backgroundColor: '#FFFFFF',
     borderRadius: 14,
-    borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderWidth: 2,
+    borderColor: '#E5E5EA',
     overflow: 'hidden',
-  },
-  cardNumberRow: {
-    paddingHorizontal: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 12,
+    elevation: 4,
   },
   cardField: {
     width: '100%',
-    height: 54,
+    height: 60,
+    backgroundColor: '#FFFFFF',
   },
   cardFieldHint: {
-    fontSize: 12,
+    fontSize: 13,
     color: Colors.light.secondaryText,
-    paddingHorizontal: 16,
-    paddingBottom: 12,
-    marginTop: -4,
+    marginTop: 10,
+    marginBottom: 16,
   },
   applePayButton: {
     width: '100%',
