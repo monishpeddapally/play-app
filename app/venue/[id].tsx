@@ -519,7 +519,13 @@ export default function VenueDetailsScreen() {
                         );
                       }}
                     >
-                      <Text style={styles.applePayButtonText}><Text style={styles.appleLogo}></Text> Pay</Text>
+                      <View style={styles.applePayContent}>
+                        <View style={styles.appleLogoContainer}>
+                          <View style={styles.appleLeaf} />
+                          <View style={styles.appleBody} />
+                        </View>
+                        <Text style={styles.applePayButtonText}>Pay</Text>
+                      </View>
                     </TouchableOpacity>
                   )}
                   <View style={styles.paymentDivider}>
@@ -1393,15 +1399,42 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   applePayButtonText: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '600',
     color: '#FFFFFF',
     letterSpacing: 0.5,
   },
-  appleLogo: {
-    fontFamily: Platform.OS === 'ios' ? 'System' : 'sans-serif',
-    fontSize: 22,
-    fontWeight: '500' as const,
+  applePayContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  appleLogoContainer: {
+    width: 20,
+    height: 24,
+    position: 'relative',
+    marginRight: 2,
+  },
+  appleLeaf: {
+    position: 'absolute',
+    top: 0,
+    right: 4,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#FFFFFF',
+    transform: [{ rotate: '45deg' }],
+  },
+  appleBody: {
+    position: 'absolute',
+    top: 5,
+    left: 0,
+    width: 18,
+    height: 19,
+    borderRadius: 9,
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 6,
+    borderTopRightRadius: 6,
   },
   paymentDivider: {
     flexDirection: 'row',
