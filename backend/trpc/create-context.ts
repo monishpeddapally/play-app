@@ -1,9 +1,10 @@
 import { FetchCreateContextFnOptions } from "@trpc/server/adapters/fetch";
 import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
-import jwt from "jsonwebtoken";
+import * as jose from "jose";
 
 const JWT_SECRET = process.env.JWT_SECRET || "your-secret-key-change-in-production";
+const secretKey = new TextEncoder().encode(JWT_SECRET);
 
 interface JWTPayload {
   userId: string;
@@ -17,7 +18,8 @@ export const createContext = async (opts: FetchCreateContextFnOptions) => {
   if (authHeader?.startsWith("Bearer ")) {
     const token = authHeader.substring(7);
     try {
-      user = jwt.verify(token, JWT_SECRET) as JWTPayload;
+      const { payload } = await jose.jwtVerify(token, secretKey);
+      user = payload as unknown as JWTPayload;
     } catch (error) {
       console.log("Invalid token", error);
     }

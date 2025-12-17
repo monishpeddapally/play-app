@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { publicProcedure } from "../../create-context";
 import { TRPCError } from "@trpc/server";
-import { registerUser } from "@/lib/auth";
+import { registerUser } from "@/backend/auth";
 
 export const registerProcedure = publicProcedure
   .input(
