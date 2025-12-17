@@ -496,12 +496,12 @@ export default function VenueDetailsScreen() {
                 </View>
               </View>
 
-              {Platform.OS !== 'web' && isPlatformPaySupported && (
+              {Platform.OS !== 'web' && isPlatformPaySupported && PlatformPay && (
                 <>
                   <Text style={styles.paymentSectionTitle}>Express Checkout</Text>
                   <PlatformPayButton
-                    type={PlatformPay.ApplePayButtonType.Book}
-                    appearance={PlatformPay.ApplePayButtonStyle.Black}
+                    type={PlatformPay.ApplePayButtonType?.Book ?? 'book'}
+                    appearance={PlatformPay.ApplePayButtonStyle?.Black ?? 'black'}
                     borderRadius={14}
                     style={styles.applePayButton}
                     onPress={handleApplePay}
