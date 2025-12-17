@@ -31,14 +31,12 @@ import {
   Lock,
   ChevronLeft,
   ChevronRight,
-  CreditCard,
 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import Colors from '@/constants/colors';
 import { venues } from '@/mocks/venues';
 import { useBookings } from '@/providers/BookingsProvider';
 import { useUser } from '@/providers/UserProvider';
-import { trpc } from '@/lib/trpc';
 
 export default function VenueDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -47,8 +45,6 @@ export default function VenueDetailsScreen() {
   const { isSignedIn, signIn, signUp, continueAsGuest } = useUser();
   const [isBookingLoading, setIsBookingLoading] = useState(false);
   const [isPaymentLoading, setIsPaymentLoading] = useState(false);
-  
-  const createPaymentIntent = trpc.payments.createPaymentIntent.useMutation();
 
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState(new Date());
@@ -128,40 +124,26 @@ export default function VenueDetailsScreen() {
     setIsPaymentLoading(true);
     
     try {
-      console.log('Creating payment intent...');
-      const { clientSecret } = await createPaymentIntent.mutateAsync({
-        amount: venue.price,
-        currency: 'usd',
-        venueId: venue.id,
-        venueName: venue.name,
-        date: formatDisplayDate(selectedDate),
-        time: `${slot.time} - ${getEndTime(slot.time)}`,
-      });
-
-      if (!clientSecret) {
-        throw new Error('Failed to create payment intent');
-      }
-
-      console.log('Payment intent created, initializing sheet...');
-
-      // Payment intent created successfully - in production, you would integrate
-      // with Stripe Elements (web) or a custom payment form
-      // For now, we'll simulate a successful payment
-      console.log('Payment intent created with client secret:', clientSecret.substring(0, 20) + '...');
+      await new Promise(resolve => setTimeout(resolve, 800));
       
       Alert.alert(
-        'Confirm Payment',
-        `Pay ${venue.price} for ${venue.name}?\n\nDate: ${formatDisplayDate(selectedDate)}\nTime: ${slot.time} - ${getEndTime(slot.time)}`,
+        'Confirm Booking',
+        `Book ${venue.name} for ${venue.price}?\n\nDate: ${formatDisplayDate(selectedDate)}\nTime: ${slot.time} - ${getEndTime(slot.time)}\n\n(Payment processing disabled - booking will be created)`,
         [
-          { text: 'Cancel', style: 'cancel', onPress: () => setIsPaymentLoading(false) },
-          { text: 'Confirm Payment', onPress: () => completeBooking() },
+          { 
+            text: 'Cancel', 
+            style: 'cancel', 
+            onPress: () => setIsPaymentLoading(false) 
+          },
+          { 
+            text: 'Confirm Booking', 
+            onPress: () => completeBooking() 
+          },
         ]
       );
-      return;
     } catch (error: any) {
-      console.error('Payment error:', error);
-      Alert.alert('Payment Error', error.message || 'Failed to process payment. Please try again.');
-    } finally {
+      console.error('Booking error:', error);
+      Alert.alert('Error', error.message || 'Failed to process booking. Please try again.');
       setIsPaymentLoading(false);
     }
   };
@@ -654,13 +636,13 @@ export default function VenueDetailsScreen() {
             <View style={styles.bookButtonContent}>
               <ActivityIndicator size="small" color="#FFFFFF" />
               <Text style={styles.bookButtonText}>
-                {isPaymentLoading ? 'Processing Payment...' : 'Completing...'}
+                {isPaymentLoading ? 'Processing...' : 'Completing...'}
               </Text>
             </View>
           ) : (
             <View style={styles.bookButtonContent}>
-              <CreditCard color="#FFFFFF" size={20} />
-              <Text style={styles.bookButtonText}>Pay ${venue.price}</Text>
+              <CheckCircle color="#FFFFFF" size={20} />
+              <Text style={styles.bookButtonText}>Book for ${venue.price}</Text>
             </View>
           )}
         </TouchableOpacity>
