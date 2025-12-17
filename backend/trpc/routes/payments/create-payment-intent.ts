@@ -3,8 +3,6 @@ import { publicProcedure } from "../../create-context";
 import { TRPCError } from "@trpc/server";
 import Stripe from "stripe";
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "");
-
 export const createPaymentIntentProcedure = publicProcedure
   .input(
     z.object({
@@ -20,9 +18,23 @@ export const createPaymentIntentProcedure = publicProcedure
     console.log("Creating payment intent:", input);
 
     if (!process.env.STRIPE_SECRET_KEY) {
+      console.error("STRIPE_SECRET_KEY not configured");
       throw new TRPCError({
         code: "INTERNAL_SERVER_ERROR",
         message: "Stripe is not configured. Please add STRIPE_SECRET_KEY.",
+      });
+    }
+
+    let stripe: Stripe;
+    try {
+      stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
+        apiVersion: "2025-12-15.clover",
+      });
+    } catch (error: any) {
+      console.error("Failed to initialize Stripe:", error);
+      throw new TRPCError({
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Failed to initialize payment processor",
       });
     }
 
