@@ -10,7 +10,6 @@ import { ActivitiesProvider } from "@/providers/ActivitiesProvider";
 import { UserProvider } from "@/providers/UserProvider";
 import { trpc, trpcClient } from "@/lib/trpc";
 import { initializeDB } from "@/backend/db";
-import { StripeProvider } from "@stripe/stripe-react-native";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -88,8 +87,6 @@ export default function RootLayout() {
     );
   }
 
-  const publishableKey = process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY || "";
-
   const content = (
     <trpc.Provider client={trpcClient} queryClient={queryClient}>
       <QueryClientProvider client={queryClient}>
@@ -109,6 +106,10 @@ export default function RootLayout() {
   if (Platform.OS === 'web') {
     return content;
   }
+
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const StripeProvider = require('@stripe/stripe-react-native').StripeProvider;
+  const publishableKey = process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY || "";
 
   return (
     <StripeProvider publishableKey={publishableKey}>
