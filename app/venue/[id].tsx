@@ -498,7 +498,6 @@ export default function VenueDetailsScreen() {
             <View style={styles.locationContainer}>
               <MapPin color={Colors.light.secondaryText} size={16} />
               <Text style={styles.locationText}>{venue.location}</Text>
-              <Text style={styles.distance}>• {venue.distance}</Text>
             </View>
             <View style={styles.priceContainer}>
               <Text style={styles.priceLabel}>Price per hour</Text>
@@ -682,10 +681,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: Colors.light.secondaryText,
   },
-  distance: {
-    fontSize: 15,
-    color: Colors.light.secondaryText,
-  },
+
   priceContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
