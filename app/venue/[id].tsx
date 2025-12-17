@@ -571,10 +571,7 @@ export default function VenueDetailsScreen() {
                 <Text style={styles.poweredByText}>Powered by Stripe</Text>
               </View>
               
-              <View style={styles.testCardContainer}>
-                <Text style={styles.testCardLabel}>Test Card</Text>
-                <Text style={styles.testCardNumber}>4242 4242 4242 4242</Text>
-              </View>
+              <View style={styles.bottomPadding} />
             </ScrollView>
           </SafeAreaView>
         </KeyboardAvoidingView>
@@ -1432,29 +1429,8 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: Colors.light.secondaryText,
   },
-  testCardContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    marginTop: 12,
-    marginBottom: 24,
-    backgroundColor: Colors.light.background,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    alignSelf: 'center',
-  },
-  testCardLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.light.secondaryText,
-  },
-  testCardNumber: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.light.text,
-    fontVariant: ['tabular-nums'],
+  bottomPadding: {
+    height: 24,
   },
   webCardNotice: {
     backgroundColor: Colors.light.card,
