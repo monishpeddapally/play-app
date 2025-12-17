@@ -1,15 +1,13 @@
-import { useState } from 'react';
 import {
   StyleSheet,
   Text,
   View,
   ScrollView,
-  TextInput,
   TouchableOpacity,
   Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Search, MapPin, Star } from 'lucide-react-native';
+import { MapPin, Star, Clock } from 'lucide-react-native';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 
@@ -17,75 +15,65 @@ import Colors from '@/constants/colors';
 import { venues } from '@/mocks/venues';
 
 export default function ExploreScreen() {
-  const [searchQuery, setSearchQuery] = useState('');
+  const venue = venues[0];
 
-  const filteredVenues = venues.filter((venue) => {
-    const matchesSearch =
-      venue.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      venue.location.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesSearch;
-  });
+  const availableSlots = venue.availableSlots.filter(slot => slot.available).length;
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <ScrollView showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
-          <Text style={styles.title}>Venues</Text>
-          <Text style={styles.greeting}>Find and book sports venues near you</Text>
-        </View>
-
-        <View style={styles.searchContainer}>
-          <Search color={Colors.light.secondaryText} size={20} />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Search venues..."
-            placeholderTextColor={Colors.light.secondaryText}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-          />
+          <Text style={styles.title}>Welcome</Text>
+          <Text style={styles.greeting}>Book your court at {venue.name}</Text>
         </View>
 
         <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>All Venues</Text>
-            <Text style={styles.sectionCount}>
-              {filteredVenues.length} {filteredVenues.length === 1 ? 'venue' : 'venues'}
-            </Text>
-          </View>
-
-          {filteredVenues.map((venue) => (
-            <TouchableOpacity
-              key={venue.id}
-              style={styles.venueCard}
-              activeOpacity={0.7}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                router.push(`/venue/${venue.id}`);
-              }}
-            >
-              <Image source={{ uri: venue.image }} style={styles.venueImage} />
-              <View style={styles.venueInfo}>
-                <View style={styles.venueHeader}>
-                  <Text style={styles.venueName}>{venue.name}</Text>
-                  <View style={styles.ratingContainer}>
-                    <Star color="#FFB800" size={14} fill="#FFB800" />
-                    <Text style={styles.rating}>{venue.rating}</Text>
-                  </View>
-                </View>
-                <View style={styles.venueLocation}>
-                  <MapPin color={Colors.light.secondaryText} size={14} />
-                  <Text style={styles.locationText}>{venue.location}</Text>
-                  <Text style={styles.distance}>• {venue.distance}</Text>
-                </View>
-                <View style={styles.venueFooter}>
-                  <View style={styles.sportBadge}>
-                    <Text style={styles.sportBadgeText}>{venue.sport}</Text>
-                  </View>
-                  <Text style={styles.price}>${venue.price}/hr</Text>
+          <TouchableOpacity
+            style={styles.venueCard}
+            activeOpacity={0.7}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.push(`/venue/${venue.id}`);
+            }}
+          >
+            <Image source={{ uri: venue.image }} style={styles.venueImage} />
+            <View style={styles.venueInfo}>
+              <View style={styles.venueHeader}>
+                <Text style={styles.venueName}>{venue.name}</Text>
+                <View style={styles.ratingContainer}>
+                  <Star color="#FFB800" size={16} fill="#FFB800" />
+                  <Text style={styles.rating}>{venue.rating}</Text>
                 </View>
               </View>
-            </TouchableOpacity>
-          ))}
+              <View style={styles.venueLocation}>
+                <MapPin color={Colors.light.secondaryText} size={16} />
+                <Text style={styles.locationText}>{venue.location}</Text>
+              </View>
+              <View style={styles.availabilityRow}>
+                <Clock color={Colors.light.primary} size={16} />
+                <Text style={styles.availabilityText}>
+                  {availableSlots} time slots available today
+                </Text>
+              </View>
+              <View style={styles.venueFooter}>
+                <View style={styles.sportBadge}>
+                  <Text style={styles.sportBadgeText}>{venue.sport}</Text>
+                </View>
+                <Text style={styles.price}>${venue.price}/hr</Text>
+              </View>
+            </View>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.amenitiesSection}>
+          <Text style={styles.amenitiesTitle}>Amenities</Text>
+          <View style={styles.amenitiesGrid}>
+            {venue.amenities.map((amenity, index) => (
+              <View key={index} style={styles.amenityItem}>
+                <Text style={styles.amenityText}>{amenity}</Text>
+              </View>
+            ))}
+          </View>
         </View>
 
         <View style={styles.bottomSpacing} />
@@ -116,45 +104,8 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     marginTop: 4,
   },
-  searchContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.light.card,
-    marginHorizontal: 20,
-    paddingHorizontal: 16,
-    height: 52,
-    borderRadius: 16,
-    marginBottom: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  searchInput: {
-    flex: 1,
-    marginLeft: 12,
-    fontSize: 16,
-    color: Colors.light.text,
-  },
   section: {
     paddingHorizontal: 20,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: Colors.light.text,
-  },
-  sectionCount: {
-    fontSize: 14,
-    color: Colors.light.secondaryText,
-    fontWeight: '500',
   },
   venueCard: {
     backgroundColor: Colors.light.card,
@@ -169,7 +120,7 @@ const styles = StyleSheet.create({
   },
   venueImage: {
     width: '100%',
-    height: 200,
+    height: 240,
     backgroundColor: '#E5E5EA',
   },
   venueInfo: {
@@ -201,17 +152,25 @@ const styles = StyleSheet.create({
   venueLocation: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 12,
-    gap: 4,
+    marginBottom: 10,
+    gap: 6,
   },
   locationText: {
-    fontSize: 14,
+    fontSize: 15,
     color: Colors.light.secondaryText,
-    marginLeft: 4,
+    marginLeft: 2,
   },
-  distance: {
+  availabilityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+    gap: 6,
+  },
+  availabilityText: {
     fontSize: 14,
-    color: Colors.light.secondaryText,
+    color: Colors.light.primary,
+    fontWeight: '600',
+    marginLeft: 2,
   },
   venueFooter: {
     flexDirection: 'row',
@@ -233,6 +192,37 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '700',
     color: Colors.light.primary,
+  },
+  amenitiesSection: {
+    paddingHorizontal: 20,
+    marginTop: 24,
+  },
+  amenitiesTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: Colors.light.text,
+    marginBottom: 16,
+  },
+  amenitiesGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  amenityItem: {
+    backgroundColor: Colors.light.card,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  amenityText: {
+    fontSize: 14,
+    color: Colors.light.text,
+    fontWeight: '500',
   },
   bottomSpacing: {
     height: 120,
