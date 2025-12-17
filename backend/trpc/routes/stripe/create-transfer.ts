@@ -1,8 +1,15 @@
 import { z } from 'zod';
 import { protectedProcedure } from '../../create-context';
 import Stripe from 'stripe';
+import { TRPCError } from '@trpc/server';
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '');
+if (!process.env.STRIPE_SECRET_KEY) {
+  console.error('STRIPE_SECRET_KEY is not set');
+}
+
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || 'sk_test_placeholder', {
+  apiVersion: '2025-12-15.clover',
+});
 
 export const createTransferProcedure = protectedProcedure
   .input(
@@ -39,6 +46,10 @@ export const createTransferProcedure = protectedProcedure
       };
     } catch (error: any) {
       console.error('Error creating transfer:', error);
-      throw new Error(error.message || 'Failed to create transfer');
+      throw new TRPCError({
+        code: 'INTERNAL_SERVER_ERROR',
+        message: error.message || 'Failed to create transfer',
+        cause: error,
+      });
     }
   });
