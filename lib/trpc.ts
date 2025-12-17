@@ -2,6 +2,7 @@ import { createTRPCReact } from "@trpc/react-query";
 import { httpLink } from "@trpc/client";
 import type { AppRouter } from "@/backend/trpc/app-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import superjson from "superjson";
 
 export const trpc = createTRPCReact<AppRouter>();
 
@@ -19,6 +20,7 @@ export const trpcClient = trpc.createClient({
   links: [
     httpLink({
       url: `${getBaseUrl()}/trpc`,
+      transformer: superjson,
       async headers() {
         const token = await AsyncStorage.getItem("authToken");
         return token ? { authorization: `Bearer ${token}` } : {};
