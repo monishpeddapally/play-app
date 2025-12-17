@@ -38,7 +38,7 @@ import { venues } from '@/mocks/venues';
 import { useBookings } from '@/providers/BookingsProvider';
 import { useUser } from '@/providers/UserProvider';
 import { trpc } from '@/lib/trpc';
-import { useStripe, CardField } from '@stripe/stripe-react-native';
+import { useStripe, CardField } from '@/lib/stripe';
 
 export default function VenueDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
