@@ -179,16 +179,22 @@ export default function VenueDetailsScreen() {
         completeBooking();
       }, 300);
     } catch (error: any) {
-      console.error('[Payment] Error details:', {
+      console.error('[Payment] Error details:', JSON.stringify({
         name: error?.name,
         message: error?.message,
         cause: error?.cause,
-      });
+        data: error?.data,
+        shape: error?.shape,
+      }, null, 2));
       
       let errorMessage = 'There was an error processing your payment.';
       if (error?.message) {
-        if (error.message.includes('JSON Parse')) {
-          errorMessage = 'Server communication error. Please try again.';
+        if (error.message.includes('JSON Parse') || error.message.includes('Unexpected character')) {
+          errorMessage = 'Server communication error. Please check your connection and try again.';
+        } else if (error.message.includes('Payment system not configured')) {
+          errorMessage = 'Payment system is not configured. Please contact support.';
+        } else if (error.message.includes('STRIPE_SECRET_KEY')) {
+          errorMessage = 'Payment configuration error. Please contact support.';
         } else {
           errorMessage = error.message;
         }

@@ -22,19 +22,29 @@ export const createPaymentIntentProcedure = publicProcedure
       console.error("[Payment] STRIPE_SECRET_KEY not configured");
       throw new TRPCError({
         code: "INTERNAL_SERVER_ERROR",
-        message: "Payment system not configured",
+        message: "Payment system not configured. Please add STRIPE_SECRET_KEY.",
       });
     }
 
-    if (!secretKey.startsWith('sk_')) {
-      console.error("[Payment] Invalid STRIPE_SECRET_KEY format");
+    const trimmedKey = secretKey.trim();
+    
+    if (!trimmedKey.startsWith('sk_test_') && !trimmedKey.startsWith('sk_live_')) {
+      console.error("[Payment] Invalid STRIPE_SECRET_KEY format. Key starts with:", trimmedKey.substring(0, 8));
       throw new TRPCError({
         code: "INTERNAL_SERVER_ERROR",
-        message: "Payment configuration error",
+        message: "Invalid Stripe secret key format. Key must start with sk_test_ or sk_live_",
       });
     }
 
     const amountInCents = Math.round(input.amount * 100);
+    
+    if (amountInCents < 50) {
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: "Amount must be at least $0.50",
+      });
+    }
+    
     console.log('[Payment] Amount in cents:', amountInCents);
 
     let response: Response;
@@ -51,30 +61,32 @@ export const createPaymentIntentProcedure = publicProcedure
         'metadata[time]': input.time,
       });
 
-      console.log('[Payment] Calling Stripe API...');
+      console.log('[Payment] Calling Stripe API with key starting:', trimmedKey.substring(0, 12) + '...');
       
       response = await fetch('https://api.stripe.com/v1/payment_intents', {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${secretKey}`,
+          'Authorization': `Bearer ${trimmedKey}`,
           'Content-Type': 'application/x-www-form-urlencoded',
+          'Stripe-Version': '2023-10-16',
         },
         body: body.toString(),
       });
 
       console.log('[Payment] Stripe response status:', response.status);
+      console.log('[Payment] Stripe response headers:', JSON.stringify(Object.fromEntries(response.headers.entries())));
     } catch (fetchError: any) {
-      console.error('[Payment] Fetch error:', fetchError.message);
+      console.error('[Payment] Fetch error:', fetchError.message, fetchError.stack);
       throw new TRPCError({
         code: "INTERNAL_SERVER_ERROR",
-        message: "Unable to connect to payment service",
+        message: "Unable to connect to payment service: " + fetchError.message,
       });
     }
 
     try {
       responseText = await response.text();
       console.log('[Payment] Response length:', responseText.length);
-      console.log('[Payment] Response preview:', responseText.substring(0, 100));
+      console.log('[Payment] Response body:', responseText.substring(0, 500));
     } catch (textError: any) {
       console.error('[Payment] Failed to read response:', textError.message);
       throw new TRPCError({
@@ -83,20 +95,31 @@ export const createPaymentIntentProcedure = publicProcedure
       });
     }
 
+    if (!responseText || responseText.length === 0) {
+      console.error('[Payment] Empty response from Stripe');
+      throw new TRPCError({
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Empty response from payment service",
+      });
+    }
+
     let paymentIntent: any;
     try {
       paymentIntent = JSON.parse(responseText);
-    } catch {
-      console.error('[Payment] JSON parse error. Raw response:', responseText.substring(0, 300));
+    } catch (parseError: any) {
+      console.error('[Payment] JSON parse error:', parseError.message);
+      console.error('[Payment] Raw response (first 500 chars):', responseText.substring(0, 500));
       throw new TRPCError({
         code: "INTERNAL_SERVER_ERROR",
-        message: "Payment service returned invalid data",
+        message: "Payment service returned invalid JSON response",
       });
     }
 
     if (!response.ok) {
+      const errorType = paymentIntent.error?.type || 'unknown';
+      const errorCode = paymentIntent.error?.code || 'unknown';
       const errorMessage = paymentIntent.error?.message || 'Payment failed';
-      console.error('[Payment] Stripe error:', errorMessage);
+      console.error('[Payment] Stripe API error:', { type: errorType, code: errorCode, message: errorMessage });
       throw new TRPCError({
         code: "INTERNAL_SERVER_ERROR",
         message: errorMessage,
@@ -104,10 +127,10 @@ export const createPaymentIntentProcedure = publicProcedure
     }
 
     if (!paymentIntent.client_secret) {
-      console.error('[Payment] No client_secret in response');
+      console.error('[Payment] No client_secret in response. Full response:', JSON.stringify(paymentIntent));
       throw new TRPCError({
         code: "INTERNAL_SERVER_ERROR",
-        message: "Payment initialization failed",
+        message: "Payment initialization failed - no client secret",
       });
     }
 

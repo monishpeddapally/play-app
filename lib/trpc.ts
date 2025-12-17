@@ -23,6 +23,36 @@ export const trpcClient = trpc.createClient({
         const token = await AsyncStorage.getItem("authToken");
         return token ? { authorization: `Bearer ${token}` } : {};
       },
+      fetch: async (url, options) => {
+        console.log('[tRPC] Request to:', url);
+        try {
+          const response = await fetch(url, options);
+          console.log('[tRPC] Response status:', response.status);
+          
+          const text = await response.text();
+          console.log('[tRPC] Response body preview:', text.substring(0, 200));
+          
+          if (!text) {
+            throw new Error('Empty response from server');
+          }
+          
+          try {
+            JSON.parse(text);
+          } catch {
+            console.error('[tRPC] Invalid JSON response:', text.substring(0, 500));
+            throw new Error(`Server returned invalid response: ${text.substring(0, 100)}`);
+          }
+          
+          return new Response(text, {
+            status: response.status,
+            statusText: response.statusText,
+            headers: response.headers,
+          });
+        } catch (error: any) {
+          console.error('[tRPC] Fetch error:', error.message);
+          throw error;
+        }
+      },
     }),
   ],
 });
