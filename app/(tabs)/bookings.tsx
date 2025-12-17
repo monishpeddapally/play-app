@@ -13,12 +13,10 @@ import * as Haptics from 'expo-haptics';
 
 import Colors from '@/constants/colors';
 import { useBookings } from '@/providers/BookingsProvider';
-import { usePayment } from '@/providers/PaymentProvider';
 
 export default function BookingsScreen() {
   const [selectedTab, setSelectedTab] = useState<'upcoming' | 'past'>('upcoming');
-  const { bookings, cancelBooking, updateBookingRefund } = useBookings();
-  const { refundPayment, isLoading: isRefundLoading } = usePayment();
+  const { bookings, cancelBooking } = useBookings();
 
   const filteredBookings = bookings.filter((booking) =>
     selectedTab === 'upcoming'
@@ -26,15 +24,10 @@ export default function BookingsScreen() {
       : booking.status === 'completed' || booking.status === 'cancelled'
   );
 
-  const handleCancelBooking = (bookingId: string, captureId?: string, price?: number) => {
-    const booking = bookings.find(b => b.id === bookingId);
-    const hasPayment = booking && booking.paymentIntentId && booking.paymentStatus === 'succeeded';
-
+  const handleCancelBooking = (bookingId: string) => {
     Alert.alert(
       'Cancel Booking',
-      hasPayment
-        ? 'Are you sure you want to cancel this booking? Your payment will be refunded.'
-        : 'Are you sure you want to cancel this booking?',
+      'Are you sure you want to cancel this booking?',
       [
         { text: 'No', style: 'cancel' },
         {
@@ -43,35 +36,8 @@ export default function BookingsScreen() {
           onPress: async () => {
             try {
               await cancelBooking(bookingId);
-
-              if (hasPayment && captureId && price) {
-                try {
-                  const refundResult = await refundPayment(
-                    captureId,
-                    price,
-                    'Booking cancellation'
-                  );
-                  await updateBookingRefund(
-                    bookingId,
-                    refundResult.refundId || '',
-                    refundResult.amount || price
-                  );
-                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                  Alert.alert(
-                    'Cancelled & Refunded',
-                    `Your booking has been cancelled and ${(refundResult.amount || price).toFixed(2)} will be refunded to your PayPal account.`
-                  );
-                } catch (refundError) {
-                  console.error('Refund error:', refundError);
-                  Alert.alert(
-                    'Booking Cancelled',
-                    'Your booking has been cancelled, but there was an issue processing the refund. Please contact support.'
-                  );
-                }
-              } else {
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                Alert.alert('Cancelled', 'Your booking has been cancelled');
-              }
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+              Alert.alert('Cancelled', 'Your booking has been cancelled');
             } catch {
               Alert.alert('Error', 'Failed to cancel booking');
             }
@@ -229,34 +195,23 @@ export default function BookingsScreen() {
                 </View>
 
                 <View style={styles.cardFooter}>
-                  <View>
-                    <Text style={styles.price}>${booking.price}</Text>
-                    {booking.paymentStatus === 'refunded' && booking.refundAmount && (
-                      <Text style={styles.refundedText}>Refunded: ${booking.refundAmount.toFixed(2)}</Text>
-                    )}
-                  </View>
+                  <Text style={styles.price}>${booking.price}</Text>
                   {booking.status === 'upcoming' && (
                     <View style={styles.actionButtons}>
                       <TouchableOpacity
-                        style={[styles.outlineButton, isRefundLoading && styles.buttonDisabled]}
+                        style={styles.outlineButton}
                         onPress={() => {
                           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                          handleCancelBooking(booking.id, booking.paymentIntentId, booking.price);
+                          handleCancelBooking(booking.id);
                         }}
-                        disabled={isRefundLoading}
                       >
-                        <Text style={styles.outlineButtonText}>
-                          {isRefundLoading ? 'Processing...' : 'Cancel'}
-                        </Text>
+                        <Text style={styles.outlineButtonText}>Cancel</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
                         style={styles.primaryButton}
                         onPress={() => {
                           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                          const paymentInfo = booking.paymentStatus === 'succeeded'
-                            ? `\n\nPayment: ${booking.price} (Paid)`
-                            : '';
-                          Alert.alert('Booking Details', `Venue: ${booking.venueName}\nDate: ${booking.date}\nTime: ${booking.time}\nPrice: ${booking.price}${paymentInfo}`);
+                          Alert.alert('Booking Details', `Venue: ${booking.venueName}\nDate: ${booking.date}\nTime: ${booking.time}\nPrice: ${booking.price}`);
                         }}
                       >
                         <Text style={styles.primaryButtonText}>View Details</Text>
@@ -458,13 +413,5 @@ const styles = StyleSheet.create({
   bottomSpacing: {
     height: 120,
   },
-  refundedText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#34C759',
-    marginTop: 4,
-  },
-  buttonDisabled: {
-    opacity: 0.5,
-  },
+  
 });
