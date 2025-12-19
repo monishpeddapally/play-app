@@ -35,6 +35,7 @@ import {
   CreditCard,
   Shield,
   Wifi,
+  Users,
 } from 'lucide-react-native';
 import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
@@ -785,6 +786,17 @@ export default function VenueDetailsScreen() {
               <MapPin color={Colors.light.secondaryText} size={16} />
               <Text style={styles.locationText}>{venue.location}</Text>
             </View>
+            
+            <View style={styles.exclusiveBanner}>
+              <View style={styles.exclusiveIconContainer}>
+                <Users color={Colors.light.primary} size={20} strokeWidth={2.5} />
+              </View>
+              <View style={styles.exclusiveTextContainer}>
+                <Text style={styles.exclusiveTitle}>Exclusive Full Court Access</Text>
+                <Text style={styles.exclusiveSubtitle}>The entire court is yours - no sharing with others</Text>
+              </View>
+            </View>
+
             <View style={styles.priceContainer}>
               <Text style={styles.priceLabel}>Price per hour</Text>
               <Text style={styles.price}>${venue.price}</Text>
@@ -1003,6 +1015,40 @@ const styles = StyleSheet.create({
   locationText: {
     fontSize: 15,
     color: Colors.light.secondaryText,
+  },
+  exclusiveBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.light.primary + '10',
+    padding: 16,
+    borderRadius: 14,
+    gap: 14,
+    marginTop: 16,
+    borderWidth: 1.5,
+    borderColor: Colors.light.primary + '30',
+  },
+  exclusiveIconContainer: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: Colors.light.primary + '20',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  exclusiveTextContainer: {
+    flex: 1,
+  },
+  exclusiveTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: Colors.light.primary,
+    marginBottom: 3,
+  },
+  exclusiveSubtitle: {
+    fontSize: 13,
+    color: Colors.light.text,
+    lineHeight: 18,
+    fontWeight: '500',
   },
 
   priceContainer: {
