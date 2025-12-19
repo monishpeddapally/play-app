@@ -17,7 +17,6 @@ import {
   NativeScrollEvent,
   ActivityIndicator,
   Keyboard,
-  Animated,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router, Href } from 'expo-router';
@@ -66,9 +65,6 @@ export default function VenueDetailsScreen() {
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [cardholderName, setCardholderName] = useState('');
   const [billingZip, setBillingZip] = useState('');
-  const [cvv, setCvv] = useState('');
-  const [isCardFlipped, setIsCardFlipped] = useState(false);
-  const flipAnimation = useRef(new Animated.Value(0)).current;
 
   const createPaymentIntentMutation = trpc.payments.createPaymentIntent.useMutation();
 
@@ -140,9 +136,6 @@ export default function VenueDetailsScreen() {
     setCardBrand(null);
     setCardholderName('');
     setBillingZip('');
-    setCvv('');
-    setIsCardFlipped(false);
-    flipAnimation.setValue(0);
     setShowPaymentModal(true);
   };
 
@@ -159,11 +152,6 @@ export default function VenueDetailsScreen() {
 
     if (!cardDetails?.complete) {
       Alert.alert('Invalid Card', 'Please enter complete card details');
-      return;
-    }
-
-    if (!cvv.trim() || cvv.length < 3) {
-      Alert.alert('Invalid CVV', 'Please enter a valid CVV code');
       return;
     }
 
@@ -493,33 +481,9 @@ export default function VenueDetailsScreen() {
                 </View>
               ) : (
                 <View style={styles.cardFormContainer}>
-                  <Animated.View 
-                    style={[
-                      styles.cardShapeForm,
-                      {
-                        transform: [
-                          {
-                            rotateY: flipAnimation.interpolate({
-                              inputRange: [0, 1],
-                              outputRange: ['0deg', '180deg'],
-                            }),
-                          },
-                        ],
-                      },
-                    ]}
-                  >
+                  <View style={styles.cardShapeForm}>
                     <BlurView intensity={60} tint="light" style={styles.glassOverlay} />
-                    <Animated.View 
-                      style={[
-                        styles.cardFormContent,
-                        {
-                          opacity: flipAnimation.interpolate({
-                            inputRange: [0, 0.5, 1],
-                            outputRange: [1, 0, 0],
-                          }),
-                        },
-                      ]}
-                    >
+                    <View style={styles.cardFormContent}>
                       <View style={styles.cardFormHeader}>
                         <View style={styles.cardChipSmall}>
                           <Wifi color="#8B7355" size={12} style={{ transform: [{ rotate: '90deg' }] }} />
@@ -599,73 +563,8 @@ export default function VenueDetailsScreen() {
                           />
                         </View>
                       </View>
-                    </Animated.View>
-
-                    <Animated.View 
-                      style={[
-                        styles.cardBackContent,
-                        {
-                          opacity: flipAnimation.interpolate({
-                            inputRange: [0, 0.5, 1],
-                            outputRange: [0, 0, 1],
-                          }),
-                        },
-                      ]}
-                    >
-                      <View style={styles.magneticStripe} />
-                      <View style={styles.cvvSection}>
-                        <View style={styles.cvvLabelRow}>
-                          <Text style={styles.cardFormLabel}>CVV</Text>
-                          <Text style={styles.cvvHint}>3-4 digits on back</Text>
-                        </View>
-                        <View style={styles.cvvWhiteStrip}>
-                          <TextInput
-                            style={styles.cvvInput}
-                            placeholder="123"
-                            placeholderTextColor="#999999"
-                            value={cvv}
-                            onChangeText={setCvv}
-                            keyboardType="numeric"
-                            maxLength={4}
-                            autoCorrect={false}
-                            onFocus={() => {
-                              if (!isCardFlipped) {
-                                setIsCardFlipped(true);
-                                Animated.spring(flipAnimation, {
-                                  toValue: 1,
-                                  tension: 40,
-                                  friction: 8,
-                                  useNativeDriver: false,
-                                }).start();
-                              }
-                            }}
-                            onBlur={() => {
-                              if (isCardFlipped) {
-                                setIsCardFlipped(false);
-                                Animated.spring(flipAnimation, {
-                                  toValue: 0,
-                                  tension: 40,
-                                  friction: 8,
-                                  useNativeDriver: false,
-                                }).start();
-                              }
-                            }}
-                          />
-                        </View>
-                      </View>
-                      {cardBrand && (
-                        <View style={styles.cardBrandContainerBack}>
-                          <Text style={styles.cardBrandTextBack}>
-                            {cardBrand === 'visa' ? 'VISA' : 
-                             cardBrand === 'mastercard' ? 'Mastercard' : 
-                             cardBrand === 'amex' ? 'AMEX' : 
-                             cardBrand === 'discover' ? 'Discover' :
-                             cardBrand.toUpperCase()}
-                          </Text>
-                        </View>
-                      )}
-                    </Animated.View>
-                  </Animated.View>
+                    </View>
+                  </View>
 
                   <View style={styles.securityBadge}>
                     <Shield color={Colors.light.primary} size={16} />
@@ -1430,7 +1329,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderWidth: 1.5,
     borderColor: 'rgba(255, 255, 255, 0.9)',
-    backfaceVisibility: 'hidden' as const,
   },
   glassOverlay: {
     ...StyleSheet.absoluteFillObject,
@@ -1572,65 +1470,6 @@ const styles = StyleSheet.create({
   cardBrandText: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#1C1C1E',
-    letterSpacing: 1,
-  },
-  cardBackContent: {
-    position: 'absolute' as const,
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    padding: 20,
-    transform: [{ rotateY: '180deg' }],
-    backfaceVisibility: 'hidden' as const,
-  },
-  magneticStripe: {
-    height: 50,
-    backgroundColor: '#2C2C2E',
-    marginHorizontal: -20,
-    marginTop: 20,
-    marginBottom: 30,
-  },
-  cvvSection: {
-    marginTop: 10,
-  },
-  cvvLabelRow: {
-    flexDirection: 'row' as const,
-    justifyContent: 'space-between' as const,
-    alignItems: 'center' as const,
-    marginBottom: 8,
-  },
-  cvvHint: {
-    fontSize: 10,
-    color: 'rgba(0, 0, 0, 0.4)',
-    fontWeight: '500' as const,
-  },
-  cvvWhiteStrip: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 6,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(0, 0, 0, 0.1)',
-  },
-  cvvInput: {
-    fontSize: 18,
-    fontWeight: '600' as const,
-    color: '#1C1C1E',
-    letterSpacing: 2,
-  },
-  cardBrandContainerBack: {
-    position: 'absolute' as const,
-    bottom: 20,
-    right: 20,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
-    borderRadius: 6,
-  },
-  cardBrandTextBack: {
-    fontSize: 16,
-    fontWeight: '700' as const,
     color: '#1C1C1E',
     letterSpacing: 1,
   },
