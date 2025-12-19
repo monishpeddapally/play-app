@@ -764,6 +764,7 @@ export default function VenueDetailsScreen() {
               {venue.availableSlots.map((slot) => {
                 const isPast = isSlotInPast(slot.time);
                 const isAvailable = slot.available && !isPast;
+                const unavailableReason = isPast ? 'Past' : 'Booked';
                 
                 return (
                   <TouchableOpacity
@@ -775,31 +776,36 @@ export default function VenueDetailsScreen() {
                     ]}
                     onPress={() => handleSlotSelect(slot.id, isAvailable)}
                     disabled={!isAvailable}
+                    activeOpacity={isAvailable ? 0.7 : 1}
                   >
-                    <Clock
-                      color={
-                        !isAvailable
-                          ? Colors.light.secondaryText
-                          : selectedSlot === slot.id
-                          ? '#FFFFFF'
-                          : Colors.light.text
-                      }
-                      size={18}
-                    />
-                    <Text
-                      style={[
-                        styles.slotText,
-                        !isAvailable && styles.slotTextDisabled,
-                        selectedSlot === slot.id && styles.slotTextSelected,
-                      ]}
-                    >
-                      {slot.time}
-                    </Text>
-                    {!isAvailable && (
-                      <View style={styles.bookedBadge}>
-                        <X color="#FF3B30" size={12} />
+                    <View style={styles.slotContent}>
+                      <View style={styles.slotTimeRow}>
+                        <Clock
+                          color={
+                            !isAvailable
+                              ? '#C7C7CC'
+                              : selectedSlot === slot.id
+                              ? '#FFFFFF'
+                              : Colors.light.text
+                          }
+                          size={16}
+                        />
+                        <Text
+                          style={[
+                            styles.slotText,
+                            !isAvailable && styles.slotTextDisabled,
+                            selectedSlot === slot.id && styles.slotTextSelected,
+                          ]}
+                        >
+                          {slot.time}
+                        </Text>
                       </View>
-                    )}
+                      {!isAvailable && (
+                        <View style={styles.unavailableBadge}>
+                          <Text style={styles.unavailableBadgeText}>{unavailableReason}</Text>
+                        </View>
+                      )}
+                    </View>
                   </TouchableOpacity>
                 );
               })}
@@ -1006,24 +1012,31 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   slotChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     borderRadius: 12,
     backgroundColor: Colors.light.card,
     borderWidth: 2,
     borderColor: Colors.light.border,
-    gap: 8,
-    minWidth: 110,
+    minWidth: 100,
   },
   slotChipDisabled: {
-    backgroundColor: Colors.light.background,
-    opacity: 0.5,
+    backgroundColor: '#F8F8F8',
+    borderColor: '#E5E5EA',
+    borderStyle: 'dashed',
   },
   slotChipSelected: {
     backgroundColor: Colors.light.primary,
     borderColor: Colors.light.primary,
+  },
+  slotContent: {
+    alignItems: 'center',
+    gap: 6,
+  },
+  slotTimeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   slotText: {
     fontSize: 15,
@@ -1031,13 +1044,24 @@ const styles = StyleSheet.create({
     color: Colors.light.text,
   },
   slotTextDisabled: {
-    color: Colors.light.secondaryText,
+    color: '#AEAEB2',
+    textDecorationLine: 'line-through',
+    textDecorationStyle: 'solid',
   },
   slotTextSelected: {
     color: '#FFFFFF',
   },
-  bookedBadge: {
-    marginLeft: 'auto',
+  unavailableBadge: {
+    backgroundColor: '#FF3B30',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  unavailableBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    letterSpacing: 0.5,
   },
   footer: {
     flexDirection: 'row',
