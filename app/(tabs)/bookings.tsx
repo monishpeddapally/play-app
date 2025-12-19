@@ -11,6 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Calendar, Clock, CheckCircle, XCircle, DollarSign } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
+import { router } from 'expo-router';
 
 import Colors from '@/constants/colors';
 import { useBookings } from '@/providers/BookingsProvider';
@@ -251,7 +252,18 @@ export default function BookingsScreen() {
                         style={styles.primaryButton}
                         onPress={() => {
                           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                          Alert.alert('Booking Details', `Venue: ${booking.venueName}\nDate: ${booking.date}\nTime: ${booking.time}\nPrice: ${booking.price}`);
+                          router.push({
+                            pathname: '/booking-confirmation',
+                            params: {
+                              bookingId: booking.id,
+                              venueId: booking.venueId || '',
+                              venueName: booking.venueName,
+                              sport: booking.sport,
+                              date: booking.date,
+                              time: booking.time,
+                              price: booking.price.toString(),
+                            },
+                          });
                         }}
                       >
                         <Text style={styles.primaryButtonText}>View Details</Text>
