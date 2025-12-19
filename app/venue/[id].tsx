@@ -60,7 +60,7 @@ export default function VenueDetailsScreen() {
 
   const createPaymentIntentMutation = trpc.payments.createPaymentIntent.useMutation();
 
-  const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
+  const [selectedSlots, setSelectedSlots] = useState<string[]>([]);
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showCalendarModal, setShowCalendarModal] = useState(false);
@@ -151,12 +151,17 @@ export default function VenueDetailsScreen() {
     }
 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setSelectedSlot(slotId);
+    setSelectedSlots((prev) => {
+      if (prev.includes(slotId)) {
+        return prev.filter((id) => id !== slotId);
+      }
+      return [...prev, slotId];
+    });
   };
 
   const handleBooking = async () => {
-    if (!selectedSlot) {
-      Alert.alert('Select Time', 'Please select a time slot to book');
+    if (selectedSlots.length === 0) {
+      Alert.alert('Select Time', 'Please select at least one time slot to book');
       return;
     }
 
@@ -184,8 +189,8 @@ export default function VenueDetailsScreen() {
       return;
     }
 
-    if (!selectedSlot) {
-      Alert.alert('Error', 'Please select a time slot');
+    if (selectedSlots.length === 0) {
+      Alert.alert('Error', 'Please select at least one time slot');
       return;
     }
 
@@ -194,21 +199,27 @@ export default function VenueDetailsScreen() {
 
     try {
       console.log('[Payment] Starting payment flow...');
-      const slot = venue.availableSlots?.find((s) => s.id === selectedSlot);
-      if (!slot) throw new Error('Slot not found');
+      const slots = venue.availableSlots?.filter((s) => selectedSlots.includes(s.id));
+      if (!slots || slots.length === 0) throw new Error('Slots not found');
+
+      const totalAmount = venue.price * selectedSlots.length;
+      const timeRange = slots.length === 1 
+        ? `${slots[0].time} - ${getEndTime(slots[0].time)}`
+        : `${slots.length} slots: ${slots[0].time} - ${getEndTime(slots[slots.length - 1].time)}`;
 
       console.log('[Payment] Creating payment intent with:', {
-        amount: venue.price,
+        amount: totalAmount,
         venueId: venue.id,
+        slotsCount: selectedSlots.length,
       });
 
       const paymentIntentData = await createPaymentIntentMutation.mutateAsync({
-        amount: venue.price,
+        amount: totalAmount,
         currency: 'usd',
         venueId: venue.id,
         venueName: venue.name,
         date: formatDisplayDate(selectedDate),
-        time: `${slot.time} - ${getEndTime(slot.time)}`,
+        time: timeRange,
       });
 
       console.log('[Payment] Payment intent response:', JSON.stringify(paymentIntentData));
@@ -264,17 +275,22 @@ export default function VenueDetailsScreen() {
   };
 
   const completeBooking = async () => {
-    const slot = venue.availableSlots?.find((s) => s.id === selectedSlot);
-    if (!slot) return;
+    const slots = venue.availableSlots?.filter((s) => selectedSlots.includes(s.id));
+    if (!slots || slots.length === 0) return;
 
     setIsBookingLoading(true);
     try {
+      const totalPrice = venue.price * selectedSlots.length;
+      const timeRange = slots.length === 1 
+        ? `${slots[0].time} - ${getEndTime(slots[0].time)}`
+        : `${slots.length} slots: ${slots[0].time} - ${getEndTime(slots[slots.length - 1].time)}`;
+
       const newBooking = await addBooking({
         venueName: venue.name,
         sport: venue.sport,
         date: formatDisplayDate(selectedDate),
-        time: `${slot.time} - ${getEndTime(slot.time)}`,
-        price: venue.price,
+        time: timeRange,
+        price: totalPrice,
       });
 
       router.replace({
@@ -284,9 +300,10 @@ export default function VenueDetailsScreen() {
           venueName: venue.name,
           sport: venue.sport,
           date: formatDisplayDate(selectedDate),
-          time: `${slot.time} - ${getEndTime(slot.time)}`,
-          price: venue.price.toString(),
+          time: timeRange,
+          price: totalPrice.toString(),
           bookingId: newBooking?.id || Date.now().toString(),
+          slotsCount: selectedSlots.length.toString(),
         },
       } as Href);
     } catch (error: any) {
@@ -333,7 +350,7 @@ export default function VenueDetailsScreen() {
   const handleDateSelect = (date: Date) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setSelectedDate(date);
-    setSelectedSlot(null);
+    setSelectedSlots([]);
     setTimeout(() => {
       setShowCalendarModal(false);
     }, 200);
@@ -488,14 +505,16 @@ export default function VenueDetailsScreen() {
                   <Text style={styles.summaryValue}>{formatDisplayDate(selectedDate)}</Text>
                 </View>
                 <View style={styles.summaryRow}>
-                  <Text style={styles.summaryLabel}>Time</Text>
-                  <Text style={styles.summaryValue}>
-                    {venue.availableSlots?.find(s => s.id === selectedSlot)?.time} - {getEndTime(venue.availableSlots?.find(s => s.id === selectedSlot)?.time || '')}
-                  </Text>
+                  <Text style={styles.summaryLabel}>Selected Slots</Text>
+                  <Text style={styles.summaryValue}>{selectedSlots.length} slot{selectedSlots.length !== 1 ? 's' : ''}</Text>
+                </View>
+                <View style={styles.summaryRow}>
+                  <Text style={styles.summaryLabel}>Price per slot</Text>
+                  <Text style={styles.summaryValue}>${venue.price}</Text>
                 </View>
                 <View style={[styles.summaryRow, styles.summaryTotal]}>
                   <Text style={styles.summaryTotalLabel}>Total</Text>
-                  <Text style={styles.summaryTotalValue}>${venue.price}</Text>
+                  <Text style={styles.summaryTotalValue}>${venue.price * selectedSlots.length}</Text>
                 </View>
               </View>
 
@@ -599,7 +618,7 @@ export default function VenueDetailsScreen() {
                       <Text style={styles.payButtonText}>Processing...</Text>
                     </View>
                   ) : (
-                    <Text style={styles.payButtonText}>Pay ${venue.price}</Text>
+                    <Text style={styles.payButtonText}>Pay ${venue.price * selectedSlots.length}</Text>
                   )}
                 </TouchableOpacity>
                 <View style={styles.poweredByStripe}>
@@ -804,7 +823,7 @@ export default function VenueDetailsScreen() {
                     style={[
                       styles.slotChip,
                       !isAvailable && styles.slotChipDisabled,
-                      selectedSlot === slot.id && styles.slotChipSelected,
+                      selectedSlots.includes(slot.id) && styles.slotChipSelected,
                     ]}
                     onPress={() => handleSlotSelect(slot.id, isAvailable)}
                     disabled={!isAvailable}
@@ -816,7 +835,7 @@ export default function VenueDetailsScreen() {
                           color={
                             !isAvailable
                               ? '#C7C7CC'
-                              : selectedSlot === slot.id
+                              : selectedSlots.includes(slot.id)
                               ? '#FFFFFF'
                               : Colors.light.text
                           }
@@ -826,7 +845,7 @@ export default function VenueDetailsScreen() {
                           style={[
                             styles.slotText,
                             !isAvailable && styles.slotTextDisabled,
-                            selectedSlot === slot.id && styles.slotTextSelected,
+                            selectedSlots.includes(slot.id) && styles.slotTextSelected,
                           ]}
                         >
                           {slot.time}
@@ -850,16 +869,18 @@ export default function VenueDetailsScreen() {
 
       <View style={styles.footer}>
         <View style={styles.footerInfo}>
-          <Text style={styles.footerLabel}>Total Amount</Text>
-          <Text style={styles.footerPrice}>${venue.price}</Text>
+          <Text style={styles.footerLabel}>
+            {selectedSlots.length > 0 ? `${selectedSlots.length} slot${selectedSlots.length !== 1 ? 's' : ''} selected` : 'Select slots'}
+          </Text>
+          <Text style={styles.footerPrice}>${venue.price * selectedSlots.length}</Text>
         </View>
         <TouchableOpacity
           style={[
             styles.bookButton,
-            (!selectedSlot || isBookingLoading) && styles.bookButtonDisabled,
+            (selectedSlots.length === 0 || isBookingLoading) && styles.bookButtonDisabled,
           ]}
           onPress={handleBooking}
-          disabled={!selectedSlot || isBookingLoading}
+          disabled={selectedSlots.length === 0 || isBookingLoading}
         >
           {isBookingLoading ? (
             <View style={styles.bookButtonContent}>
@@ -869,7 +890,7 @@ export default function VenueDetailsScreen() {
           ) : (
             <View style={styles.bookButtonContent}>
               <CheckCircle color="#FFFFFF" size={20} />
-              <Text style={styles.bookButtonText}>Book for ${venue.price}</Text>
+              <Text style={styles.bookButtonText}>Book Now</Text>
             </View>
           )}
         </TouchableOpacity>
