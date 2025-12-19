@@ -1,5 +1,6 @@
 export interface Venue {
   id: string;
+  owner_id: string;
   name: string;
   sport: string;
   location: string;
@@ -9,13 +10,17 @@ export interface Venue {
   image: string;
   images: string[];
   amenities: string[];
-  availableSlots: TimeSlot[];
+  availableSlots?: TimeSlot[];
+  created_at?: string;
 }
 
 export interface TimeSlot {
   id: string;
+  venue_id: string;
+  date: string;
   time: string;
   available: boolean;
+  created_at?: string;
 }
 
 export interface Activity {

@@ -203,3 +203,236 @@ export async function query(
   
   return data || [];
 }
+
+export async function createVenue(venueData: {
+  owner_id: string;
+  name: string;
+  sport: string;
+  location: string;
+  distance: string;
+  price: number;
+  rating: number;
+  image: string;
+  images: string[];
+  amenities: string[];
+}): Promise<any> {
+  const client = getSupabase();
+  
+  console.log('Creating venue:', venueData);
+  
+  const { data, error } = await client
+    .from('venues')
+    .insert({
+      ...venueData,
+      created_at: new Date().toISOString(),
+    })
+    .select()
+    .single();
+  
+  if (error) {
+    console.error('Create venue error:', error);
+    throw new Error(`Failed to create venue: ${error.message}`);
+  }
+  
+  return data;
+}
+
+export async function updateVenue(venueId: string, venueData: Partial<{
+  name: string;
+  sport: string;
+  location: string;
+  distance: string;
+  price: number;
+  rating: number;
+  image: string;
+  images: string[];
+  amenities: string[];
+}>): Promise<any> {
+  const client = getSupabase();
+  
+  console.log('Updating venue:', venueId, venueData);
+  
+  const { data, error } = await client
+    .from('venues')
+    .update(venueData)
+    .eq('id', venueId)
+    .select()
+    .single();
+  
+  if (error) {
+    console.error('Update venue error:', error);
+    throw new Error(`Failed to update venue: ${error.message}`);
+  }
+  
+  return data;
+}
+
+export async function getVenue(venueId: string): Promise<any> {
+  const client = getSupabase();
+  
+  console.log('Getting venue:', venueId);
+  
+  const { data, error } = await client
+    .from('venues')
+    .select('*')
+    .eq('id', venueId)
+    .single();
+  
+  if (error && error.code !== 'PGRST116') {
+    console.error('Get venue error:', error);
+    throw new Error(`Database error: ${error.message}`);
+  }
+  
+  return data;
+}
+
+export async function getVenuesByOwner(ownerId: string): Promise<any[]> {
+  const client = getSupabase();
+  
+  console.log('Getting venues for owner:', ownerId);
+  
+  const { data, error } = await client
+    .from('venues')
+    .select('*')
+    .eq('owner_id', ownerId)
+    .order('created_at', { ascending: false });
+  
+  if (error) {
+    console.error('Get venues error:', error);
+    throw new Error(`Failed to get venues: ${error.message}`);
+  }
+  
+  return data || [];
+}
+
+export async function getAllVenues(): Promise<any[]> {
+  const client = getSupabase();
+  
+  console.log('Getting all venues');
+  
+  const { data, error } = await client
+    .from('venues')
+    .select('*')
+    .order('rating', { ascending: false });
+  
+  if (error) {
+    console.error('Get all venues error:', error);
+    throw new Error(`Failed to get venues: ${error.message}`);
+  }
+  
+  return data || [];
+}
+
+export async function createSlot(slotData: {
+  venue_id: string;
+  date: string;
+  time: string;
+  available: boolean;
+}): Promise<any> {
+  const client = getSupabase();
+  
+  console.log('Creating slot:', slotData);
+  
+  const { data, error } = await client
+    .from('venue_slots')
+    .insert({
+      ...slotData,
+      created_at: new Date().toISOString(),
+    })
+    .select()
+    .single();
+  
+  if (error) {
+    console.error('Create slot error:', error);
+    throw new Error(`Failed to create slot: ${error.message}`);
+  }
+  
+  return data;
+}
+
+export async function updateSlot(slotId: string, slotData: Partial<{
+  time: string;
+  available: boolean;
+}>): Promise<any> {
+  const client = getSupabase();
+  
+  console.log('Updating slot:', slotId, slotData);
+  
+  const { data, error } = await client
+    .from('venue_slots')
+    .update(slotData)
+    .eq('id', slotId)
+    .select()
+    .single();
+  
+  if (error) {
+    console.error('Update slot error:', error);
+    throw new Error(`Failed to update slot: ${error.message}`);
+  }
+  
+  return data;
+}
+
+export async function deleteSlot(slotId: string): Promise<void> {
+  const client = getSupabase();
+  
+  console.log('Deleting slot:', slotId);
+  
+  const { error } = await client
+    .from('venue_slots')
+    .delete()
+    .eq('id', slotId);
+  
+  if (error) {
+    console.error('Delete slot error:', error);
+    throw new Error(`Failed to delete slot: ${error.message}`);
+  }
+}
+
+export async function getSlotsByVenue(venueId: string, date: string): Promise<any[]> {
+  const client = getSupabase();
+  
+  console.log('Getting slots for venue:', venueId, 'date:', date);
+  
+  const { data, error } = await client
+    .from('venue_slots')
+    .select('*')
+    .eq('venue_id', venueId)
+    .eq('date', date)
+    .order('time', { ascending: true });
+  
+  if (error) {
+    console.error('Get slots error:', error);
+    throw new Error(`Failed to get slots: ${error.message}`);
+  }
+  
+  return data || [];
+}
+
+export async function bulkCreateSlots(slots: {
+  venue_id: string;
+  date: string;
+  time: string;
+  available: boolean;
+}[]): Promise<any[]> {
+  const client = getSupabase();
+  
+  console.log('Bulk creating slots:', slots.length);
+  
+  const slotsWithTimestamp = slots.map(slot => ({
+    ...slot,
+    created_at: new Date().toISOString(),
+  }));
+  
+  const { data, error } = await client
+    .from('venue_slots')
+    .insert(slotsWithTimestamp)
+    .select();
+  
+  if (error) {
+    console.error('Bulk create slots error:', error);
+    throw new Error(`Failed to bulk create slots: ${error.message}`);
+  }
+  
+  return data || [];
+}

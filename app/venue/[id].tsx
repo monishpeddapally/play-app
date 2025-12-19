@@ -120,7 +120,7 @@ export default function VenueDetailsScreen() {
   }, [selectedDate]);
 
   const availableSlots = useMemo(() => {
-    if (!venue) return [];
+    if (!venue || !venue.availableSlots) return [];
     return venue.availableSlots.filter((slot) => {
       const isPast = isSlotInPast(slot.time);
       const isAvailable = slot.available && !isPast;
@@ -129,7 +129,7 @@ export default function VenueDetailsScreen() {
   }, [venue, showUnavailable, isSlotInPast]);
 
   const unavailableCount = useMemo(() => {
-    if (!venue) return 0;
+    if (!venue || !venue.availableSlots) return 0;
     return venue.availableSlots.filter((slot) => {
       const isPast = isSlotInPast(slot.time);
       return !slot.available || isPast;
@@ -194,7 +194,7 @@ export default function VenueDetailsScreen() {
 
     try {
       console.log('[Payment] Starting payment flow...');
-      const slot = venue.availableSlots.find((s) => s.id === selectedSlot);
+      const slot = venue.availableSlots?.find((s) => s.id === selectedSlot);
       if (!slot) throw new Error('Slot not found');
 
       console.log('[Payment] Creating payment intent with:', {
@@ -264,7 +264,7 @@ export default function VenueDetailsScreen() {
   };
 
   const completeBooking = async () => {
-    const slot = venue.availableSlots.find((s) => s.id === selectedSlot);
+    const slot = venue.availableSlots?.find((s) => s.id === selectedSlot);
     if (!slot) return;
 
     setIsBookingLoading(true);
@@ -490,7 +490,7 @@ export default function VenueDetailsScreen() {
                 <View style={styles.summaryRow}>
                   <Text style={styles.summaryLabel}>Time</Text>
                   <Text style={styles.summaryValue}>
-                    {venue.availableSlots.find(s => s.id === selectedSlot)?.time} - {getEndTime(venue.availableSlots.find(s => s.id === selectedSlot)?.time || '')}
+                    {venue.availableSlots?.find(s => s.id === selectedSlot)?.time} - {getEndTime(venue.availableSlots?.find(s => s.id === selectedSlot)?.time || '')}
                   </Text>
                 </View>
                 <View style={[styles.summaryRow, styles.summaryTotal]}>

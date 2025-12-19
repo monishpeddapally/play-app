@@ -1,8 +1,11 @@
 import { Venue } from '@/types';
 
+const today = new Date().toISOString().split('T')[0];
+
 export const venues: Venue[] = [
   {
     id: '1',
+    owner_id: 'mock-owner-id',
     name: 'Seattle Badminton Club',
     sport: 'Badminton',
     location: 'Kirkland, WA',
@@ -18,21 +21,21 @@ export const venues: Venue[] = [
     ],
     amenities: ['Parking', 'Changing Room', 'Equipment Rental', 'Coaching', 'Pro Shop', 'Water'],
     availableSlots: [
-      { id: '1', time: '6:00 AM', available: true },
-      { id: '2', time: '7:00 AM', available: true },
-      { id: '3', time: '8:00 AM', available: true },
-      { id: '4', time: '9:00 AM', available: true },
-      { id: '5', time: '10:00 AM', available: false },
-      { id: '6', time: '11:00 AM', available: true },
-      { id: '7', time: '12:00 PM', available: true },
-      { id: '8', time: '1:00 PM', available: false },
-      { id: '9', time: '2:00 PM', available: true },
-      { id: '10', time: '3:00 PM', available: true },
-      { id: '11', time: '4:00 PM', available: true },
-      { id: '12', time: '5:00 PM', available: true },
-      { id: '13', time: '6:00 PM', available: true },
-      { id: '14', time: '7:00 PM', available: false },
-      { id: '15', time: '8:00 PM', available: true },
+      { id: '1', venue_id: '1', date: today, time: '6:00 AM', available: true },
+      { id: '2', venue_id: '1', date: today, time: '7:00 AM', available: true },
+      { id: '3', venue_id: '1', date: today, time: '8:00 AM', available: true },
+      { id: '4', venue_id: '1', date: today, time: '9:00 AM', available: true },
+      { id: '5', venue_id: '1', date: today, time: '10:00 AM', available: false },
+      { id: '6', venue_id: '1', date: today, time: '11:00 AM', available: true },
+      { id: '7', venue_id: '1', date: today, time: '12:00 PM', available: true },
+      { id: '8', venue_id: '1', date: today, time: '1:00 PM', available: false },
+      { id: '9', venue_id: '1', date: today, time: '2:00 PM', available: true },
+      { id: '10', venue_id: '1', date: today, time: '3:00 PM', available: true },
+      { id: '11', venue_id: '1', date: today, time: '4:00 PM', available: true },
+      { id: '12', venue_id: '1', date: today, time: '5:00 PM', available: true },
+      { id: '13', venue_id: '1', date: today, time: '6:00 PM', available: true },
+      { id: '14', venue_id: '1', date: today, time: '7:00 PM', available: false },
+      { id: '15', venue_id: '1', date: today, time: '8:00 PM', available: true },
     ],
   },
 ];

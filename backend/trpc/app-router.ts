@@ -6,6 +6,16 @@ import { meProcedure } from "./routes/auth/me";
 import { createPaymentIntentProcedure } from "./routes/payments/create-payment-intent";
 import { getPublishableKeyProcedure } from "./routes/payments/get-publishable-key";
 import { createRefundProcedure } from "./routes/payments/create-refund";
+import { getMyVenuesRoute } from "./routes/venues/get-my-venues";
+import { getAllVenuesRoute } from "./routes/venues/get-all-venues";
+import { getVenueRoute } from "./routes/venues/get-venue";
+import { createVenueRoute } from "./routes/venues/create-venue";
+import { updateVenueRoute } from "./routes/venues/update-venue";
+import { getSlotsRoute } from "./routes/slots/get-slots";
+import { createSlotRoute } from "./routes/slots/create-slot";
+import { bulkCreateSlotsRoute } from "./routes/slots/bulk-create-slots";
+import { updateSlotRoute } from "./routes/slots/update-slot";
+import { deleteSlotRoute } from "./routes/slots/delete-slot";
 
 export const appRouter = createTRPCRouter({
   example: createTRPCRouter({
@@ -20,6 +30,20 @@ export const appRouter = createTRPCRouter({
     createPaymentIntent: createPaymentIntentProcedure,
     getPublishableKey: getPublishableKeyProcedure,
     createRefund: createRefundProcedure,
+  }),
+  venues: createTRPCRouter({
+    getMyVenues: getMyVenuesRoute,
+    getAllVenues: getAllVenuesRoute,
+    getVenue: getVenueRoute,
+    createVenue: createVenueRoute,
+    updateVenue: updateVenueRoute,
+  }),
+  slots: createTRPCRouter({
+    getSlots: getSlotsRoute,
+    createSlot: createSlotRoute,
+    bulkCreateSlots: bulkCreateSlotsRoute,
+    updateSlot: updateSlotRoute,
+    deleteSlot: deleteSlotRoute,
   }),
 });
 

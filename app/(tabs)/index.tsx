@@ -17,7 +17,7 @@ import { venues } from '@/mocks/venues';
 export default function ExploreScreen() {
   const venue = venues[0];
 
-  const availableSlots = venue.availableSlots.filter(slot => slot.available).length;
+  const availableSlots = venue.availableSlots?.filter(slot => slot.available).length || 0;
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
