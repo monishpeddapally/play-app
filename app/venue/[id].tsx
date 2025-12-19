@@ -75,6 +75,7 @@ export default function VenueDetailsScreen() {
   const [signUpPassword, setSignUpPassword] = useState('');
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const carouselRef = useRef<FlatList>(null);
+  const paymentScrollRef = useRef<ScrollView>(null);
 
   const calendarDays = useMemo(() => {
     const year = calendarMonth.getFullYear();
@@ -488,6 +489,7 @@ export default function VenueDetailsScreen() {
             </View>
 
             <ScrollView 
+              ref={paymentScrollRef}
               style={styles.modalBody} 
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
@@ -573,6 +575,11 @@ export default function VenueDetailsScreen() {
                             placeholderTextColor="#999999"
                             value={cardholderName}
                             onChangeText={setCardholderName}
+                            onFocus={() => {
+                              setTimeout(() => {
+                                paymentScrollRef.current?.scrollToEnd({ animated: true });
+                              }, 100);
+                            }}
                             autoCapitalize="words"
                             autoCorrect={false}
                           />
@@ -589,6 +596,11 @@ export default function VenueDetailsScreen() {
                               if (text.length === 5) {
                                 Keyboard.dismiss();
                               }
+                            }}
+                            onFocus={() => {
+                              setTimeout(() => {
+                                paymentScrollRef.current?.scrollToEnd({ animated: true });
+                              }, 100);
                             }}
                             keyboardType="numeric"
                             maxLength={5}
