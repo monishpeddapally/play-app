@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef } from 'react';
+import { useState, useMemo, useRef, useCallback } from 'react';
 import {
   StyleSheet,
   Text,
@@ -66,6 +66,7 @@ export default function VenueDetailsScreen() {
   const [showCalendarModal, setShowCalendarModal] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(new Date());
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
+  const [showUnavailable, setShowUnavailable] = useState(false);
   
   const [signInEmail, setSignInEmail] = useState('');
   const [signInPassword, setSignInPassword] = useState('');
@@ -95,6 +96,45 @@ export default function VenueDetailsScreen() {
 
     return days;
   }, [calendarMonth]);
+
+  const isSlotInPast = useCallback((slotTime: string) => {
+    const today = new Date();
+    if (selectedDate.toDateString() !== today.toDateString()) {
+      return false;
+    }
+
+    const [time, period] = slotTime.split(' ');
+    const [hourStr] = time.split(':');
+    let hour = parseInt(hourStr);
+
+    if (period === 'PM' && hour !== 12) {
+      hour += 12;
+    } else if (period === 'AM' && hour === 12) {
+      hour = 0;
+    }
+
+    const slotDate = new Date();
+    slotDate.setHours(hour, 0, 0, 0);
+
+    return slotDate.getTime() < today.getTime();
+  }, [selectedDate]);
+
+  const availableSlots = useMemo(() => {
+    if (!venue) return [];
+    return venue.availableSlots.filter((slot) => {
+      const isPast = isSlotInPast(slot.time);
+      const isAvailable = slot.available && !isPast;
+      return showUnavailable || isAvailable;
+    });
+  }, [venue, showUnavailable, isSlotInPast]);
+
+  const unavailableCount = useMemo(() => {
+    if (!venue) return 0;
+    return venue.availableSlots.filter((slot) => {
+      const isPast = isSlotInPast(slot.time);
+      return !slot.available || isPast;
+    }).length;
+  }, [venue, isSlotInPast]);
 
   if (!venue) {
     return (
@@ -278,28 +318,6 @@ export default function VenueDetailsScreen() {
     } else {
       return date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
     }
-  };
-
-  const isSlotInPast = (slotTime: string) => {
-    const today = new Date();
-    if (selectedDate.toDateString() !== today.toDateString()) {
-      return false;
-    }
-
-    const [time, period] = slotTime.split(' ');
-    const [hourStr] = time.split(':');
-    let hour = parseInt(hourStr);
-
-    if (period === 'PM' && hour !== 12) {
-      hour += 12;
-    } else if (period === 'AM' && hour === 12) {
-      hour = 0;
-    }
-
-    const slotDate = new Date();
-    slotDate.setHours(hour, 0, 0, 0);
-
-    return slotDate.getTime() < today.getTime();
   };
 
   const handlePreviousMonth = () => {
@@ -760,8 +778,22 @@ export default function VenueDetailsScreen() {
               </TouchableOpacity>
             </View>
 
+            {unavailableCount > 0 && (
+              <TouchableOpacity
+                style={styles.showUnavailableButton}
+                onPress={() => {
+                  setShowUnavailable(!showUnavailable);
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                }}
+              >
+                <Text style={styles.showUnavailableText}>
+                  {showUnavailable ? 'Hide' : 'Show'} unavailable ({unavailableCount})
+                </Text>
+              </TouchableOpacity>
+            )}
+
             <View style={styles.slotsGrid}>
-              {venue.availableSlots.map((slot) => {
+              {availableSlots.map((slot) => {
                 const isPast = isSlotInPast(slot.time);
                 const isAvailable = slot.available && !isPast;
                 const unavailableReason = isPast ? 'Past' : 'Booked';
@@ -1485,6 +1517,22 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: Colors.light.secondaryText,
     textAlign: 'center',
+  },
+
+  showUnavailableButton: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    backgroundColor: Colors.light.card,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+    marginBottom: 16,
+  },
+  showUnavailableText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Colors.light.secondaryText,
   },
 
 });
