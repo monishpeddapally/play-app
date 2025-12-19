@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useCallback } from 'react';
+import { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   StyleSheet,
   Text,
@@ -76,6 +76,21 @@ export default function VenueDetailsScreen() {
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const carouselRef = useRef<FlatList>(null);
   const paymentScrollRef = useRef<ScrollView>(null);
+
+  useEffect(() => {
+    if (!showPaymentModal || Platform.OS === 'web') return;
+
+    const keyboardDidShowListener = Keyboard.addListener(
+      'keyboardDidShow',
+      () => {
+        paymentScrollRef.current?.scrollToEnd({ animated: true });
+      }
+    );
+
+    return () => {
+      keyboardDidShowListener.remove();
+    };
+  }, [showPaymentModal]);
 
   const calendarDays = useMemo(() => {
     const year = calendarMonth.getFullYear();
@@ -575,11 +590,6 @@ export default function VenueDetailsScreen() {
                             placeholderTextColor="#999999"
                             value={cardholderName}
                             onChangeText={setCardholderName}
-                            onFocus={() => {
-                              setTimeout(() => {
-                                paymentScrollRef.current?.scrollToEnd({ animated: true });
-                              }, 100);
-                            }}
                             autoCapitalize="words"
                             autoCorrect={false}
                           />
@@ -596,11 +606,6 @@ export default function VenueDetailsScreen() {
                               if (text.length === 5) {
                                 Keyboard.dismiss();
                               }
-                            }}
-                            onFocus={() => {
-                              setTimeout(() => {
-                                paymentScrollRef.current?.scrollToEnd({ animated: true });
-                              }, 100);
                             }}
                             keyboardType="numeric"
                             maxLength={5}
@@ -1212,7 +1217,7 @@ const styles = StyleSheet.create({
     paddingTop: 24,
   },
   modalScrollContent: {
-    paddingBottom: 120,
+    paddingBottom: 350,
     flexGrow: 1,
   },
   modalSubtitle: {
