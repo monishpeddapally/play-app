@@ -53,7 +53,15 @@ export default function VenueDetailsScreen() {
   const { confirmPayment } = useStripe();
   const [isBookingLoading, setIsBookingLoading] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
-  const [cardDetails, setCardDetails] = useState<any>(null);
+  const [cardDetails, setCardDetails] = useState<{
+    complete: boolean;
+    brand?: string;
+    last4?: string;
+    expiryMonth?: number;
+    expiryYear?: number;
+    postalCode?: string;
+  } | null>(null);
+  const [cardBrand, setCardBrand] = useState<string | null>(null);
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [cardholderName, setCardholderName] = useState('');
   const [billingZip, setBillingZip] = useState('');
@@ -125,6 +133,9 @@ export default function VenueDetailsScreen() {
       return;
     }
 
+    setCardBrand(null);
+    setCardholderName('');
+    setBillingZip('');
     setShowPaymentModal(true);
   };
 
@@ -477,7 +488,19 @@ export default function VenueDetailsScreen() {
                         <View style={styles.cardChipSmall}>
                           <Wifi color="#8B7355" size={12} style={{ transform: [{ rotate: '90deg' }] }} />
                         </View>
-                        <CreditCard color="rgba(0,0,0,0.25)" size={24} />
+                        {cardBrand ? (
+                          <View style={styles.cardBrandContainer}>
+                            <Text style={styles.cardBrandText}>
+                              {cardBrand === 'visa' ? 'VISA' : 
+                               cardBrand === 'mastercard' ? 'Mastercard' : 
+                               cardBrand === 'amex' ? 'AMEX' : 
+                               cardBrand === 'discover' ? 'Discover' :
+                               cardBrand.toUpperCase()}
+                            </Text>
+                          </View>
+                        ) : (
+                          <CreditCard color="rgba(0,0,0,0.25)" size={24} />
+                        )}
                       </View>
 
                       <View style={styles.cardNumberSection}>
@@ -500,6 +523,9 @@ export default function VenueDetailsScreen() {
                             style={styles.cardFieldInCard}
                             onCardChange={(cardDetails) => {
                               setCardDetails(cardDetails);
+                              if ('brand' in cardDetails && typeof cardDetails.brand === 'string' && cardDetails.brand && cardDetails.brand !== 'unknown') {
+                                setCardBrand(cardDetails.brand);
+                              }
                             }}
                           />
                         </View>
@@ -1435,5 +1461,16 @@ const styles = StyleSheet.create({
     color: Colors.light.secondaryText,
     textAlign: 'center',
   },
-
+  cardBrandContainer: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    borderRadius: 6,
+  },
+  cardBrandText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#1C1C1E',
+    letterSpacing: 1,
+  },
 });
