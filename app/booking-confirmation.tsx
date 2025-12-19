@@ -47,7 +47,6 @@ export default function BookingConfirmationScreen() {
   const checkmarkScale = useRef(new Animated.Value(0)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(50)).current;
-  const cardSlide = useRef(new Animated.Value(100)).current;
 
   useEffect(() => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -71,13 +70,8 @@ export default function BookingConfirmationScreen() {
           useNativeDriver: true,
         }),
       ]),
-      Animated.timing(cardSlide, {
-        toValue: 0,
-        duration: 300,
-        useNativeDriver: true,
-      }),
     ]).start();
-  }, [checkmarkScale, fadeAnim, slideAnim, cardSlide]);
+  }, [checkmarkScale, fadeAnim, slideAnim]);
 
   const handleViewBookings = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -140,11 +134,8 @@ export default function BookingConfirmationScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        <Animated.View
-          style={[
-            styles.bookingCard,
-            { transform: [{ translateY: cardSlide }] },
-          ]}
+        <View
+          style={styles.bookingCard}
         >
           <View style={styles.bookingCardHeader}>
             <Text style={styles.bookingCardTitle}>Booking Details</Text>
@@ -237,14 +228,11 @@ export default function BookingConfirmationScreen() {
               <Text style={styles.paymentTotalValue}>${params.price}</Text>
             </View>
           </View>
-        </Animated.View>
+        </View>
 
         {venue && venue.amenities.length > 0 && (
-          <Animated.View
-            style={[
-              styles.amenitiesCard,
-              { transform: [{ translateY: cardSlide }] },
-            ]}
+          <View
+            style={styles.amenitiesCard}
           >
             <Text style={styles.amenitiesTitle}>Available Amenities</Text>
             <View style={styles.amenitiesGrid}>
@@ -255,7 +243,7 @@ export default function BookingConfirmationScreen() {
                 </View>
               ))}
             </View>
-          </Animated.View>
+          </View>
         )}
 
         <View style={styles.infoCard}>
@@ -350,6 +338,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 20,
+    paddingBottom: 20,
   },
   bookingCard: {
     backgroundColor: Colors.light.card,
