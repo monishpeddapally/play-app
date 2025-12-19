@@ -9,7 +9,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Calendar, Clock, CheckCircle, XCircle, DollarSign } from 'lucide-react-native';
+import { Calendar, Clock, CheckCircle, XCircle, DollarSign, AlertCircle } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 
@@ -26,12 +26,45 @@ export default function BookingsScreen() {
       : booking.status === 'completed' || booking.status === 'cancelled'
   );
 
+  const isWithin24Hours = (date: string, time: string): boolean => {
+    try {
+      const [day, month, year] = date.split('/');
+      const [timeStr] = time.split('-');
+      const [hours, minutes] = timeStr.trim().split(':');
+      
+      const bookingDate = new Date(
+        parseInt(year),
+        parseInt(month) - 1,
+        parseInt(day),
+        parseInt(hours),
+        parseInt(minutes)
+      );
+      
+      const now = new Date();
+      const hoursUntilBooking = (bookingDate.getTime() - now.getTime()) / (1000 * 60 * 60);
+      
+      return hoursUntilBooking < 24 && hoursUntilBooking > 0;
+    } catch (error) {
+      console.error('Error calculating time difference:', error);
+      return false;
+    }
+  };
+
   const handleCancelBooking = (bookingId: string, hasPayment: boolean) => {
     const booking = bookings.find((b) => b.id === bookingId);
     const isRefunded = booking?.paymentStatus === 'refunded';
 
     if (isRefunded) {
       Alert.alert('Already Refunded', 'This booking has already been refunded');
+      return;
+    }
+
+    if (booking && isWithin24Hours(booking.date, booking.time)) {
+      Alert.alert(
+        'Cannot Cancel',
+        'Bookings cannot be cancelled within 24 hours of the start time. Please contact the venue directly for assistance.',
+        [{ text: 'OK' }]
+      );
       return;
     }
 
@@ -162,6 +195,7 @@ export default function BookingsScreen() {
           filteredBookings.map((booking) => {
             const statusConfig = getStatusConfig(booking.status);
             const StatusIcon = statusConfig.icon;
+            const cannotCancel = isWithin24Hours(booking.date, booking.time);
 
             return (
               <View key={booking.id} style={styles.bookingCard}>
@@ -214,6 +248,15 @@ export default function BookingsScreen() {
                   </View>
                 </View>
 
+                {cannotCancel && booking.status === 'upcoming' && (
+                  <View style={styles.warningBanner}>
+                    <AlertCircle color="#FF9500" size={16} />
+                    <Text style={styles.warningText}>
+                      Cannot cancel within 24 hours of start time
+                    </Text>
+                  </View>
+                )}
+
                 <View style={styles.cardFooter}>
                   <View>
                     <Text style={styles.price}>${booking.price}</Text>
@@ -231,7 +274,7 @@ export default function BookingsScreen() {
                       <TouchableOpacity
                         style={[
                           styles.outlineButton,
-                          cancelBookingWithRefund.isPending && styles.buttonDisabled,
+                          (cancelBookingWithRefund.isPending || cannotCancel) && styles.buttonDisabled,
                         ]}
                         onPress={() => {
                           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -240,12 +283,15 @@ export default function BookingsScreen() {
                             !!booking.paymentIntentId
                           );
                         }}
-                        disabled={cancelBookingWithRefund.isPending}
+                        disabled={cancelBookingWithRefund.isPending || cannotCancel}
                       >
                         {cancelBookingWithRefund.isPending ? (
                           <ActivityIndicator size="small" color={Colors.light.text} />
                         ) : (
-                          <Text style={styles.outlineButtonText}>Cancel</Text>
+                          <Text style={[
+                            styles.outlineButtonText,
+                            cannotCancel && styles.disabledText,
+                          ]}>Cancel</Text>
                         )}
                       </TouchableOpacity>
                       <TouchableOpacity
@@ -477,6 +523,26 @@ const styles = StyleSheet.create({
     color: '#34C759',
   },
   buttonDisabled: {
+    opacity: 0.5,
+  },
+  warningBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFF4E5',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 10,
+    gap: 8,
+    marginBottom: 12,
+  },
+  warningText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#D97706',
+    lineHeight: 16,
+  },
+  disabledText: {
     opacity: 0.5,
   },
 });
