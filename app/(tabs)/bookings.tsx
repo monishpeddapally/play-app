@@ -87,14 +87,88 @@ export default function BookingsScreen() {
     }
   };
 
-  const filteredBookings = bookings.filter((booking) => {
-    const isUpcoming = booking.status === 'upcoming' && !isPastBooking(booking.date, booking.time);
-    const isPast = booking.status === 'cancelled' || 
-                   booking.status === 'completed' || 
-                   (booking.status === 'upcoming' && isPastBooking(booking.date, booking.time));
-    
-    return selectedTab === 'upcoming' ? isUpcoming : isPast;
-  });
+  const getBookingDateTime = (date: string, time: string): Date => {
+    try {
+      let bookingDate = new Date();
+      
+      if (date.includes('/')) {
+        const [day, month, year] = date.split('/');
+        bookingDate = new Date(
+          parseInt(year),
+          parseInt(month) - 1,
+          parseInt(day)
+        );
+      } else if (date.toLowerCase().includes('today')) {
+        bookingDate = new Date();
+      } else if (date.toLowerCase().includes('tomorrow')) {
+        bookingDate = new Date();
+        bookingDate.setDate(bookingDate.getDate() + 1);
+      } else {
+        const monthMap: { [key: string]: number } = {
+          jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5,
+          jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11
+        };
+        
+        const parts = date.split(',').map(p => p.trim());
+        if (parts.length >= 2) {
+          const datePart = parts[1];
+          const [monthStr, dayStr] = datePart.split(' ');
+          const month = monthMap[monthStr.toLowerCase().substring(0, 3)];
+          const day = parseInt(dayStr);
+          const year = new Date().getFullYear();
+          
+          bookingDate = new Date(year, month, day);
+        }
+      }
+      
+      let timeStr = time;
+      if (time.includes('slots:')) {
+        timeStr = time.split('slots:')[1].trim();
+      }
+      
+      const [startTime] = timeStr.split('-').map(t => t.trim());
+      const timeMatch = startTime.match(/(\d+):(\d+)\s*(AM|PM)/i);
+      
+      if (timeMatch) {
+        let hours = parseInt(timeMatch[1]);
+        const minutes = parseInt(timeMatch[2]);
+        const meridiem = timeMatch[3].toUpperCase();
+        
+        if (meridiem === 'PM' && hours !== 12) {
+          hours += 12;
+        } else if (meridiem === 'AM' && hours === 12) {
+          hours = 0;
+        }
+        
+        bookingDate.setHours(hours, minutes, 0, 0);
+      }
+      
+      return bookingDate;
+    } catch (error) {
+      console.error('Error parsing booking date/time:', error);
+      return new Date();
+    }
+  };
+
+  const filteredBookings = bookings
+    .filter((booking) => {
+      const isUpcoming = booking.status === 'upcoming' && !isPastBooking(booking.date, booking.time);
+      const isPast = booking.status === 'cancelled' || 
+                     booking.status === 'completed' || 
+                     (booking.status === 'upcoming' && isPastBooking(booking.date, booking.time));
+      
+      return selectedTab === 'upcoming' ? isUpcoming : isPast;
+    })
+    .sort((a, b) => {
+      const dateA = getBookingDateTime(a.date, a.time);
+      const dateB = getBookingDateTime(b.date, b.time);
+      
+      if (selectedTab === 'past') {
+        return dateB.getTime() - dateA.getTime();
+      } else {
+        return dateA.getTime() - dateB.getTime();
+      }
+    });
 
   const isWithin24Hours = (date: string, time: string): boolean => {
     try {
