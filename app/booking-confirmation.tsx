@@ -225,7 +225,7 @@ export default function BookingConfirmationScreen() {
             </View>
             <View style={styles.paymentRow}>
               <Text style={styles.paymentLabel}>Price per hour</Text>
-              <Text style={styles.paymentValue}>${venue?.price || (parseFloat(params.price) / parseInt(params.slotsCount || '1')).toFixed(2)}/hr</Text>
+              <Text style={styles.paymentValue}>${(parseFloat(params.price) / parseInt(params.slotsCount || '1')).toFixed(2)}/hr</Text>
             </View>
             <View style={styles.paymentRow}>
               <Text style={styles.paymentLabel}>Hours booked</Text>
