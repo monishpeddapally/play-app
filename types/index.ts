@@ -40,16 +40,26 @@ export interface Activity {
 export interface Booking {
   id: string;
   userId: string;
+  venueId?: string;
   venueName: string;
   sport: string;
   date: string;
   time: string;
+  slots?: BookingSlot[];
+  totalSlots?: number;
   price: number;
+  originalPrice?: number;
   status: 'upcoming' | 'completed' | 'cancelled';
   paymentIntentId?: string;
-  paymentStatus?: 'pending' | 'succeeded' | 'failed' | 'refunded';
+  paymentStatus?: 'pending' | 'succeeded' | 'failed' | 'refunded' | 'partially_refunded';
   refundId?: string;
   refundAmount?: number;
+}
+
+export interface BookingSlot {
+  slotId: string;
+  time: string;
+  removed?: boolean;
 }
 
 export interface PaymentMethod {
