@@ -1200,7 +1200,7 @@ const styles = StyleSheet.create({
     paddingTop: 24,
   },
   modalScrollContent: {
-    paddingBottom: 40,
+    paddingBottom: 120,
     flexGrow: 1,
   },
   modalSubtitle: {
