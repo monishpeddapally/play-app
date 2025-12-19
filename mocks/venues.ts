@@ -12,6 +12,7 @@ export const venues: Venue[] = [
     distance: '0 mi',
     price: 25,
     rating: 4.8,
+    phone: '+1-425-555-0123',
     image: 'https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?w=800',
     images: [
       'https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?w=800',

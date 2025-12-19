@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   Alert,
   ActivityIndicator,
+  Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Calendar, Clock, CheckCircle, XCircle, DollarSign, AlertCircle } from 'lucide-react-native';
@@ -15,6 +16,7 @@ import { router } from 'expo-router';
 
 import Colors from '@/constants/colors';
 import { useBookings } from '@/providers/BookingsProvider';
+import { venues } from '@/mocks/venues';
 
 export default function BookingsScreen() {
   const [selectedTab, setSelectedTab] = useState<'upcoming' | 'past'>('upcoming');
@@ -28,9 +30,13 @@ export default function BookingsScreen() {
 
   const isWithin24Hours = (date: string, time: string): boolean => {
     try {
+      console.log('Checking if within 24 hours for date:', date, 'time:', time);
+      
       const [day, month, year] = date.split('/');
       const [timeStr] = time.split('-');
       const [hours, minutes] = timeStr.trim().split(':');
+      
+      console.log('Parsed values - day:', day, 'month:', month, 'year:', year, 'hours:', hours, 'minutes:', minutes);
       
       const bookingDate = new Date(
         parseInt(year),
@@ -43,10 +49,16 @@ export default function BookingsScreen() {
       const now = new Date();
       const hoursUntilBooking = (bookingDate.getTime() - now.getTime()) / (1000 * 60 * 60);
       
+      console.log('Booking date:', bookingDate.toISOString());
+      console.log('Current date:', now.toISOString());
+      console.log('Hours until booking:', hoursUntilBooking);
+      console.log('Is within 24 hours?', hoursUntilBooking < 24 && hoursUntilBooking > 0);
+      
       return hoursUntilBooking < 24 && hoursUntilBooking > 0;
     } catch (error) {
       console.error('Error calculating time difference:', error);
-      return false;
+      console.error('Date string:', date, 'Time string:', time);
+      return true;
     }
   };
 
@@ -62,8 +74,29 @@ export default function BookingsScreen() {
     if (booking && isWithin24Hours(booking.date, booking.time)) {
       Alert.alert(
         'Cannot Cancel',
-        'Bookings cannot be cancelled within 24 hours of the start time. Please contact the venue directly for assistance.',
-        [{ text: 'OK' }]
+        'Bookings cannot be cancelled within 24 hours of the start time. Please contact support or the venue for assistance.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Contact Support',
+            onPress: () => {
+              Linking.openURL('mailto:support@venuerental.com?subject=Booking Cancellation Request&body=Booking ID: ' + bookingId);
+            },
+          },
+          {
+            text: 'Contact Venue',
+            onPress: () => {
+              if (booking.venueId) {
+                const venue = venues.find(v => v.id === booking.venueId);
+                if (venue?.phone) {
+                  Linking.openURL('tel:' + venue.phone);
+                } else {
+                  Alert.alert('No Contact', 'Venue contact information not available');
+                }
+              }
+            },
+          },
+        ]
       );
       return;
     }

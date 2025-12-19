@@ -11,6 +11,7 @@ export interface Venue {
   images: string[];
   amenities: string[];
   availableSlots?: TimeSlot[];
+  phone?: string;
   created_at?: string;
 }
 
