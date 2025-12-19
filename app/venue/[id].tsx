@@ -16,6 +16,7 @@ import {
   NativeSyntheticEvent,
   NativeScrollEvent,
   ActivityIndicator,
+  Keyboard,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router, Href } from 'expo-router';
@@ -524,9 +525,14 @@ export default function VenueDetailsScreen() {
                             placeholder="10001"
                             placeholderTextColor="#999999"
                             value={billingZip}
-                            onChangeText={setBillingZip}
+                            onChangeText={(text) => {
+                              setBillingZip(text);
+                              if (text.length === 5) {
+                                Keyboard.dismiss();
+                              }
+                            }}
                             keyboardType="numeric"
-                            maxLength={10}
+                            maxLength={5}
                             autoCorrect={false}
                           />
                         </View>
