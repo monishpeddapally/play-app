@@ -44,6 +44,19 @@ export default function BookingConfirmationScreen() {
 
   const venue = venues.find((v) => v.id === params.venueId);
 
+  const slotsCount = params.slotsCount ? parseInt(params.slotsCount) : 1;
+  const totalPrice = parseFloat(params.price || '0');
+  const pricePerHour = totalPrice / Math.max(1, slotsCount);
+
+  console.log('Booking confirmation params:', {
+    rawSlotsCount: params.slotsCount,
+    parsedSlotsCount: slotsCount,
+    price: params.price,
+    totalPrice,
+    pricePerHour,
+    time: params.time,
+  });
+
   const checkmarkScale = useRef(new Animated.Value(0)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(50)).current;
@@ -216,11 +229,13 @@ export default function BookingConfirmationScreen() {
             </View>
             <View style={styles.paymentRow}>
               <Text style={styles.paymentLabel}>Price per hour</Text>
-              <Text style={styles.paymentValue}>${(parseFloat(params.price || '0') / Math.max(1, parseInt(params.slotsCount || '1'))).toFixed(2)}/hr</Text>
+              <Text style={styles.paymentValue}>${pricePerHour.toFixed(2)}/hr</Text>
             </View>
             <View style={styles.paymentRow}>
               <Text style={styles.paymentLabel}>Hours booked</Text>
-              <Text style={styles.paymentValue}>{parseInt(params.slotsCount || '1')} {parseInt(params.slotsCount || '1') === 1 ? 'hour' : 'hours'}</Text>
+              <Text style={styles.paymentValue}>
+                {slotsCount} {slotsCount === 1 ? 'hour' : 'hours'}
+              </Text>
             </View>
             <View style={styles.paymentDivider} />
             <View style={styles.paymentRowTotal}>
