@@ -82,8 +82,14 @@ export default function VenueDetailsScreen() {
 
     const keyboardDidShowListener = Keyboard.addListener(
       'keyboardDidShow',
-      () => {
-        paymentScrollRef.current?.scrollToEnd({ animated: true });
+      (e) => {
+        setTimeout(() => {
+          const keyboardHeight = e.endCoordinates.height;
+          paymentScrollRef.current?.scrollTo({ 
+            y: Math.max(150, keyboardHeight - 300), 
+            animated: true 
+          });
+        }, 100);
       }
     );
 
@@ -1217,7 +1223,7 @@ const styles = StyleSheet.create({
     paddingTop: 24,
   },
   modalScrollContent: {
-    paddingBottom: 350,
+    paddingBottom: 150,
     flexGrow: 1,
   },
   modalSubtitle: {
