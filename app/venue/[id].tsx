@@ -280,6 +280,28 @@ export default function VenueDetailsScreen() {
     }
   };
 
+  const isSlotInPast = (slotTime: string) => {
+    const today = new Date();
+    if (selectedDate.toDateString() !== today.toDateString()) {
+      return false;
+    }
+
+    const [time, period] = slotTime.split(' ');
+    const [hourStr] = time.split(':');
+    let hour = parseInt(hourStr);
+
+    if (period === 'PM' && hour !== 12) {
+      hour += 12;
+    } else if (period === 'AM' && hour === 12) {
+      hour = 0;
+    }
+
+    const slotDate = new Date();
+    slotDate.setHours(hour, 0, 0, 0);
+
+    return slotDate.getTime() < today.getTime();
+  };
+
   const handlePreviousMonth = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1));
@@ -739,43 +761,48 @@ export default function VenueDetailsScreen() {
             </View>
 
             <View style={styles.slotsGrid}>
-              {venue.availableSlots.map((slot) => (
-                <TouchableOpacity
-                  key={slot.id}
-                  style={[
-                    styles.slotChip,
-                    !slot.available && styles.slotChipDisabled,
-                    selectedSlot === slot.id && styles.slotChipSelected,
-                  ]}
-                  onPress={() => handleSlotSelect(slot.id, slot.available)}
-                  disabled={!slot.available}
-                >
-                  <Clock
-                    color={
-                      !slot.available
-                        ? Colors.light.secondaryText
-                        : selectedSlot === slot.id
-                        ? '#FFFFFF'
-                        : Colors.light.text
-                    }
-                    size={18}
-                  />
-                  <Text
+              {venue.availableSlots.map((slot) => {
+                const isPast = isSlotInPast(slot.time);
+                const isAvailable = slot.available && !isPast;
+                
+                return (
+                  <TouchableOpacity
+                    key={slot.id}
                     style={[
-                      styles.slotText,
-                      !slot.available && styles.slotTextDisabled,
-                      selectedSlot === slot.id && styles.slotTextSelected,
+                      styles.slotChip,
+                      !isAvailable && styles.slotChipDisabled,
+                      selectedSlot === slot.id && styles.slotChipSelected,
                     ]}
+                    onPress={() => handleSlotSelect(slot.id, isAvailable)}
+                    disabled={!isAvailable}
                   >
-                    {slot.time}
-                  </Text>
-                  {!slot.available && (
-                    <View style={styles.bookedBadge}>
-                      <X color="#FF3B30" size={12} />
-                    </View>
-                  )}
-                </TouchableOpacity>
-              ))}
+                    <Clock
+                      color={
+                        !isAvailable
+                          ? Colors.light.secondaryText
+                          : selectedSlot === slot.id
+                          ? '#FFFFFF'
+                          : Colors.light.text
+                      }
+                      size={18}
+                    />
+                    <Text
+                      style={[
+                        styles.slotText,
+                        !isAvailable && styles.slotTextDisabled,
+                        selectedSlot === slot.id && styles.slotTextSelected,
+                      ]}
+                    >
+                      {slot.time}
+                    </Text>
+                    {!isAvailable && (
+                      <View style={styles.bookedBadge}>
+                        <X color="#FF3B30" size={12} />
+                      </View>
+                    )}
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           </View>
 
