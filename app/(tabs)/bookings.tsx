@@ -32,19 +32,59 @@ export default function BookingsScreen() {
     try {
       console.log('Checking if within 24 hours for date:', date, 'time:', time);
       
-      const [day, month, year] = date.split('/');
-      const [timeStr] = time.split('-');
-      const [hours, minutes] = timeStr.trim().split(':');
+      let bookingDate = new Date();
       
-      console.log('Parsed values - day:', day, 'month:', month, 'year:', year, 'hours:', hours, 'minutes:', minutes);
+      if (date.includes('/')) {
+        const [day, month, year] = date.split('/');
+        bookingDate = new Date(
+          parseInt(year),
+          parseInt(month) - 1,
+          parseInt(day)
+        );
+      } else if (date.toLowerCase().includes('today')) {
+        bookingDate = new Date();
+      } else if (date.toLowerCase().includes('tomorrow')) {
+        bookingDate = new Date();
+        bookingDate.setDate(bookingDate.getDate() + 1);
+      } else {
+        const monthMap: { [key: string]: number } = {
+          jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5,
+          jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11
+        };
+        
+        const parts = date.split(',').map(p => p.trim());
+        if (parts.length >= 2) {
+          const datePart = parts[1];
+          const [monthStr, dayStr] = datePart.split(' ');
+          const month = monthMap[monthStr.toLowerCase().substring(0, 3)];
+          const day = parseInt(dayStr);
+          const year = new Date().getFullYear();
+          
+          bookingDate = new Date(year, month, day);
+        }
+      }
       
-      const bookingDate = new Date(
-        parseInt(year),
-        parseInt(month) - 1,
-        parseInt(day),
-        parseInt(hours),
-        parseInt(minutes)
-      );
+      let timeStr = time;
+      if (time.includes('slots:')) {
+        timeStr = time.split('slots:')[1].trim();
+      }
+      
+      const [startTime] = timeStr.split('-').map(t => t.trim());
+      const timeMatch = startTime.match(/(\d+):(\d+)\s*(AM|PM)/i);
+      
+      if (timeMatch) {
+        let hours = parseInt(timeMatch[1]);
+        const minutes = parseInt(timeMatch[2]);
+        const meridiem = timeMatch[3].toUpperCase();
+        
+        if (meridiem === 'PM' && hours !== 12) {
+          hours += 12;
+        } else if (meridiem === 'AM' && hours === 12) {
+          hours = 0;
+        }
+        
+        bookingDate.setHours(hours, minutes, 0, 0);
+      }
       
       const now = new Date();
       const hoursUntilBooking = (bookingDate.getTime() - now.getTime()) / (1000 * 60 * 60);
