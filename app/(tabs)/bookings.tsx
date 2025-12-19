@@ -308,6 +308,7 @@ export default function BookingsScreen() {
                               date: booking.date,
                               time: booking.time,
                               price: booking.price.toString(),
+                              slotsCount: (booking.totalSlots || 1).toString(),
                             },
                           });
                         }}

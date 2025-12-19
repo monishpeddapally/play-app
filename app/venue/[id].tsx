@@ -313,6 +313,7 @@ export default function VenueDetailsScreen() {
         date: formatDisplayDate(selectedDate),
         time: timeRange,
         price: totalPrice,
+        totalSlots: selectedSlots.length,
       });
 
       router.replace({
