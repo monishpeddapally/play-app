@@ -24,6 +24,7 @@ import {
   Home,
   Navigation,
   Users,
+  Award,
 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import Colors from '@/constants/colors';
@@ -278,22 +279,22 @@ export default function BookingConfirmationScreen() {
               <Users color="#FFFFFF" size={24} strokeWidth={2.5} />
             </View>
             <View style={styles.exclusiveAccessTextContainer}>
-              <Text style={styles.exclusiveAccessTitle}>Your Court, Your Time</Text>
-              <Text style={styles.exclusiveAccessSubtitle}>Entire court reserved for you</Text>
+              <Text style={styles.exclusiveAccessTitle}>Full Court - Just For You</Text>
+              <Text style={styles.exclusiveAccessSubtitle}>Private & exclusive access</Text>
             </View>
           </View>
           <View style={styles.exclusiveAccessFeatures}>
             <View style={styles.exclusiveFeatureItem}>
-              <CheckCircle color={Colors.light.primary} size={18} />
-              <Text style={styles.exclusiveFeatureText}>Entire court for your group</Text>
+              <Award color={Colors.light.primary} size={18} />
+              <Text style={styles.exclusiveFeatureText}>No sharing with other groups</Text>
             </View>
             <View style={styles.exclusiveFeatureItem}>
               <CheckCircle color={Colors.light.primary} size={18} />
-              <Text style={styles.exclusiveFeatureText}>No other players on the court</Text>
+              <Text style={styles.exclusiveFeatureText}>Complete privacy for your session</Text>
             </View>
             <View style={styles.exclusiveFeatureItem}>
               <CheckCircle color={Colors.light.primary} size={18} />
-              <Text style={styles.exclusiveFeatureText}>Play without interruption</Text>
+              <Text style={styles.exclusiveFeatureText}>Use the entire space as you wish</Text>
             </View>
           </View>
         </View>

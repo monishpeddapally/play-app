@@ -419,54 +419,6 @@ export default function VenueDetailsScreen() {
             onPress={(e) => e.stopPropagation()}
             style={styles.calendarCard}
           >
-            <View style={styles.quickDateRow}>
-              <TouchableOpacity
-                style={[
-                  styles.quickDateButton,
-                  selectedDate.toDateString() === new Date().toDateString() && styles.quickDateButtonActive,
-                ]}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                  setSelectedDate(new Date());
-                  setSelectedSlots([]);
-                  setTimeout(() => setShowCalendarModal(false), 200);
-                }}
-              >
-                <Text style={[
-                  styles.quickDateButtonText,
-                  selectedDate.toDateString() === new Date().toDateString() && styles.quickDateButtonTextActive,
-                ]}>Today</Text>
-              </TouchableOpacity>
-              
-              <TouchableOpacity
-                style={[
-                  styles.quickDateButton,
-                  (() => {
-                    const tomorrow = new Date();
-                    tomorrow.setDate(tomorrow.getDate() + 1);
-                    return selectedDate.toDateString() === tomorrow.toDateString();
-                  })() && styles.quickDateButtonActive,
-                ]}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                  const tomorrow = new Date();
-                  tomorrow.setDate(tomorrow.getDate() + 1);
-                  setSelectedDate(tomorrow);
-                  setSelectedSlots([]);
-                  setTimeout(() => setShowCalendarModal(false), 200);
-                }}
-              >
-                <Text style={[
-                  styles.quickDateButtonText,
-                  (() => {
-                    const tomorrow = new Date();
-                    tomorrow.setDate(tomorrow.getDate() + 1);
-                    return selectedDate.toDateString() === tomorrow.toDateString();
-                  })() && styles.quickDateButtonTextActive,
-                ]}>Tomorrow</Text>
-              </TouchableOpacity>
-            </View>
-
             <View style={styles.calendarCardHeader}>
               <TouchableOpacity
                 onPress={handlePreviousMonth}
@@ -864,22 +816,22 @@ export default function VenueDetailsScreen() {
           </View>
 
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Available Slots</Text>
-            
-            <TouchableOpacity
-              style={styles.dateSelector}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                setShowCalendarModal(true);
-              }}
-              activeOpacity={0.7}
-            >
-              <View style={styles.dateSelectorContent}>
-                <Calendar color={Colors.light.primary} size={20} />
-                <Text style={styles.dateSelectorText}>{formatDisplayDate(selectedDate)}</Text>
+            <View style={styles.sectionHeader}>
+              <View>
+                <Text style={styles.sectionTitle}>Available Slots</Text>
+                <Text style={styles.sectionSubtitle}>{formatDisplayDate(selectedDate)}</Text>
               </View>
-              <ChevronRight color={Colors.light.secondaryText} size={20} />
-            </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.dateButton}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setShowCalendarModal(true);
+                }}
+              >
+                <Calendar color={Colors.light.primary} size={18} />
+                <Text style={styles.dateButtonText}>Change Date</Text>
+              </TouchableOpacity>
+            </View>
 
             {unavailableCount > 0 && (
               <TouchableOpacity
@@ -1124,11 +1076,21 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: Colors.light.border,
   },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 16,
+  },
   sectionTitle: {
     fontSize: 20,
     fontWeight: '700',
     color: Colors.light.text,
-    marginBottom: 16,
+    marginBottom: 4,
+  },
+  sectionSubtitle: {
+    fontSize: 14,
+    color: Colors.light.secondaryText,
   },
   amenitiesContainer: {
     flexDirection: 'row',
@@ -1151,54 +1113,21 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: Colors.light.text,
   },
-  dateSelector: {
+  dateButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 6,
     backgroundColor: Colors.light.card,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: Colors.light.border,
-    marginBottom: 20,
   },
-  dateSelectorContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  dateSelectorText: {
-    fontSize: 16,
+  dateButtonText: {
+    fontSize: 13,
     fontWeight: '600',
-    color: Colors.light.text,
-  },
-  quickDateRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 16,
-  },
-  quickDateButton: {
-    flex: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 10,
-    backgroundColor: Colors.light.background,
-    borderWidth: 1,
-    borderColor: Colors.light.border,
-    alignItems: 'center',
-  },
-  quickDateButtonActive: {
-    backgroundColor: Colors.light.primary,
-    borderColor: Colors.light.primary,
-  },
-  quickDateButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: Colors.light.text,
-  },
-  quickDateButtonTextActive: {
-    color: '#FFFFFF',
+    color: Colors.light.primary,
   },
   slotsGrid: {
     flexDirection: 'row',
@@ -1696,7 +1625,5 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: Colors.light.secondaryText,
   },
-
-
 
 });
