@@ -833,6 +833,51 @@ export default function VenueDetailsScreen() {
               </TouchableOpacity>
             </View>
 
+            <View style={styles.quickDateButtons}>
+              <TouchableOpacity
+                style={[
+                  styles.quickDateButton,
+                  selectedDate.toDateString() === new Date().toDateString() && styles.quickDateButtonActive,
+                ]}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                  setSelectedDate(new Date());
+                  setSelectedSlots([]);
+                }}
+              >
+                <Text style={[
+                  styles.quickDateButtonText,
+                  selectedDate.toDateString() === new Date().toDateString() && styles.quickDateButtonTextActive,
+                ]}>Today</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.quickDateButton,
+                  (() => {
+                    const tomorrow = new Date();
+                    tomorrow.setDate(tomorrow.getDate() + 1);
+                    return selectedDate.toDateString() === tomorrow.toDateString();
+                  })() && styles.quickDateButtonActive,
+                ]}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                  const tomorrow = new Date();
+                  tomorrow.setDate(tomorrow.getDate() + 1);
+                  setSelectedDate(tomorrow);
+                  setSelectedSlots([]);
+                }}
+              >
+                <Text style={[
+                  styles.quickDateButtonText,
+                  (() => {
+                    const tomorrow = new Date();
+                    tomorrow.setDate(tomorrow.getDate() + 1);
+                    return selectedDate.toDateString() === tomorrow.toDateString();
+                  })() && styles.quickDateButtonTextActive,
+                ]}>Tomorrow</Text>
+              </TouchableOpacity>
+            </View>
+
             {unavailableCount > 0 && (
               <TouchableOpacity
                 style={styles.showUnavailableButton}
@@ -1624,6 +1669,34 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     color: Colors.light.secondaryText,
+  },
+
+  quickDateButtons: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 16,
+  },
+  quickDateButton: {
+    flex: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    backgroundColor: Colors.light.card,
+    borderWidth: 2,
+    borderColor: Colors.light.border,
+    alignItems: 'center',
+  },
+  quickDateButtonActive: {
+    backgroundColor: Colors.light.primary,
+    borderColor: Colors.light.primary,
+  },
+  quickDateButtonText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: Colors.light.text,
+  },
+  quickDateButtonTextActive: {
+    color: '#FFFFFF',
   },
 
 });
