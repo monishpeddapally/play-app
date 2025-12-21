@@ -419,6 +419,54 @@ export default function VenueDetailsScreen() {
             onPress={(e) => e.stopPropagation()}
             style={styles.calendarCard}
           >
+            <View style={styles.quickDateRow}>
+              <TouchableOpacity
+                style={[
+                  styles.quickDateButton,
+                  selectedDate.toDateString() === new Date().toDateString() && styles.quickDateButtonActive,
+                ]}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                  setSelectedDate(new Date());
+                  setSelectedSlots([]);
+                  setTimeout(() => setShowCalendarModal(false), 200);
+                }}
+              >
+                <Text style={[
+                  styles.quickDateButtonText,
+                  selectedDate.toDateString() === new Date().toDateString() && styles.quickDateButtonTextActive,
+                ]}>Today</Text>
+              </TouchableOpacity>
+              
+              <TouchableOpacity
+                style={[
+                  styles.quickDateButton,
+                  (() => {
+                    const tomorrow = new Date();
+                    tomorrow.setDate(tomorrow.getDate() + 1);
+                    return selectedDate.toDateString() === tomorrow.toDateString();
+                  })() && styles.quickDateButtonActive,
+                ]}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                  const tomorrow = new Date();
+                  tomorrow.setDate(tomorrow.getDate() + 1);
+                  setSelectedDate(tomorrow);
+                  setSelectedSlots([]);
+                  setTimeout(() => setShowCalendarModal(false), 200);
+                }}
+              >
+                <Text style={[
+                  styles.quickDateButtonText,
+                  (() => {
+                    const tomorrow = new Date();
+                    tomorrow.setDate(tomorrow.getDate() + 1);
+                    return selectedDate.toDateString() === tomorrow.toDateString();
+                  })() && styles.quickDateButtonTextActive,
+                ]}>Tomorrow</Text>
+              </TouchableOpacity>
+            </View>
+
             <View style={styles.calendarCardHeader}>
               <TouchableOpacity
                 onPress={handlePreviousMonth}
@@ -818,62 +866,20 @@ export default function VenueDetailsScreen() {
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Available Slots</Text>
             
-            <View style={styles.dateSelectionRow}>
-              <TouchableOpacity
-                style={[
-                  styles.dateChip,
-                  selectedDate.toDateString() === new Date().toDateString() && styles.dateChipActive,
-                ]}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                  setSelectedDate(new Date());
-                  setSelectedSlots([]);
-                }}
-              >
-                <Text style={[
-                  styles.dateChipText,
-                  selectedDate.toDateString() === new Date().toDateString() && styles.dateChipTextActive,
-                ]}>Today</Text>
-              </TouchableOpacity>
-              
-              <TouchableOpacity
-                style={[
-                  styles.dateChip,
-                  (() => {
-                    const tomorrow = new Date();
-                    tomorrow.setDate(tomorrow.getDate() + 1);
-                    return selectedDate.toDateString() === tomorrow.toDateString();
-                  })() && styles.dateChipActive,
-                ]}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                  const tomorrow = new Date();
-                  tomorrow.setDate(tomorrow.getDate() + 1);
-                  setSelectedDate(tomorrow);
-                  setSelectedSlots([]);
-                }}
-              >
-                <Text style={[
-                  styles.dateChipText,
-                  (() => {
-                    const tomorrow = new Date();
-                    tomorrow.setDate(tomorrow.getDate() + 1);
-                    return selectedDate.toDateString() === tomorrow.toDateString();
-                  })() && styles.dateChipTextActive,
-                ]}>Tomorrow</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.dateChipCalendar}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  setShowCalendarModal(true);
-                }}
-              >
-                <Calendar color={Colors.light.primary} size={16} />
-                <Text style={styles.dateChipCalendarText}>{formatDisplayDate(selectedDate)}</Text>
-              </TouchableOpacity>
-            </View>
+            <TouchableOpacity
+              style={styles.dateSelector}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                setShowCalendarModal(true);
+              }}
+              activeOpacity={0.7}
+            >
+              <View style={styles.dateSelectorContent}>
+                <Calendar color={Colors.light.primary} size={20} />
+                <Text style={styles.dateSelectorText}>{formatDisplayDate(selectedDate)}</Text>
+              </View>
+              <ChevronRight color={Colors.light.secondaryText} size={20} />
+            </TouchableOpacity>
 
             {unavailableCount > 0 && (
               <TouchableOpacity
@@ -1145,49 +1151,54 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: Colors.light.text,
   },
-  dateSelectionRow: {
+  dateSelector: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    justifyContent: 'space-between',
+    backgroundColor: Colors.light.card,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
     marginBottom: 20,
   },
-  dateChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 20,
-    backgroundColor: Colors.light.card,
-    borderWidth: 1.5,
-    borderColor: Colors.light.border,
+  dateSelectorContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
-  dateChipActive: {
+  dateSelectorText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: Colors.light.text,
+  },
+  quickDateRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 16,
+  },
+  quickDateButton: {
+    flex: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 10,
+    backgroundColor: Colors.light.background,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+    alignItems: 'center',
+  },
+  quickDateButtonActive: {
     backgroundColor: Colors.light.primary,
     borderColor: Colors.light.primary,
   },
-  dateChipText: {
+  quickDateButtonText: {
     fontSize: 14,
     fontWeight: '600',
     color: Colors.light.text,
   },
-  dateChipTextActive: {
+  quickDateButtonTextActive: {
     color: '#FFFFFF',
-  },
-  dateChipCalendar: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 20,
-    backgroundColor: Colors.light.card,
-    borderWidth: 1.5,
-    borderColor: Colors.light.primary + '40',
-  },
-  dateChipCalendarText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: Colors.light.text,
-    flex: 1,
   },
   slotsGrid: {
     flexDirection: 'row',
