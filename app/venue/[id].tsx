@@ -816,28 +816,13 @@ export default function VenueDetailsScreen() {
           </View>
 
           <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <View>
-                <Text style={styles.sectionTitle}>Available Slots</Text>
-                <Text style={styles.sectionSubtitle}>{formatDisplayDate(selectedDate)}</Text>
-              </View>
-              <TouchableOpacity
-                style={styles.dateButton}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  setShowCalendarModal(true);
-                }}
-              >
-                <Calendar color={Colors.light.primary} size={18} />
-                <Text style={styles.dateButtonText}>Change Date</Text>
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.quickDateButtons}>
+            <Text style={styles.sectionTitle}>Available Slots</Text>
+            
+            <View style={styles.dateSelectionRow}>
               <TouchableOpacity
                 style={[
-                  styles.quickDateButton,
-                  selectedDate.toDateString() === new Date().toDateString() && styles.quickDateButtonActive,
+                  styles.dateChip,
+                  selectedDate.toDateString() === new Date().toDateString() && styles.dateChipActive,
                 ]}
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -846,18 +831,19 @@ export default function VenueDetailsScreen() {
                 }}
               >
                 <Text style={[
-                  styles.quickDateButtonText,
-                  selectedDate.toDateString() === new Date().toDateString() && styles.quickDateButtonTextActive,
+                  styles.dateChipText,
+                  selectedDate.toDateString() === new Date().toDateString() && styles.dateChipTextActive,
                 ]}>Today</Text>
               </TouchableOpacity>
+              
               <TouchableOpacity
                 style={[
-                  styles.quickDateButton,
+                  styles.dateChip,
                   (() => {
                     const tomorrow = new Date();
                     tomorrow.setDate(tomorrow.getDate() + 1);
                     return selectedDate.toDateString() === tomorrow.toDateString();
-                  })() && styles.quickDateButtonActive,
+                  })() && styles.dateChipActive,
                 ]}
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -868,13 +854,24 @@ export default function VenueDetailsScreen() {
                 }}
               >
                 <Text style={[
-                  styles.quickDateButtonText,
+                  styles.dateChipText,
                   (() => {
                     const tomorrow = new Date();
                     tomorrow.setDate(tomorrow.getDate() + 1);
                     return selectedDate.toDateString() === tomorrow.toDateString();
-                  })() && styles.quickDateButtonTextActive,
+                  })() && styles.dateChipTextActive,
                 ]}>Tomorrow</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.dateChipCalendar}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setShowCalendarModal(true);
+                }}
+              >
+                <Calendar color={Colors.light.primary} size={16} />
+                <Text style={styles.dateChipCalendarText}>{formatDisplayDate(selectedDate)}</Text>
               </TouchableOpacity>
             </View>
 
@@ -1121,21 +1118,11 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: Colors.light.border,
   },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 16,
-  },
   sectionTitle: {
     fontSize: 20,
     fontWeight: '700',
     color: Colors.light.text,
-    marginBottom: 4,
-  },
-  sectionSubtitle: {
-    fontSize: 14,
-    color: Colors.light.secondaryText,
+    marginBottom: 16,
   },
   amenitiesContainer: {
     flexDirection: 'row',
@@ -1158,21 +1145,49 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: Colors.light.text,
   },
-  dateButton: {
+  dateSelectionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
+    marginBottom: 20,
+  },
+  dateChip: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 20,
     backgroundColor: Colors.light.card,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: Colors.light.border,
   },
-  dateButtonText: {
-    fontSize: 13,
+  dateChipActive: {
+    backgroundColor: Colors.light.primary,
+    borderColor: Colors.light.primary,
+  },
+  dateChipText: {
+    fontSize: 14,
     fontWeight: '600',
-    color: Colors.light.primary,
+    color: Colors.light.text,
+  },
+  dateChipTextActive: {
+    color: '#FFFFFF',
+  },
+  dateChipCalendar: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 20,
+    backgroundColor: Colors.light.card,
+    borderWidth: 1.5,
+    borderColor: Colors.light.primary + '40',
+  },
+  dateChipCalendarText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.light.text,
+    flex: 1,
   },
   slotsGrid: {
     flexDirection: 'row',
@@ -1671,33 +1686,6 @@ const styles = StyleSheet.create({
     color: Colors.light.secondaryText,
   },
 
-  quickDateButtons: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 20,
-  },
-  quickDateButton: {
-    flex: 1,
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    backgroundColor: Colors.light.background,
-    borderWidth: 1.5,
-    borderColor: Colors.light.primary + '40',
-    alignItems: 'center',
-  },
-  quickDateButtonActive: {
-    backgroundColor: Colors.light.primary + '15',
-    borderColor: Colors.light.primary,
-  },
-  quickDateButtonText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: Colors.light.secondaryText,
-    letterSpacing: 0.2,
-  },
-  quickDateButtonTextActive: {
-    color: Colors.light.primary,
-  },
+
 
 });
