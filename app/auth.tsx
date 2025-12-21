@@ -127,13 +127,15 @@ export default function AuthScreen() {
                       value={phoneNumber}
                       onChangeText={(text) => {
                         const cleaned = text.replace(/\D/g, '');
-                        setPhoneNumber(formatPhoneNumber(cleaned));
+                        const formattedNumber = formatPhoneNumber(cleaned);
+                        if (formattedNumber.replace(/\D/g, '').length <= 10) {
+                          setPhoneNumber(formattedNumber);
+                        }
                       }}
                       placeholder="(555) 123-4567"
                       placeholderTextColor={Colors.light.secondaryText}
                       keyboardType="phone-pad"
                       autoComplete="tel"
-                      maxLength={14}
                     />
                   </View>
                 </View>
