@@ -11,9 +11,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   User,
-  Settings,
-  Bell,
-  CreditCard,
   HelpCircle,
   Star,
   ChevronRight,
@@ -98,33 +95,6 @@ export default function ProfileScreen() {
       },
       authRequired: true,
       venueOwnerOnly: true,
-    },
-    {
-      icon: Settings,
-      label: 'Settings',
-      subtitle: 'App preferences',
-      action: () => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        Alert.alert('Settings', 'Configure your app preferences, notifications, and privacy settings here.');
-      },
-    },
-    {
-      icon: Bell,
-      label: 'Notifications',
-      subtitle: 'Manage alerts',
-      action: () => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        Alert.alert('Notifications', 'Manage your notification preferences for bookings and updates.');
-      },
-    },
-    {
-      icon: CreditCard,
-      label: 'Payment Methods',
-      subtitle: 'Managed via PayPal',
-      action: () => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        Alert.alert('PayPal', 'Your payment methods are managed through your PayPal account.');
-      },
     },
     {
       icon: Star,

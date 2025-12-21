@@ -25,7 +25,11 @@ export default function AuthScreen() {
   const { signInWithPhone, verifyOtp, isAuthenticating } = useUser();
 
   const formatPhoneNumber = (text: string) => {
-    const cleaned = text.replace(/\D/g, '');
+    let cleaned = text.replace(/\D/g, '');
+    
+    if (cleaned.startsWith('1') && cleaned.length === 11) {
+      cleaned = cleaned.slice(1);
+    }
     
     if (cleaned.length <= 3) {
       return cleaned;
