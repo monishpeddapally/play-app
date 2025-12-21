@@ -1678,9 +1678,9 @@ const styles = StyleSheet.create({
   },
   quickDateButton: {
     flex: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-    borderRadius: 20,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: 12,
     backgroundColor: Colors.light.background,
     borderWidth: 1.5,
     borderColor: Colors.light.primary + '40',
@@ -1691,8 +1691,8 @@ const styles = StyleSheet.create({
     borderColor: Colors.light.primary,
   },
   quickDateButtonText: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 13,
+    fontWeight: '600',
     color: Colors.light.secondaryText,
     letterSpacing: 0.2,
   },
