@@ -279,8 +279,8 @@ export default function BookingConfirmationScreen() {
               <Users color="#FFFFFF" size={24} strokeWidth={2.5} />
             </View>
             <View style={styles.exclusiveAccessTextContainer}>
-              <Text style={styles.exclusiveAccessTitle}>Full Court - Just For You</Text>
-              <Text style={styles.exclusiveAccessSubtitle}>Private & exclusive access</Text>
+              <Text style={styles.exclusiveAccessTitle}>Whole Court Booked</Text>
+              <Text style={styles.exclusiveAccessSubtitle}>No sharing required</Text>
             </View>
           </View>
           <View style={styles.exclusiveAccessFeatures}>
