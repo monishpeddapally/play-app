@@ -53,11 +53,28 @@ export const [BookingsProvider, useBookings] = createContextHook(() => {
         throw new Error('User must be authenticated');
       }
 
+      console.log('BookingsProvider: Creating booking via API:', booking);
+      
+      const savedBooking = await trpcVanilla.bookings.createBooking.mutate({
+        venue_id: booking.venueId || 'unknown',
+        venueName: booking.venueName,
+        sport: booking.sport,
+        date: booking.date,
+        time: booking.time,
+        price: booking.price,
+        totalSlots: booking.totalSlots || 1,
+        paymentIntentId: booking.paymentIntentId,
+      });
+
+      console.log('BookingsProvider: Booking saved to database:', savedBooking);
+
       const newBooking: Booking = {
         ...booking,
-        id: `booking_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-        userId: user.id,
+        id: savedBooking.id,
+        userId: savedBooking.userId,
         status: 'upcoming' as const,
+        paymentIntentId: savedBooking.paymentIntentId,
+        paymentStatus: 'succeeded',
       };
       
       const updatedBookings = [...bookings, newBooking];

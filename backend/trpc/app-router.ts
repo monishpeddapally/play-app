@@ -16,6 +16,8 @@ import { createSlotRoute } from "./routes/slots/create-slot";
 import { bulkCreateSlotsRoute } from "./routes/slots/bulk-create-slots";
 import { updateSlotRoute } from "./routes/slots/update-slot";
 import { deleteSlotRoute } from "./routes/slots/delete-slot";
+import { createBookingProcedure } from "./routes/bookings/create-booking";
+import { getMyBookingsProcedure } from "./routes/bookings/get-my-bookings";
 
 export const appRouter = createTRPCRouter({
   example: createTRPCRouter({
@@ -44,6 +46,10 @@ export const appRouter = createTRPCRouter({
     bulkCreateSlots: bulkCreateSlotsRoute,
     updateSlot: updateSlotRoute,
     deleteSlot: deleteSlotRoute,
+  }),
+  bookings: createTRPCRouter({
+    createBooking: createBookingProcedure,
+    getMyBookings: getMyBookingsProcedure,
   }),
 });
 

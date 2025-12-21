@@ -308,6 +308,7 @@ export default function VenueDetailsScreen() {
         : `${slots.length} slots: ${slots[0].time} - ${getEndTime(slots[slots.length - 1].time)}`;
 
       const newBooking = await addBooking({
+        venueId: venue.id,
         venueName: venue.name,
         sport: venue.sport,
         date: formatDisplayDate(selectedDate),
