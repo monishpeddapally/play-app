@@ -23,8 +23,6 @@ import {
   ArrowRight,
   Home,
   Navigation,
-  Users,
-  Award,
 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import Colors from '@/constants/colors';
@@ -46,27 +44,17 @@ export default function BookingConfirmationScreen() {
 
   const venue = venues.find((v) => v.id === params.venueId);
 
-  const rawSlotsCount = Array.isArray(params.slotsCount) 
-    ? params.slotsCount[0] 
-    : params.slotsCount;
-  
-  const slotsCount = rawSlotsCount && !isNaN(Number(rawSlotsCount)) 
-    ? parseInt(rawSlotsCount, 10) 
-    : 1;
-  
+  const slotsCount = params.slotsCount ? parseInt(params.slotsCount) : 1;
   const totalPrice = parseFloat(params.price || '0');
   const pricePerHour = totalPrice / Math.max(1, slotsCount);
 
   console.log('Booking confirmation params:', {
-    rawSlotsCount,
-    rawType: typeof params.slotsCount,
-    isArray: Array.isArray(params.slotsCount),
+    rawSlotsCount: params.slotsCount,
     parsedSlotsCount: slotsCount,
     price: params.price,
     totalPrice,
     pricePerHour,
     time: params.time,
-    allParams: JSON.stringify(params),
   });
 
   const checkmarkScale = useRef(new Animated.Value(0)).current;
@@ -272,32 +260,6 @@ export default function BookingConfirmationScreen() {
             </View>
           </View>
         )}
-
-        <View style={styles.exclusiveAccessCard}>
-          <View style={styles.exclusiveAccessHeader}>
-            <View style={styles.exclusiveAccessIconContainer}>
-              <Users color="#FFFFFF" size={24} strokeWidth={2.5} />
-            </View>
-            <View style={styles.exclusiveAccessTextContainer}>
-              <Text style={styles.exclusiveAccessTitle}>Whole Court Booked</Text>
-              <Text style={styles.exclusiveAccessSubtitle}>No sharing required</Text>
-            </View>
-          </View>
-          <View style={styles.exclusiveAccessFeatures}>
-            <View style={styles.exclusiveFeatureItem}>
-              <Award color={Colors.light.primary} size={18} />
-              <Text style={styles.exclusiveFeatureText}>No sharing with other groups</Text>
-            </View>
-            <View style={styles.exclusiveFeatureItem}>
-              <CheckCircle color={Colors.light.primary} size={18} />
-              <Text style={styles.exclusiveFeatureText}>Complete privacy for your session</Text>
-            </View>
-            <View style={styles.exclusiveFeatureItem}>
-              <CheckCircle color={Colors.light.primary} size={18} />
-              <Text style={styles.exclusiveFeatureText}>Use the entire space as you wish</Text>
-            </View>
-          </View>
-        </View>
 
         <View style={styles.infoCard}>
           <Text style={styles.infoTitle}>Important Information</Text>
@@ -620,63 +582,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '500',
     color: Colors.light.text,
-  },
-  exclusiveAccessCard: {
-    backgroundColor: Colors.light.primary,
-    borderRadius: 20,
-    padding: 20,
-    marginBottom: 16,
-    shadowColor: Colors.light.primary,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    elevation: 8,
-  },
-  exclusiveAccessHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 20,
-    gap: 14,
-  },
-  exclusiveAccessIconContainer: {
-    width: 52,
-    height: 52,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  exclusiveAccessTextContainer: {
-    flex: 1,
-  },
-  exclusiveAccessTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    marginBottom: 4,
-  },
-  exclusiveAccessSubtitle: {
-    fontSize: 14,
-    color: 'rgba(255, 255, 255, 0.85)',
-    fontWeight: '500',
-  },
-  exclusiveAccessFeatures: {
-    gap: 12,
-  },
-  exclusiveFeatureItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 12,
-    gap: 10,
-  },
-  exclusiveFeatureText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#FFFFFF',
-    flex: 1,
   },
   infoCard: {
     backgroundColor: Colors.light.card,
