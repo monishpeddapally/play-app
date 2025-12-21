@@ -1673,30 +1673,31 @@ const styles = StyleSheet.create({
 
   quickDateButtons: {
     flexDirection: 'row',
-    gap: 10,
-    marginBottom: 16,
+    gap: 8,
+    marginBottom: 20,
   },
   quickDateButton: {
     flex: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    backgroundColor: Colors.light.card,
-    borderWidth: 2,
-    borderColor: Colors.light.border,
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    borderRadius: 20,
+    backgroundColor: Colors.light.background,
+    borderWidth: 1.5,
+    borderColor: Colors.light.primary + '40',
     alignItems: 'center',
   },
   quickDateButtonActive: {
-    backgroundColor: Colors.light.primary,
+    backgroundColor: Colors.light.primary + '15',
     borderColor: Colors.light.primary,
   },
   quickDateButtonText: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '700',
-    color: Colors.light.text,
+    color: Colors.light.secondaryText,
+    letterSpacing: 0.2,
   },
   quickDateButtonTextActive: {
-    color: '#FFFFFF',
+    color: Colors.light.primary,
   },
 
 });
