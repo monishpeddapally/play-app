@@ -12,12 +12,39 @@ import { router, Href } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 
 import Colors from '@/constants/colors';
-import { venues } from '@/mocks/venues';
+import { trpc } from '@/lib/trpc';
 
 export default function ExploreScreen() {
-  const venue = venues[0];
+  const venuesQuery = trpc.venues.getAllVenues.useQuery();
+  const venue = venuesQuery.data?.[0];
 
-  const availableSlots = venue.availableSlots?.filter(slot => slot.available).length || 0;
+  const today = new Date().toISOString().split('T')[0];
+  const slotsQuery = trpc.slots.getSlots.useQuery(
+    { venueId: venue?.id || '', date: today },
+    { enabled: !!venue?.id }
+  );
+
+  const availableSlots = slotsQuery.data?.filter(slot => slot.available).length || 0;
+
+  if (venuesQuery.isLoading) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <View style={styles.loadingContainer}>
+          <Text style={styles.loadingText}>Loading venues...</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (!venue) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <View style={styles.loadingContainer}>
+          <Text style={styles.emptyText}>No venues available</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -184,5 +211,20 @@ const styles = StyleSheet.create({
   },
   bottomSpacing: {
     height: 120,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+  },
+  loadingText: {
+    fontSize: 16,
+    color: Colors.light.secondaryText,
+  },
+  emptyText: {
+    fontSize: 16,
+    color: Colors.light.secondaryText,
+    textAlign: 'center',
   },
 });

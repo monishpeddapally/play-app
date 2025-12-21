@@ -39,7 +39,6 @@ import {
 import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import Colors from '@/constants/colors';
-import { venues } from '@/mocks/venues';
 import { useBookings } from '@/providers/BookingsProvider';
 import { useUser } from '@/providers/UserProvider';
 import { trpc } from '@/lib/trpc';
@@ -47,7 +46,8 @@ import { useStripe, CardField } from '@/lib/stripe';
 
 export default function VenueDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const venue = venues.find((v) => v.id === id);
+  const venueQuery = trpc.venues.getVenue.useQuery({ venueId: id || '' }, { enabled: !!id });
+  const venue = venueQuery.data;
   const { addBooking } = useBookings();
   const { isSignedIn } = useUser();
   const { confirmPayment } = useStripe();
@@ -62,6 +62,14 @@ export default function VenueDetailsScreen() {
 
   const [selectedSlots, setSelectedSlots] = useState<string[]>([]);
   const [selectedDate, setSelectedDate] = useState(new Date());
+  
+  const slotsQuery = trpc.slots.getSlots.useQuery(
+    { 
+      venueId: id || '', 
+      date: selectedDate.toISOString().split('T')[0] 
+    },
+    { enabled: !!id }
+  );
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showCalendarModal, setShowCalendarModal] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(new Date());
@@ -142,21 +150,32 @@ export default function VenueDetailsScreen() {
   }, [selectedDate]);
 
   const availableSlots = useMemo(() => {
-    if (!venue || !venue.availableSlots) return [];
-    return venue.availableSlots.filter((slot) => {
+    if (!slotsQuery.data) return [];
+    return slotsQuery.data.filter((slot) => {
       const isPast = isSlotInPast(slot.time);
       const isAvailable = slot.available && !isPast;
       return showUnavailable || isAvailable;
     });
-  }, [venue, showUnavailable, isSlotInPast]);
+  }, [slotsQuery.data, showUnavailable, isSlotInPast]);
 
   const unavailableCount = useMemo(() => {
-    if (!venue || !venue.availableSlots) return 0;
-    return venue.availableSlots.filter((slot) => {
+    if (!slotsQuery.data) return 0;
+    return slotsQuery.data.filter((slot) => {
       const isPast = isSlotInPast(slot.time);
       return !slot.available || isPast;
     }).length;
-  }, [venue, isSlotInPast]);
+  }, [slotsQuery.data, isSlotInPast]);
+
+  if (venueQuery.isLoading || slotsQuery.isLoading) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={Colors.light.primary} />
+          <Text style={styles.loadingText}>Loading venue details...</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   if (!venue) {
     return (
@@ -221,7 +240,7 @@ export default function VenueDetailsScreen() {
 
     try {
       console.log('[Payment] Starting payment flow...');
-      const slots = venue.availableSlots?.filter((s) => selectedSlots.includes(s.id));
+      const slots = slotsQuery.data?.filter((s) => selectedSlots.includes(s.id));
       if (!slots || slots.length === 0) throw new Error('Slots not found');
 
       const totalAmount = venue.price * selectedSlots.length;
@@ -297,7 +316,7 @@ export default function VenueDetailsScreen() {
   };
 
   const completeBooking = async () => {
-    const slots = venue.availableSlots?.filter((s) => selectedSlots.includes(s.id));
+    const slots = slotsQuery.data?.filter((s) => selectedSlots.includes(s.id));
     if (!slots || slots.length === 0) return;
 
     setIsBookingLoading(true);
@@ -761,7 +780,7 @@ export default function VenueDetailsScreen() {
             )}
           />
           <View style={styles.dotsContainer}>
-            {venue.images.map((_, index) => (
+            {venue.images.map((_: string, index: number) => (
               <View
                 key={index}
                 style={[
@@ -795,7 +814,7 @@ export default function VenueDetailsScreen() {
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Amenities</Text>
             <View style={styles.amenitiesContainer}>
-              {venue.amenities.map((amenity, index) => (
+              {venue.amenities.map((amenity: string, index: number) => (
                 <View key={index} style={styles.amenityChip}>
                   <CheckCircle color={Colors.light.primary} size={16} />
                   <Text style={styles.amenityText}>{amenity}</Text>
@@ -1188,6 +1207,17 @@ const styles = StyleSheet.create({
     color: Colors.light.secondaryText,
     textAlign: 'center',
     marginTop: 40,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    gap: 12,
+  },
+  loadingText: {
+    fontSize: 16,
+    color: Colors.light.secondaryText,
   },
   bottomSpacing: {
     height: 20,
