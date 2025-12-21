@@ -27,12 +27,19 @@ import * as Haptics from 'expo-haptics';
 
 import Colors from '@/constants/colors';
 import { useUser } from '@/providers/UserProvider';
+import { trpc } from '@/lib/trpc';
 
 import { validateEmail, EmailValidationResult } from '@/utils/emailValidation';
 import { router, Href } from 'expo-router';
 
 export default function ProfileScreen() {
   const { user, isGuest, signOut, updateProfile } = useUser();
+  
+  const myVenuesQuery = trpc.venues.getMyVenues.useQuery(undefined, {
+    enabled: !isGuest && !!user,
+  });
+  
+  const isVenueOwner = !isGuest && (myVenuesQuery.data?.length ?? 0) > 0;
   
   const [isEditing, setIsEditing] = useState(false);
   const [name, setName] = useState(user?.name || '');
@@ -90,6 +97,7 @@ export default function ProfileScreen() {
         router.push('/manage-venues' as Href);
       },
       authRequired: true,
+      venueOwnerOnly: true,
     },
     {
       icon: Settings,
@@ -278,6 +286,7 @@ export default function ProfileScreen() {
           {menuItems.map((item, index) => {
             const IconComponent = item.icon;
             if (item.authRequired && isGuest) return null;
+            if (item.venueOwnerOnly && !isVenueOwner) return null;
             return (
               <TouchableOpacity
                 key={index}
