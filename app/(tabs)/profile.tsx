@@ -21,6 +21,7 @@ import {
   Target,
   Award,
   CalendarCheck,
+  Building2,
 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 
@@ -79,6 +80,16 @@ export default function ProfileScreen() {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         router.push('/(tabs)/bookings' as Href);
       },
+    },
+    {
+      icon: Building2,
+      label: 'Manage Venues',
+      subtitle: 'Control slot availability',
+      action: () => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        router.push('/manage-venues' as Href);
+      },
+      authRequired: true,
     },
     {
       icon: Settings,
@@ -266,6 +277,7 @@ export default function ProfileScreen() {
           <Text style={styles.sectionTitle}>Account</Text>
           {menuItems.map((item, index) => {
             const IconComponent = item.icon;
+            if (item.authRequired && isGuest) return null;
             return (
               <TouchableOpacity
                 key={index}
