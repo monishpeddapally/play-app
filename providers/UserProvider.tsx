@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import createContextHook from '@nkzw/create-context-hook';
-import { registerUser, loginUser, signInWithGoogle, signInWithApple, signInWithPhoneNumber, verifyPhoneOtp } from '@/lib/auth';
+import { signInWithGoogle, signInWithApple, signInWithPhoneNumber, verifyPhoneOtp } from '@/lib/auth';
 import { getUser, updateUser as dbUpdateUser } from '@/backend/db';
+import { trpcVanilla as trpc } from '@/lib/trpc';
 
 export interface UserProfile {
   id: string;
@@ -74,21 +75,22 @@ export const [UserProvider, useUser] = createContextHook(() => {
     setIsAuthenticating(true);
     try {
       console.log('Signing in with email:', email);
-      const authUser = await loginUser(email, password);
-      console.log('Sign in successful, user ID:', authUser.id);
+      const result = await trpc.auth.login.mutate({ email, password });
+      console.log('Sign in successful, user ID:', result.user.id);
       
       const userProfile: UserProfile = {
-        id: authUser.id,
-        name: authUser.name,
-        email: authUser.email,
-        role: authUser.role,
-        stats: authUser.stats,
+        id: result.user.id,
+        name: result.user.name,
+        email: result.user.email,
+        role: result.user.role,
+        stats: result.user.stats,
       };
       
       setUser(userProfile);
       setIsGuest(false);
       await AsyncStorage.setItem('user', JSON.stringify(userProfile));
       await AsyncStorage.setItem('isAuthenticated', 'true');
+      await AsyncStorage.setItem('authToken', result.token);
     } catch (error: any) {
       console.error('Sign in error:', error.message);
       throw error;
@@ -103,21 +105,22 @@ export const [UserProvider, useUser] = createContextHook(() => {
     
     try {
       console.log('Creating user account...');
-      const authUser = await registerUser(name, email, password);
-      console.log('User account created with ID:', authUser.id);
+      const result = await trpc.auth.register.mutate({ name, email, password });
+      console.log('User account created with ID:', result.user.id);
       
       const userProfile: UserProfile = {
-        id: authUser.id,
-        name: authUser.name,
-        email: authUser.email,
-        role: authUser.role,
-        stats: authUser.stats,
+        id: result.user.id,
+        name: result.user.name,
+        email: result.user.email,
+        role: result.user.role,
+        stats: result.user.stats,
       };
       
       setUser(userProfile);
       setIsGuest(false);
       await AsyncStorage.setItem('user', JSON.stringify(userProfile));
       await AsyncStorage.setItem('isAuthenticated', 'true');
+      await AsyncStorage.setItem('authToken', result.token);
       console.log('User profile saved successfully!');
     } catch (error: any) {
       console.error('Sign up error:', error.message);
@@ -139,6 +142,7 @@ export const [UserProvider, useUser] = createContextHook(() => {
       console.log('Signing out...');
       await AsyncStorage.removeItem('user');
       await AsyncStorage.removeItem('isAuthenticated');
+      await AsyncStorage.removeItem('authToken');
       setUser(null);
       setIsGuest(true);
       console.log('Sign out successful');
