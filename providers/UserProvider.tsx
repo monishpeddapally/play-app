@@ -8,6 +8,7 @@ export interface UserProfile {
   id: string;
   name: string;
   email: string;
+  role?: string;
   stats: {
     games: number;
     hours: number;
@@ -47,6 +48,7 @@ export const [UserProvider, useUser] = createContextHook(() => {
                 id: freshUser.id,
                 name: freshUser.name,
                 email: freshUser.email,
+                role: freshUser.role,
                 stats: freshUser.stats || { games: 0, hours: 0, level: 'Beginner' },
               };
               setUser(profile);
@@ -79,6 +81,7 @@ export const [UserProvider, useUser] = createContextHook(() => {
         id: authUser.id,
         name: authUser.name,
         email: authUser.email,
+        role: authUser.role,
         stats: authUser.stats,
       };
       
@@ -107,6 +110,7 @@ export const [UserProvider, useUser] = createContextHook(() => {
         id: authUser.id,
         name: authUser.name,
         email: authUser.email,
+        role: authUser.role,
         stats: authUser.stats,
       };
       
@@ -158,6 +162,7 @@ export const [UserProvider, useUser] = createContextHook(() => {
         id: authUser.id,
         name: authUser.name,
         email: authUser.email,
+        role: authUser.role,
         stats: authUser.stats,
       };
       
@@ -198,6 +203,7 @@ export const [UserProvider, useUser] = createContextHook(() => {
         id: authUser.id,
         name: authUser.name,
         email: authUser.email,
+        role: authUser.role,
         stats: authUser.stats,
       };
       

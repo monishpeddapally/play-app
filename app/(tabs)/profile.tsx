@@ -36,7 +36,8 @@ export default function ProfileScreen() {
     enabled: !isGuest && !!user,
   });
   
-  const isVenueOwner = !isGuest && (myVenuesQuery.data?.length ?? 0) > 0;
+  const isSuperAdmin = !isGuest && user?.role === 'super_admin';
+  const isVenueOwner = !isGuest && ((myVenuesQuery.data?.length ?? 0) > 0 || isSuperAdmin);
   
   const [isEditing, setIsEditing] = useState(false);
   const [name, setName] = useState(user?.name || '');

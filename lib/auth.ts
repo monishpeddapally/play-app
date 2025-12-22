@@ -18,6 +18,7 @@ export interface AuthUser {
   id: string;
   name: string;
   email: string;
+  role?: string;
   stats: {
     games: number;
     hours: number;
@@ -62,6 +63,7 @@ export async function registerUser(name: string, email: string, password: string
     id: user.id,
     name: user.name,
     email: user.email,
+    role: user.role,
     stats: user.stats,
   };
 }
@@ -85,6 +87,7 @@ export async function loginUser(email: string, password: string): Promise<AuthUs
     id: user.id,
     name: user.name,
     email: user.email,
+    role: user.role,
     stats: user.stats,
   };
 }
@@ -288,6 +291,7 @@ async function getOrCreateOAuthUser(supabaseUser: any): Promise<AuthUser> {
     id: user.id,
     name: user.name,
     email: user.email,
+    role: user.role,
     stats: user.stats || { games: 0, hours: 0, level: 'Beginner' },
   };
 }
