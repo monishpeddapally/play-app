@@ -45,13 +45,8 @@
       ],
       "expo-font",
       "expo-web-browser",
-      [
-        "@stripe/stripe-react-native",
-        {
-          "merchantIdentifier": "string | string[]",
-          "enableGooglePay": "boolean"
-        }
-      ]
+      "@stripe/stripe-react-native"
+
     ],
     "experiments": {
       "typedRoutes": true
