@@ -45,6 +45,7 @@ export const [UserProvider, useUser] = createContextHook(() => {
         getUser(userData.id)
           .then((freshUser) => {
             if (freshUser) {
+              console.log('Refreshed user from DB, role:', freshUser.role);
               const profile: UserProfile = {
                 id: freshUser.id,
                 name: freshUser.name,
@@ -52,8 +53,12 @@ export const [UserProvider, useUser] = createContextHook(() => {
                 role: freshUser.role,
                 stats: freshUser.stats || { games: 0, hours: 0, level: 'Beginner' },
               };
-              setUser(profile);
-              AsyncStorage.setItem('user', JSON.stringify(profile)).catch(console.error);
+              // Only update if there are actual changes (especially role)
+              if (userData.role !== freshUser.role || userData.name !== freshUser.name || userData.email !== freshUser.email) {
+                console.log('User data changed, updating local state. Old role:', userData.role, 'New role:', freshUser.role);
+                setUser(profile);
+                AsyncStorage.setItem('user', JSON.stringify(profile)).catch(console.error);
+              }
             }
           })
           .catch((error) => {

@@ -29,10 +29,16 @@ import { trpc } from '@/lib/trpc';
 import { validateEmail, EmailValidationResult } from '@/utils/emailValidation';
 import { router, Href } from 'expo-router';
 
+function checkIsSuperAdmin(role?: string): boolean {
+  if (!role) return false;
+  const normalizedRole = role.trim().toLowerCase();
+  return normalizedRole === 'super_admin' || normalizedRole === 'superadmin' || normalizedRole === 'admin';
+}
+
 export default function ProfileScreen() {
   const { user, isGuest, signOut, updateProfile } = useUser();
   
-  const isSuperAdmin = !isGuest && user?.role === 'super_admin';
+  const isSuperAdmin = !isGuest && checkIsSuperAdmin(user?.role);
   
   const myVenuesQuery = trpc.venues.getMyVenues.useQuery(undefined, {
     enabled: !isGuest && !!user,

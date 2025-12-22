@@ -27,7 +27,14 @@ import {
 import * as Haptics from 'expo-haptics';
 import Colors from '@/constants/colors';
 import { trpc } from '@/lib/trpc';
+import { useUser } from '@/providers/UserProvider';
 import { TimeSlot } from '@/types';
+
+function checkIsSuperAdmin(role?: string): boolean {
+  if (!role) return false;
+  const normalizedRole = role.trim().toLowerCase();
+  return normalizedRole === 'super_admin' || normalizedRole === 'superadmin' || normalizedRole === 'admin';
+}
 
 const SAMPLE_TIMES = [
   '6:00 AM', '7:00 AM', '8:00 AM', '9:00 AM', '10:00 AM', '11:00 AM',
@@ -36,6 +43,8 @@ const SAMPLE_TIMES = [
 ];
 
 export default function ManageVenuesScreen() {
+  const { user } = useUser();
+  const isSuperAdmin = checkIsSuperAdmin(user?.role);
   const [selectedVenue, setSelectedVenue] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
   const [showBulkAddModal, setShowBulkAddModal] = useState(false);
@@ -45,9 +54,13 @@ export default function ManageVenuesScreen() {
   const [selectedSlots, setSelectedSlots] = useState<string[]>([]);
   const [showBulkActions, setShowBulkActions] = useState(false);
 
-  const venuesQuery = trpc.venues.getMyVenues.useQuery(undefined, {
-    staleTime: 1000 * 60 * 5,
-  });
+  const venuesQuery = isSuperAdmin 
+    ? trpc.venues.getAllVenues.useQuery(undefined, {
+        staleTime: 1000 * 60 * 5,
+      })
+    : trpc.venues.getMyVenues.useQuery(undefined, {
+        staleTime: 1000 * 60 * 5,
+      });
   const slotsQuery = trpc.slots.getSlots.useQuery(
     { venueId: selectedVenue!, date: selectedDate },
     { 
