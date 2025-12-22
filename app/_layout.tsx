@@ -11,10 +11,20 @@ import { UserProvider } from "@/providers/UserProvider";
 import { StripeProvider } from "@/providers/StripeProvider";
 import { trpc, trpcClient } from "@/lib/trpc";
 import { initializeDB } from "@/backend/db";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 
 SplashScreen.preventAutoHideAsync();
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 1000 * 60 * 5,
+      gcTime: 1000 * 60 * 10,
+      retry: 2,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
 
 function RootLayoutNav() {
   return (
@@ -104,21 +114,23 @@ export default function RootLayout() {
   }
 
   return (
-    <trpc.Provider client={trpcClient} queryClient={queryClient}>
-      <QueryClientProvider client={queryClient}>
-        <UserProvider>
-          <StripeProvider>
-            <BookingsProvider>
-              <ActivitiesProvider>
-                <GestureHandlerRootView style={styles.container}>
-                  <RootLayoutNav />
-                </GestureHandlerRootView>
-              </ActivitiesProvider>
-            </BookingsProvider>
-          </StripeProvider>
-        </UserProvider>
-      </QueryClientProvider>
-    </trpc.Provider>
+    <ErrorBoundary>
+      <trpc.Provider client={trpcClient} queryClient={queryClient}>
+        <QueryClientProvider client={queryClient}>
+          <UserProvider>
+            <StripeProvider>
+              <BookingsProvider>
+                <ActivitiesProvider>
+                  <GestureHandlerRootView style={styles.container}>
+                    <RootLayoutNav />
+                  </GestureHandlerRootView>
+                </ActivitiesProvider>
+              </BookingsProvider>
+            </StripeProvider>
+          </UserProvider>
+        </QueryClientProvider>
+      </trpc.Provider>
+    </ErrorBoundary>
   );
 }
 

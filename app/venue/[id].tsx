@@ -46,7 +46,13 @@ import { useStripe, CardField } from '@/lib/stripe';
 
 export default function VenueDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const venueQuery = trpc.venues.getVenue.useQuery({ venueId: id || '' }, { enabled: !!id });
+  const venueQuery = trpc.venues.getVenue.useQuery(
+    { venueId: id || '' }, 
+    { 
+      enabled: !!id,
+      staleTime: 1000 * 60 * 5,
+    }
+  );
   const venue = venueQuery.data;
   const { addBooking } = useBookings();
   const { isSignedIn } = useUser();
@@ -68,7 +74,10 @@ export default function VenueDetailsScreen() {
       venueId: id || '', 
       date: selectedDate.toISOString().split('T')[0] 
     },
-    { enabled: !!id }
+    { 
+      enabled: !!id,
+      staleTime: 1000 * 60 * 2,
+    }
   );
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showCalendarModal, setShowCalendarModal] = useState(false);

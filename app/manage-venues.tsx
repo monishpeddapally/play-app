@@ -39,10 +39,15 @@ export default function ManageVenuesScreen() {
   const [showBulkAddModal, setShowBulkAddModal] = useState(false);
   const [selectedTimes, setSelectedTimes] = useState<string[]>([]);
 
-  const venuesQuery = trpc.venues.getMyVenues.useQuery();
+  const venuesQuery = trpc.venues.getMyVenues.useQuery(undefined, {
+    staleTime: 1000 * 60 * 5,
+  });
   const slotsQuery = trpc.slots.getSlots.useQuery(
     { venueId: selectedVenue!, date: selectedDate },
-    { enabled: !!selectedVenue }
+    { 
+      enabled: !!selectedVenue,
+      staleTime: 1000 * 60 * 2,
+    }
   );
 
 

@@ -15,13 +15,18 @@ import Colors from '@/constants/colors';
 import { trpc } from '@/lib/trpc';
 
 export default function ExploreScreen() {
-  const venuesQuery = trpc.venues.getAllVenues.useQuery();
+  const venuesQuery = trpc.venues.getAllVenues.useQuery(undefined, {
+    staleTime: 1000 * 60 * 5,
+  });
   const venue = venuesQuery.data?.[0];
 
   const today = new Date().toISOString().split('T')[0];
   const slotsQuery = trpc.slots.getSlots.useQuery(
     { venueId: venue?.id || '', date: today },
-    { enabled: !!venue?.id }
+    { 
+      enabled: !!venue?.id,
+      staleTime: 1000 * 60 * 2,
+    }
   );
 
   const availableSlots = slotsQuery.data?.filter(slot => slot.available).length || 0;

@@ -34,10 +34,14 @@ export default function ProfileScreen() {
   
   const myVenuesQuery = trpc.venues.getMyVenues.useQuery(undefined, {
     enabled: !isGuest && !!user,
+    staleTime: 1000 * 60 * 5,
   });
   
   const isSuperAdmin = !isGuest && user?.role === 'super_admin';
-  const isVenueOwner = !isGuest && ((myVenuesQuery.data?.length ?? 0) > 0 || isSuperAdmin);
+  const isVenueOwner = !isGuest && (
+    isSuperAdmin || 
+    (myVenuesQuery.data !== undefined && myVenuesQuery.data.length > 0)
+  );
   
   const [isEditing, setIsEditing] = useState(false);
   const [name, setName] = useState(user?.name || '');

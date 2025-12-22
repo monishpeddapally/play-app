@@ -28,7 +28,7 @@ export const deleteSlotRoute = publicProcedure
         });
       }
 
-      if (venue.owner_id !== ctx.user.userId) {
+      if (venue.owner_id !== ctx.user.userId && ctx.user.role !== 'super_admin') {
         throw new TRPCError({
           code: 'FORBIDDEN',
           message: 'You do not have permission to delete slots for this venue',
