@@ -45,12 +45,7 @@
       ],
       "expo-font",
       "expo-web-browser",
-[
-"@stripe/stripe-react-native",
-{
-  "enableGooglePay": false
-}
-]
+
     ],
     "experiments": {
       "typedRoutes": true
