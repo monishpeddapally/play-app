@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
   StyleSheet,
   Text,
@@ -9,6 +9,7 @@ import {
   Modal,
   ActivityIndicator,
   RefreshControl,
+  TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -21,6 +22,7 @@ import {
   X,
   Check,
   Building2,
+  Search,
 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import Colors from '@/constants/colors';
@@ -38,6 +40,10 @@ export default function ManageVenuesScreen() {
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
   const [showBulkAddModal, setShowBulkAddModal] = useState(false);
   const [selectedTimes, setSelectedTimes] = useState<string[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [viewMode, setViewMode] = useState<'day' | 'week'>('day');
+  const [selectedSlots, setSelectedSlots] = useState<string[]>([]);
+  const [showBulkActions, setShowBulkActions] = useState(false);
 
   const venuesQuery = trpc.venues.getMyVenues.useQuery(undefined, {
     staleTime: 1000 * 60 * 5,
@@ -49,8 +55,6 @@ export default function ManageVenuesScreen() {
       staleTime: 1000 * 60 * 2,
     }
   );
-
-
 
   const bulkCreateSlotsMutation = trpc.slots.bulkCreateSlots.useMutation({
     onSuccess: () => {
@@ -85,14 +89,33 @@ export default function ManageVenuesScreen() {
     },
   });
 
-  const venues = venuesQuery.data || [];
-  const slots = slotsQuery.data || [];
+  const venues = useMemo(() => venuesQuery.data || [], [venuesQuery.data]);
+  const slots = useMemo(() => slotsQuery.data || [], [slotsQuery.data]);
+
+  const filteredVenues = useMemo(() => {
+    if (!searchQuery.trim()) return venues;
+    const query = searchQuery.toLowerCase();
+    return venues.filter(v => 
+      v.name.toLowerCase().includes(query) ||
+      v.location.toLowerCase().includes(query) ||
+      v.sport.toLowerCase().includes(query)
+    );
+  }, [venues, searchQuery]);
+
+  const weekDates = useMemo(() => {
+    const dates = [];
+    const start = new Date(selectedDate + 'T00:00:00');
+    for (let i = 0; i < 7; i++) {
+      const date = new Date(start);
+      date.setDate(start.getDate() + i);
+      dates.push(date.toISOString().split('T')[0]);
+    }
+    return dates;
+  }, [selectedDate]);
 
   const selectedVenueData = useMemo(() => {
     return venuesQuery.data?.find((v) => v.id === selectedVenue);
   }, [venuesQuery.data, selectedVenue]);
-
-
 
   const handleBulkCreate = () => {
     if (!selectedVenue || selectedTimes.length === 0) {
@@ -118,6 +141,50 @@ export default function ManageVenuesScreen() {
     });
   };
 
+  const handleBulkToggleAvailability = (available: boolean) => {
+    if (!selectedVenue || selectedSlots.length === 0) return;
+
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    selectedSlots.forEach(slotId => {
+      const slot = slots.find(s => s.id === slotId);
+      if (slot) {
+        updateSlotMutation.mutate({
+          slotId,
+          venueId: selectedVenue,
+          available,
+        });
+      }
+    });
+    setSelectedSlots([]);
+    setShowBulkActions(false);
+  };
+
+  const handleBulkDelete = () => {
+    if (!selectedVenue || selectedSlots.length === 0) return;
+
+    Alert.alert(
+      'Delete Slots',
+      `Are you sure you want to delete ${selectedSlots.length} slot(s)?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            selectedSlots.forEach(slotId => {
+              deleteSlotMutation.mutate({
+                slotId,
+                venueId: selectedVenue,
+              });
+            });
+            setSelectedSlots([]);
+            setShowBulkActions(false);
+          },
+        },
+      ]
+    );
+  };
+
   const handleDeleteSlot = (slot: TimeSlot) => {
     if (!selectedVenue) return;
 
@@ -139,6 +206,30 @@ export default function ManageVenuesScreen() {
       ]
     );
   };
+
+  const toggleSlotSelection = (slotId: string) => {
+    if (selectedSlots.includes(slotId)) {
+      setSelectedSlots(selectedSlots.filter(id => id !== slotId));
+    } else {
+      setSelectedSlots([...selectedSlots, slotId]);
+    }
+  };
+
+  const selectAllSlots = () => {
+    if (selectedSlots.length === slots.length) {
+      setSelectedSlots([]);
+    } else {
+      setSelectedSlots(slots.map(s => s.id));
+    }
+  };
+
+  useEffect(() => {
+    if (selectedSlots.length > 0) {
+      setShowBulkActions(true);
+    } else {
+      setShowBulkActions(false);
+    }
+  }, [selectedSlots]);
 
   const handleTimeSelection = (time: string) => {
     const alreadyExists = slots.some((slot) => slot.time === time);
@@ -219,9 +310,26 @@ export default function ManageVenuesScreen() {
           </View>
         ) : (
           <View style={styles.content}>
+            {venues.length > 3 && (
+              <View style={styles.searchSection}>
+                <View style={styles.searchInputContainer}>
+                  <Search color={Colors.light.secondaryText} size={20} />
+                  <TextInput
+                    style={styles.searchInput}
+                    placeholder="Search venues..."
+                    placeholderTextColor={Colors.light.secondaryText}
+                    value={searchQuery}
+                    onChangeText={setSearchQuery}
+                  />
+                </View>
+              </View>
+            )}
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Your Venues</Text>
-              {venues.map((venue) => (
+              <View style={styles.sectionHeader}>
+                <Text style={styles.sectionTitle}>Select Venue</Text>
+                <Text style={styles.venueCount}>{filteredVenues.length} venue(s)</Text>
+              </View>
+              {filteredVenues.map((venue) => (
                 <TouchableOpacity
                   key={venue.id}
                   style={[
@@ -230,6 +338,7 @@ export default function ManageVenuesScreen() {
                   ]}
                   onPress={() => {
                     setSelectedVenue(venue.id);
+                    setSelectedSlots([]);
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
                   }}
                 >
@@ -273,6 +382,47 @@ export default function ManageVenuesScreen() {
                   </TouchableOpacity>
                 </View>
 
+                <View style={styles.viewModeSelector}>
+                  <TouchableOpacity
+                    style={[
+                      styles.viewModeButton,
+                      viewMode === 'day' && styles.viewModeButtonActive,
+                    ]}
+                    onPress={() => {
+                      setViewMode('day');
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.viewModeText,
+                        viewMode === 'day' && styles.viewModeTextActive,
+                      ]}
+                    >
+                      Day
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[
+                      styles.viewModeButton,
+                      viewMode === 'week' && styles.viewModeButtonActive,
+                    ]}
+                    onPress={() => {
+                      setViewMode('week');
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.viewModeText,
+                        viewMode === 'week' && styles.viewModeTextActive,
+                      ]}
+                    >
+                      Week
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
                 <View style={styles.dateSelector}>
                   <TouchableOpacity
                     style={styles.dateNavButton}
@@ -291,6 +441,55 @@ export default function ManageVenuesScreen() {
                     <Text style={styles.dateNavText}>→</Text>
                   </TouchableOpacity>
                 </View>
+
+                {viewMode === 'week' && (
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    style={styles.weekDatesScroll}
+                    contentContainerStyle={styles.weekDatesContent}
+                  >
+                    {weekDates.map((date) => {
+                      const dateObj = new Date(date + 'T00:00:00');
+                      const isToday = date === new Date().toISOString().split('T')[0];
+                      const isSelected = date === selectedDate;
+                      return (
+                        <TouchableOpacity
+                          key={date}
+                          style={[
+                            styles.weekDateChip,
+                            isSelected && styles.weekDateChipSelected,
+                          ]}
+                          onPress={() => {
+                            setSelectedDate(date);
+                            setSelectedSlots([]);
+                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                          }}
+                        >
+                          <Text
+                            style={[
+                              styles.weekDateDay,
+                              isSelected && styles.weekDateDaySelected,
+                            ]}
+                          >
+                            {dateObj.toLocaleDateString('en-US', { weekday: 'short' })}
+                          </Text>
+                          <Text
+                            style={[
+                              styles.weekDateNumber,
+                              isSelected && styles.weekDateNumberSelected,
+                            ]}
+                          >
+                            {dateObj.getDate()}
+                          </Text>
+                          {isToday && !isSelected && (
+                            <View style={styles.todayIndicator} />
+                          )}
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
+                )}
 
                 {slotsQuery.isLoading ? (
                   <View style={styles.slotsLoading}>
@@ -311,81 +510,151 @@ export default function ManageVenuesScreen() {
                     </TouchableOpacity>
                   </View>
                 ) : (
-                  <View style={styles.slotsList}>
-                    {slots
-                      .sort((a, b) => {
-                        const parseTime = (time: string) => {
-                          const [t, period] = time.split(' ');
-                          let [hour] = t.split(':').map(Number);
-                          if (period === 'PM' && hour !== 12) hour += 12;
-                          if (period === 'AM' && hour === 12) hour = 0;
-                          return hour;
-                        };
-                        return parseTime(a.time) - parseTime(b.time);
-                      })
-                      .map((slot) => (
-                        <View key={slot.id} style={styles.slotItem}>
-                          <View style={styles.slotInfo}>
-                            <Clock
-                              color={
-                                slot.available
-                                  ? Colors.light.text
-                                  : Colors.light.secondaryText
+                  <>
+                    {slots.length > 2 && (
+                      <View style={styles.bulkActionsHeader}>
+                        <TouchableOpacity
+                          style={styles.selectAllButton}
+                          onPress={selectAllSlots}
+                        >
+                          <Text style={styles.selectAllText}>
+                            {selectedSlots.length === slots.length ? 'Deselect All' : 'Select All'}
+                          </Text>
+                        </TouchableOpacity>
+                        {showBulkActions && (
+                          <View style={styles.bulkActionsButtons}>
+                            <TouchableOpacity
+                              style={styles.bulkActionButton}
+                              onPress={() => handleBulkToggleAvailability(true)}
+                            >
+                              <Check color="#34C759" size={16} />
+                              <Text style={styles.bulkActionText}>Enable</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              style={styles.bulkActionButton}
+                              onPress={() => handleBulkToggleAvailability(false)}
+                            >
+                              <X color="#FF9500" size={16} />
+                              <Text style={styles.bulkActionText}>Disable</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              style={[styles.bulkActionButton, styles.bulkDeleteButton]}
+                              onPress={handleBulkDelete}
+                            >
+                              <Trash2 color="#FF3B30" size={16} />
+                              <Text style={[styles.bulkActionText, styles.bulkDeleteText]}>Delete</Text>
+                            </TouchableOpacity>
+                          </View>
+                        )}
+                      </View>
+                    )}
+                    <View style={styles.slotsList}>
+                      {slots
+                        .sort((a, b) => {
+                          const parseTime = (time: string) => {
+                            const [t, period] = time.split(' ');
+                            let [hour] = t.split(':').map(Number);
+                            if (period === 'PM' && hour !== 12) hour += 12;
+                            if (period === 'AM' && hour === 12) hour = 0;
+                            return hour;
+                          };
+                          return parseTime(a.time) - parseTime(b.time);
+                        })
+                        .map((slot) => {
+                          const isSelected = selectedSlots.includes(slot.id);
+                          return (
+                          <TouchableOpacity
+                            key={slot.id}
+                            style={[
+                              styles.slotItem,
+                              isSelected && styles.slotItemSelected,
+                            ]}
+                            onLongPress={() => {
+                              toggleSlotSelection(slot.id);
+                              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                            }}
+                            onPress={() => {
+                              if (showBulkActions) {
+                                toggleSlotSelection(slot.id);
+                                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                               }
-                              size={20}
-                            />
-                            <Text
-                              style={[
-                                styles.slotTime,
-                                !slot.available && styles.slotTimeDisabled,
-                              ]}
-                            >
-                              {slot.time}
-                            </Text>
-                            <View
-                              style={[
-                                styles.statusBadge,
-                                slot.available
-                                  ? styles.statusBadgeAvailable
-                                  : styles.statusBadgeUnavailable,
-                              ]}
-                            >
-                              <Text
+                            }}
+                          >
+                            {showBulkActions && (
+                              <View
                                 style={[
-                                  styles.statusText,
-                                  slot.available
-                                    ? styles.statusTextAvailable
-                                    : styles.statusTextUnavailable,
+                                  styles.checkbox,
+                                  isSelected && styles.checkboxSelected,
                                 ]}
                               >
-                                {slot.available ? 'Available' : 'Unavailable'}
-                              </Text>
-                            </View>
-                          </View>
-                          <View style={styles.slotActions}>
-                            <TouchableOpacity
-                              style={styles.toggleButton}
-                              onPress={() => handleToggleAvailability(slot)}
-                            >
-                              <Check
+                                {isSelected && <Check color="#FFFFFF" size={16} />}
+                              </View>
+                            )}
+                            <View style={styles.slotInfo}>
+                              <Clock
                                 color={
                                   slot.available
-                                    ? Colors.light.primary
+                                    ? Colors.light.text
                                     : Colors.light.secondaryText
                                 }
-                                size={18}
+                                size={20}
                               />
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                              style={styles.deleteButton}
-                              onPress={() => handleDeleteSlot(slot)}
-                            >
-                              <Trash2 color="#FF3B30" size={18} />
-                            </TouchableOpacity>
-                          </View>
-                        </View>
-                      ))}
-                  </View>
+                              <Text
+                                style={[
+                                  styles.slotTime,
+                                  !slot.available && styles.slotTimeDisabled,
+                                ]}
+                              >
+                                {slot.time}
+                              </Text>
+                              <View
+                                style={[
+                                  styles.statusBadge,
+                                  slot.available
+                                    ? styles.statusBadgeAvailable
+                                    : styles.statusBadgeUnavailable,
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    styles.statusText,
+                                    slot.available
+                                      ? styles.statusTextAvailable
+                                      : styles.statusTextUnavailable,
+                                  ]}
+                                >
+                                  {slot.available ? 'Available' : 'Unavailable'}
+                                </Text>
+                              </View>
+                            </View>
+                            {!showBulkActions && (
+                              <View style={styles.slotActions}>
+                                <TouchableOpacity
+                                  style={styles.toggleButton}
+                                  onPress={() => handleToggleAvailability(slot)}
+                                >
+                                  <Check
+                                    color={
+                                      slot.available
+                                        ? Colors.light.primary
+                                        : Colors.light.secondaryText
+                                    }
+                                    size={18}
+                                  />
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                  style={styles.deleteButton}
+                                  onPress={() => handleDeleteSlot(slot)}
+                                >
+                                  <Trash2 color="#FF3B30" size={18} />
+                                </TouchableOpacity>
+                              </View>
+                            )}
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  </>
                 )}
               </View>
             )}
@@ -504,7 +773,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 20,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: Colors.light.text,
   },
   loadingContainer: {
@@ -521,7 +790,7 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 22,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: Colors.light.text,
     marginTop: 16,
     marginBottom: 8,
@@ -531,6 +800,32 @@ const styles = StyleSheet.create({
     color: Colors.light.secondaryText,
     textAlign: 'center',
     lineHeight: 24,
+  },
+  searchSection: {
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 12,
+  },
+  searchInputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.light.card,
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+    gap: 12,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 16,
+    color: Colors.light.text,
+  },
+  venueCount: {
+    fontSize: 14,
+    fontWeight: '600' as const,
+    color: Colors.light.secondaryText,
   },
   content: {
     flex: 1,
@@ -546,7 +841,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 20,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: Colors.light.text,
     marginBottom: 4,
   },
@@ -587,7 +882,7 @@ const styles = StyleSheet.create({
   },
   venueName: {
     fontSize: 18,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: Colors.light.text,
     marginBottom: 4,
   },
@@ -603,7 +898,7 @@ const styles = StyleSheet.create({
   },
   venueSport: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '600' as const,
     color: Colors.light.primary,
     backgroundColor: Colors.light.background,
     paddingHorizontal: 10,
@@ -612,8 +907,35 @@ const styles = StyleSheet.create({
   },
   venuePrice: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: Colors.light.text,
+  },
+  viewModeSelector: {
+    flexDirection: 'row',
+    backgroundColor: Colors.light.card,
+    borderRadius: 12,
+    padding: 4,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+  },
+  viewModeButton: {
+    flex: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  viewModeButtonActive: {
+    backgroundColor: Colors.light.primary,
+  },
+  viewModeText: {
+    fontSize: 15,
+    fontWeight: '600' as const,
+    color: Colors.light.secondaryText,
+  },
+  viewModeTextActive: {
+    color: '#FFFFFF',
   },
   dateSelector: {
     flexDirection: 'row',
@@ -635,7 +957,7 @@ const styles = StyleSheet.create({
   dateNavText: {
     fontSize: 20,
     color: Colors.light.text,
-    fontWeight: '600',
+    fontWeight: '600' as const,
   },
   dateBadge: {
     flexDirection: 'row',
@@ -650,8 +972,54 @@ const styles = StyleSheet.create({
   },
   dateText: {
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '600' as const,
     color: Colors.light.text,
+  },
+  weekDatesScroll: {
+    marginBottom: 20,
+  },
+  weekDatesContent: {
+    gap: 8,
+    paddingHorizontal: 2,
+  },
+  weekDateChip: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.light.card,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: Colors.light.border,
+    minWidth: 60,
+  },
+  weekDateChipSelected: {
+    backgroundColor: Colors.light.primary,
+    borderColor: Colors.light.primary,
+  },
+  weekDateDay: {
+    fontSize: 12,
+    fontWeight: '600' as const,
+    color: Colors.light.secondaryText,
+    marginBottom: 4,
+  },
+  weekDateDaySelected: {
+    color: '#FFFFFF',
+  },
+  weekDateNumber: {
+    fontSize: 18,
+    fontWeight: '700' as const,
+    color: Colors.light.text,
+  },
+  weekDateNumberSelected: {
+    color: '#FFFFFF',
+  },
+  todayIndicator: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: Colors.light.primary,
+    marginTop: 4,
   },
   slotsLoading: {
     paddingVertical: 40,
@@ -680,8 +1048,57 @@ const styles = StyleSheet.create({
   },
   addFirstSlotText: {
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '600' as const,
     color: Colors.light.primary,
+  },
+  bulkActionsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  selectAllButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: Colors.light.card,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+  },
+  selectAllText: {
+    fontSize: 14,
+    fontWeight: '600' as const,
+    color: Colors.light.text,
+  },
+  bulkActionsButtons: {
+    flexDirection: 'row',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  bulkActionButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: Colors.light.card,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+  },
+  bulkDeleteButton: {
+    backgroundColor: '#FFF5F5',
+    borderColor: '#FF3B30',
+  },
+  bulkActionText: {
+    fontSize: 13,
+    fontWeight: '600' as const,
+    color: Colors.light.text,
+  },
+  bulkDeleteText: {
+    color: '#FF3B30',
   },
   slotsList: {
     gap: 12,
@@ -696,6 +1113,25 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.light.border,
   },
+  slotItemSelected: {
+    backgroundColor: Colors.light.primary + '10',
+    borderColor: Colors.light.primary,
+    borderWidth: 2,
+  },
+  checkbox: {
+    width: 24,
+    height: 24,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: Colors.light.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  checkboxSelected: {
+    backgroundColor: Colors.light.primary,
+    borderColor: Colors.light.primary,
+  },
   slotInfo: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -704,7 +1140,7 @@ const styles = StyleSheet.create({
   },
   slotTime: {
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '600' as const,
     color: Colors.light.text,
   },
   slotTimeDisabled: {
@@ -723,7 +1159,7 @@ const styles = StyleSheet.create({
   },
   statusText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '700' as const,
   },
   statusTextAvailable: {
     color: '#34C759',
@@ -771,7 +1207,7 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontSize: 24,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: Colors.light.text,
   },
   modalCloseButton: {
@@ -816,7 +1252,7 @@ const styles = StyleSheet.create({
   },
   timeChipText: {
     fontSize: 15,
-    fontWeight: '600',
+    fontWeight: '600' as const,
     color: Colors.light.text,
   },
   timeChipTextSelected: {
@@ -827,7 +1263,7 @@ const styles = StyleSheet.create({
   },
   existsBadge: {
     fontSize: 10,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: Colors.light.secondaryText,
     marginTop: 2,
   },
@@ -840,7 +1276,7 @@ const styles = StyleSheet.create({
   },
   selectionCount: {
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '600' as const,
     color: Colors.light.text,
     textAlign: 'center',
     marginBottom: 16,
@@ -859,7 +1295,7 @@ const styles = StyleSheet.create({
   },
   bulkAddButtonText: {
     fontSize: 17,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     color: '#FFFFFF',
   },
 });
