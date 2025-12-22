@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
+import { trpcServer } from "@hono/trpc-server";
 import { appRouter } from "./trpc/app-router";
 import { createContext } from "./trpc/create-context";
 import { initializeDB } from "./db";
@@ -12,11 +13,11 @@ app.use("*", cors({
   origin: "*",
   allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
   allowHeaders: ["Content-Type", "Authorization"],
+  credentials: true,
 }));
 
 app.onError((err, c) => {
   console.error('[Hono] Global error:', err.message);
-  c.header('Content-Type', 'application/json');
   return c.json(
     {
       error: {
@@ -41,20 +42,16 @@ app.use("*", async (c, next) => {
   return next();
 });
 
-app.all(
-  "/api/trpc/*",
-  async (c) => {
-    const { fetchRequestHandler } = await import('@trpc/server/adapters/fetch');
-    return fetchRequestHandler({
-      endpoint: '/api/trpc',
-      req: c.req.raw,
-      router: appRouter,
-      createContext,
-      onError({ error, path }) {
-        console.error(`[tRPC] Error on ${path}:`, error.message);
-      },
-    });
-  }
+app.use(
+  "/trpc/*",
+  trpcServer({
+    endpoint: "/trpc",
+    router: appRouter,
+    createContext,
+    onError({ error, path }) {
+      console.error(`[tRPC] Error on ${path}:`, error.message);
+    },
+  })
 );
 
 app.get("/", (c) => {

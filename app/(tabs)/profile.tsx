@@ -32,12 +32,13 @@ import { router, Href } from 'expo-router';
 export default function ProfileScreen() {
   const { user, isGuest, signOut, updateProfile } = useUser();
   
+  const isSuperAdmin = !isGuest && user?.role === 'super_admin';
+  
   const myVenuesQuery = trpc.venues.getMyVenues.useQuery(undefined, {
     enabled: !isGuest && !!user,
     staleTime: 1000 * 60 * 5,
   });
   
-  const isSuperAdmin = !isGuest && user?.role === 'super_admin';
   const isVenueOwner = !isGuest && (
     isSuperAdmin || 
     (!myVenuesQuery.isLoading && myVenuesQuery.data && myVenuesQuery.data.length > 0)
