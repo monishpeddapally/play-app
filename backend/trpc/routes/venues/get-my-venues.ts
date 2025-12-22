@@ -1,6 +1,6 @@
 import { TRPCError } from '@trpc/server';
 import { publicProcedure } from '../../create-context';
-import { getVenuesByOwner } from '../../../db';
+import { getVenuesByOwner, getAllVenues } from '../../../db';
 
 export const getMyVenuesRoute = publicProcedure
   .query(async ({ ctx }) => {
@@ -14,6 +14,13 @@ export const getMyVenuesRoute = publicProcedure
     }
 
     try {
+      if (ctx.user.role === 'super_admin') {
+        console.log('User is super admin, returning all venues');
+        const venues = await getAllVenues();
+        console.log('Found venues:', venues.length);
+        return venues;
+      }
+      
       const venues = await getVenuesByOwner(ctx.user.userId);
       console.log('Found venues:', venues.length);
       return venues;

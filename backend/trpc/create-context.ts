@@ -9,6 +9,7 @@ const secretKey = new TextEncoder().encode(JWT_SECRET);
 interface JWTPayload {
   userId: string;
   email: string;
+  role?: string;
 }
 
 export const createContext = async (opts: FetchCreateContextFnOptions) => {
