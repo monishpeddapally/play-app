@@ -18,6 +18,7 @@ export const meProcedure = protectedProcedure.query(async ({ ctx }) => {
     id: user.id,
     name: user.name,
     email: user.email,
+    role: user.role,
     stats: user.stats as { games: number; hours: number; level: string },
   };
 });
