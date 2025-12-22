@@ -45,13 +45,7 @@
       ],
       "expo-font",
       "expo-web-browser",
-      [
-"@stripe/stripe-react-native",
-{
-  "enableGooglePay": false,
-  "merchantIdentifier": ""
-}
-]
+			"@stripe/stripe-react-native"
 
     ],
     "experiments": {
