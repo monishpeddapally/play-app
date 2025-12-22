@@ -32,6 +32,9 @@ export const [UserProvider, useUser] = createContextHook(() => {
       console.log('Loading user from storage...');
       const storedUser = await AsyncStorage.getItem('user');
       const isAuthenticated = await AsyncStorage.getItem('isAuthenticated');
+      const existingToken = await AsyncStorage.getItem('authToken');
+      
+      console.log('Auth state - isAuthenticated:', isAuthenticated, 'hasToken:', !!existingToken);
       
       if (storedUser && isAuthenticated === 'true') {
         const userData: UserProfile = JSON.parse(storedUser);
@@ -43,7 +46,7 @@ export const [UserProvider, useUser] = createContextHook(() => {
         
         // Try to refresh from DB in background (non-blocking)
         getUser(userData.id)
-          .then((freshUser) => {
+          .then(async (freshUser) => {
             if (freshUser) {
               console.log('Refreshed user from DB, role:', freshUser.role);
               const profile: UserProfile = {
@@ -57,7 +60,22 @@ export const [UserProvider, useUser] = createContextHook(() => {
               if (userData.role !== freshUser.role || userData.name !== freshUser.name || userData.email !== freshUser.email) {
                 console.log('User data changed, updating local state. Old role:', userData.role, 'New role:', freshUser.role);
                 setUser(profile);
-                AsyncStorage.setItem('user', JSON.stringify(profile)).catch(console.error);
+                await AsyncStorage.setItem('user', JSON.stringify(profile));
+              }
+              
+              // Check if we need to regenerate auth token
+              const currentToken = await AsyncStorage.getItem('authToken');
+              if (!currentToken) {
+                console.log('No auth token found, attempting to get fresh token via /me endpoint...');
+                try {
+                  const meResult = await trpc.auth.me.query();
+                  if (meResult.token) {
+                    await AsyncStorage.setItem('authToken', meResult.token);
+                    console.log('Auth token regenerated successfully');
+                  }
+                } catch (tokenError) {
+                  console.log('Could not regenerate token (user may need to re-login):', tokenError);
+                }
               }
             }
           })
@@ -167,6 +185,12 @@ export const [UserProvider, useUser] = createContextHook(() => {
       
       console.log('OAuth sign in successful, user ID:', authUser.id);
       
+      // Generate a JWT token for OAuth users via backend
+      const tokenResult = await trpc.auth.login.mutate({ 
+        email: authUser.email, 
+        password: '' // OAuth users use empty password
+      }).catch(() => null);
+      
       const userProfile: UserProfile = {
         id: authUser.id,
         name: authUser.name,
@@ -179,6 +203,9 @@ export const [UserProvider, useUser] = createContextHook(() => {
       setIsGuest(false);
       await AsyncStorage.setItem('user', JSON.stringify(userProfile));
       await AsyncStorage.setItem('isAuthenticated', 'true');
+      if (tokenResult?.token) {
+        await AsyncStorage.setItem('authToken', tokenResult.token);
+      }
     } catch (error: any) {
       console.error(`${provider} sign in error:`, error.message);
       throw error;

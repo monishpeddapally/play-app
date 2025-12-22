@@ -16,14 +16,21 @@ export const createContext = async (opts: FetchCreateContextFnOptions) => {
   const authHeader = opts.req.headers.get("authorization");
   let user: JWTPayload | null = null;
 
+  console.log('[Context] Auth header present:', !!authHeader);
+  console.log('[Context] Auth header value:', authHeader?.substring(0, 20) + '...');
+
   if (authHeader?.startsWith("Bearer ")) {
     const token = authHeader.substring(7);
+    console.log('[Context] Token length:', token.length);
     try {
       const { payload } = await jose.jwtVerify(token, secretKey);
       user = payload as unknown as JWTPayload;
-    } catch (error) {
-      console.log("Invalid token", error);
+      console.log('[Context] User authenticated:', user.email, 'Role:', user.role);
+    } catch (error: any) {
+      console.log('[Context] Token verification failed:', error.message);
     }
+  } else {
+    console.log('[Context] No Bearer token found in authorization header');
   }
 
   return {
