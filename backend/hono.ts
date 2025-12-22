@@ -42,7 +42,7 @@ app.use("*", async (c, next) => {
 });
 
 app.all(
-  "/trpc/*",
+  "/api/trpc/*",
   async (c) => {
     const { fetchRequestHandler } = await import('@trpc/server/adapters/fetch');
     return fetchRequestHandler({
