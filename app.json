@@ -48,6 +48,7 @@
       [
         "@stripe/stripe-react-native",
         {
+
         }
       ]
     ],
