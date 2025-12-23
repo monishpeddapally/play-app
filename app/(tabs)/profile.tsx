@@ -38,7 +38,10 @@ function checkIsSuperAdmin(role?: string): boolean {
 export default function ProfileScreen() {
   const { user, isGuest, signOut, updateProfile } = useUser();
   
-  const isSuperAdmin = !isGuest && checkIsSuperAdmin(user?.role);
+  const userRole = user?.role;
+  const isSuperAdmin = !isGuest && !!user && checkIsSuperAdmin(userRole);
+  
+  console.log('[Profile] Initial check - User:', user?.email, 'Role:', userRole, 'isGuest:', isGuest, 'isSuperAdmin:', isSuperAdmin);
   
   const myVenuesQuery = trpc.venues.getMyVenues.useQuery(undefined, {
     enabled: !isGuest && !!user && !isSuperAdmin,
@@ -49,9 +52,9 @@ export default function ProfileScreen() {
   // Super admins ALWAYS see Manage Venues, regardless of query state or errors
   // Regular users see it only if they own venues (query must succeed and return venues)
   const hasVenues = !myVenuesQuery.isLoading && !myVenuesQuery.error && myVenuesQuery.data && myVenuesQuery.data.length > 0;
-  const isVenueOwner = !isGuest && (isSuperAdmin || hasVenues);
+  const isVenueOwner = !isGuest && !!user && (isSuperAdmin || hasVenues);
   
-  console.log('[Profile] User:', user?.email, 'Role:', user?.role, 'isGuest:', isGuest);
+  console.log('[Profile] User:', user?.email, 'Role:', userRole, 'isGuest:', isGuest);
   console.log('[Profile] isSuperAdmin:', isSuperAdmin, 'isVenueOwner:', isVenueOwner);
   console.log('[Profile] myVenuesQuery - enabled:', !isGuest && !!user && !isSuperAdmin, 'loading:', myVenuesQuery.isLoading, 'error:', myVenuesQuery.error?.message, 'venuesCount:', myVenuesQuery.data?.length);
   

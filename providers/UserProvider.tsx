@@ -39,7 +39,18 @@ export const [UserProvider, useUser] = createContextHook(() => {
       console.log('Auth state - isAuthenticated:', isAuthenticated, 'hasToken:', !!existingToken);
       
       if (storedUser && isAuthenticated === 'true') {
-        const userData: UserProfile = JSON.parse(storedUser);
+        let userData: UserProfile;
+        try {
+          userData = JSON.parse(storedUser);
+        } catch (parseError) {
+          console.error('Failed to parse stored user, clearing auth state:', parseError);
+          await AsyncStorage.removeItem('user');
+          await AsyncStorage.removeItem('isAuthenticated');
+          await AsyncStorage.removeItem('authToken');
+          setIsGuest(true);
+          setIsLoading(false);
+          return;
+        }
         console.log('User loaded from storage:', userData.email, 'Role:', userData.role);
         
         // Use cached data, don't block on DB fetch
