@@ -45,19 +45,20 @@ function RootLayoutNav() {
           presentation: "modal",
         }}
       />
-      <Stack.Screen
-        name="modal"
-        options={{
-          headerShown: false,
-          presentation: "modal",
-        }}
-      />
+
       <Stack.Screen
         name="booking-confirmation"
         options={{
           headerShown: false,
           presentation: "card",
           gestureEnabled: false,
+        }}
+      />
+      <Stack.Screen
+        name="manage-venues"
+        options={{
+          headerShown: false,
+          presentation: "card",
         }}
       />
     </Stack>
