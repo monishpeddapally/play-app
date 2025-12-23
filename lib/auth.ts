@@ -96,6 +96,10 @@ export async function signInWithGoogle(): Promise<AuthUser> {
   console.log('Starting Google sign in...');
   
   const supabase = getSupabase();
+  if (!supabase) {
+    throw new Error('Database not available');
+  }
+  
   const redirectUrl = AuthSession.makeRedirectUri({
     scheme: 'expo',
     path: 'auth/callback',
@@ -158,6 +162,10 @@ export async function signInWithApple(): Promise<AuthUser> {
   console.log('Starting Apple sign in...');
   
   const supabase = getSupabase();
+  if (!supabase) {
+    throw new Error('Database not available');
+  }
+  
   const redirectUrl = AuthSession.makeRedirectUri({
     scheme: 'expo',
     path: 'auth/callback',
@@ -220,6 +228,9 @@ export async function signInWithPhoneNumber(phoneNumber: string): Promise<void> 
   console.log('Sending OTP to:', phoneNumber);
   
   const supabase = getSupabase();
+  if (!supabase) {
+    throw new Error('Database not available');
+  }
   
   const { error } = await supabase.auth.signInWithOtp({
     phone: phoneNumber,
@@ -237,6 +248,9 @@ export async function verifyPhoneOtp(phoneNumber: string, token: string): Promis
   console.log('Verifying OTP for:', phoneNumber);
   
   const supabase = getSupabase();
+  if (!supabase) {
+    throw new Error('Database not available');
+  }
   
   const { data, error } = await supabase.auth.verifyOtp({
     phone: phoneNumber,

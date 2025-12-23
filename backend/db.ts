@@ -2,26 +2,36 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
 let supabase: SupabaseClient | null = null;
 
-export function getSupabase(): SupabaseClient {
+export function getSupabase(): SupabaseClient | null {
   if (supabase) return supabase;
 
   const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
   const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 
   if (!supabaseUrl || !supabaseAnonKey) {
-    throw new Error('Supabase configuration missing. Please set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY');
+    console.warn('Supabase configuration missing. Please set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY');
+    return null;
   }
 
-  supabase = createClient(supabaseUrl, supabaseAnonKey);
-  console.log('Supabase client initialized');
-  
-  return supabase;
+  try {
+    supabase = createClient(supabaseUrl, supabaseAnonKey);
+    console.log('Supabase client initialized');
+    return supabase;
+  } catch (error) {
+    console.error('Failed to create Supabase client:', error);
+    return null;
+  }
 }
 
 export async function initializeDB() {
   try {
     console.log('Initializing Supabase connection...');
     const client = getSupabase();
+    
+    if (!client) {
+      console.warn('Supabase client not available, skipping database initialization');
+      return false;
+    }
     
     const { error } = await client.from('users').select('id').limit(1);
     
@@ -39,12 +49,13 @@ export async function initializeDB() {
     return true;
   } catch (error) {
     console.error('Failed to initialize database:', error);
-    throw error;
+    return false;
   }
 }
 
 export async function create<T = any>(table: string, data: Record<string, any>): Promise<T> {
   const client = getSupabase();
+  if (!client) throw new Error('Database not available');
   
   console.log(`Creating record in ${table}:`, JSON.stringify(data).substring(0, 200));
   
@@ -65,6 +76,7 @@ export async function create<T = any>(table: string, data: Record<string, any>):
 
 export async function findByEmail(email: string): Promise<any> {
   const client = getSupabase();
+  if (!client) throw new Error('Database not available');
   
   console.log('Finding user by email:', email);
   
@@ -84,6 +96,7 @@ export async function findByEmail(email: string): Promise<any> {
 
 export async function updateUser(userId: string, data: Record<string, any>): Promise<any> {
   const client = getSupabase();
+  if (!client) throw new Error('Database not available');
   
   console.log('Updating user:', userId, data);
   
@@ -104,6 +117,7 @@ export async function updateUser(userId: string, data: Record<string, any>): Pro
 
 export async function getUser(userId: string): Promise<any> {
   const client = getSupabase();
+  if (!client) return null;
   
   console.log('Getting user:', userId);
   
@@ -131,6 +145,7 @@ export async function createBooking(bookingData: {
   status: string;
 }): Promise<any> {
   const client = getSupabase();
+  if (!client) throw new Error('Database not available');
   
   console.log('Creating booking:', bookingData);
   
@@ -153,6 +168,7 @@ export async function createBooking(bookingData: {
 
 export async function getUserBookings(userId: string): Promise<any[]> {
   const client = getSupabase();
+  if (!client) return [];
   
   console.log('Getting bookings for user:', userId);
   
@@ -175,6 +191,7 @@ export async function query(
   filters: { field: string; operator: string; value: any }[]
 ): Promise<any[]> {
   const client = getSupabase();
+  if (!client) return [];
   
   console.log(`Querying ${table} with filters:`, filters);
   
@@ -217,6 +234,7 @@ export async function createVenue(venueData: {
   amenities: string[];
 }): Promise<any> {
   const client = getSupabase();
+  if (!client) throw new Error('Database not available');
   
   console.log('Creating venue:', venueData);
   
@@ -249,6 +267,7 @@ export async function updateVenue(venueId: string, venueData: Partial<{
   amenities: string[];
 }>): Promise<any> {
   const client = getSupabase();
+  if (!client) throw new Error('Database not available');
   
   console.log('Updating venue:', venueId, venueData);
   
@@ -269,6 +288,7 @@ export async function updateVenue(venueId: string, venueData: Partial<{
 
 export async function getVenue(venueId: string): Promise<any> {
   const client = getSupabase();
+  if (!client) return null;
   
   console.log('Getting venue:', venueId);
   
@@ -288,6 +308,7 @@ export async function getVenue(venueId: string): Promise<any> {
 
 export async function getVenuesByOwner(ownerId: string): Promise<any[]> {
   const client = getSupabase();
+  if (!client) return [];
   
   console.log('Getting venues for owner:', ownerId);
   
@@ -307,6 +328,7 @@ export async function getVenuesByOwner(ownerId: string): Promise<any[]> {
 
 export async function getAllVenues(): Promise<any[]> {
   const client = getSupabase();
+  if (!client) return [];
   
   console.log('Getting all venues');
   
@@ -330,6 +352,7 @@ export async function createSlot(slotData: {
   available: boolean;
 }): Promise<any> {
   const client = getSupabase();
+  if (!client) throw new Error('Database not available');
   
   console.log('Creating slot:', slotData);
   
@@ -355,6 +378,7 @@ export async function updateSlot(slotId: string, slotData: Partial<{
   available: boolean;
 }>): Promise<any> {
   const client = getSupabase();
+  if (!client) throw new Error('Database not available');
   
   console.log('Updating slot:', slotId, slotData);
   
@@ -375,6 +399,7 @@ export async function updateSlot(slotId: string, slotData: Partial<{
 
 export async function deleteSlot(slotId: string): Promise<void> {
   const client = getSupabase();
+  if (!client) throw new Error('Database not available');
   
   console.log('Deleting slot:', slotId);
   
@@ -391,6 +416,7 @@ export async function deleteSlot(slotId: string): Promise<void> {
 
 export async function getSlotsByVenue(venueId: string, date: string): Promise<any[]> {
   const client = getSupabase();
+  if (!client) return [];
   
   console.log('Getting slots for venue:', venueId, 'date:', date);
   
@@ -416,6 +442,7 @@ export async function bulkCreateSlots(slots: {
   available: boolean;
 }[]): Promise<any[]> {
   const client = getSupabase();
+  if (!client) throw new Error('Database not available');
   
   console.log('Bulk creating slots:', slots.length);
   
