@@ -1,0 +1,37 @@
+{
+  "cli": {
+    "version": ">= 13.2.0"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "ios": {
+        "simulator": true
+      }
+    },
+    "preview": {
+      "distribution": "internal",
+      "ios": {
+        "simulator": false
+      }
+    },
+    "production": {
+      "env": {
+        "EXPO_PUBLIC_RORK_API_BASE_URL": "https://play-app-seven.vercel.app"
+      },
+      "ios": {
+        "simulator": false
+      }
+    }
+  },
+  "submit": {
+    "production": {
+      "ios": {
+        "appleId": "monish11062002@gmail.com",
+        "ascAppId": "6756867220",
+        "appleTeamId": "3TLYBU5CR5"
+      }
+    }
+  }
+}
