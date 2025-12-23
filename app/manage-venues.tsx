@@ -28,7 +28,6 @@ import * as Haptics from 'expo-haptics';
 import Colors from '@/constants/colors';
 import { trpc } from '@/lib/trpc';
 import { useUser } from '@/providers/UserProvider';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { TimeSlot } from '@/types';
 
 function checkIsSuperAdmin(role?: string): boolean {
@@ -136,15 +135,6 @@ export default function ManageVenuesScreen() {
       Alert.alert('Missing Information', 'Please select at least one time slot');
       return;
     }
-
-    // Verify authentication before making request
-    const token = await AsyncStorage.getItem('authToken');
-    if (!token) {
-      Alert.alert('Authentication Required', 'Please sign out and sign back in to manage slots.');
-      return;
-    }
-
-    console.log('Creating slots with auth token present:', !!token);
 
     bulkCreateSlotsMutation.mutate({
       venueId: selectedVenue,
