@@ -48,7 +48,7 @@
       [
         "@stripe/stripe-react-native",
         {
-          "merchantIdentifier": "string | string[]",
+          "merchantIdentifier": "merchant.com.monish.play",
           "enableGooglePay": "boolean"
         }
       ]
