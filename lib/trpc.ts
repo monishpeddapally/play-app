@@ -23,6 +23,11 @@ export const trpcClient = trpc.createClient({
       transformer: superjson,
       async headers() {
         const token = await AsyncStorage.getItem("authToken");
+        console.log('[tRPC Client] Auth token present:', !!token);
+        if (token) {
+          console.log('[tRPC Client] Token length:', token.length);
+          console.log('[tRPC Client] Token preview:', token.substring(0, 30) + '...');
+        }
         return token ? { authorization: `Bearer ${token}` } : {};
       },
     }),
@@ -36,6 +41,7 @@ export const trpcVanilla = createTRPCProxyClient<AppRouter>({
       transformer: superjson,
       async headers() {
         const token = await AsyncStorage.getItem("authToken");
+        console.log('[tRPC Vanilla] Auth token present:', !!token);
         return token ? { authorization: `Bearer ${token}` } : {};
       },
     }),

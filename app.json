@@ -44,8 +44,14 @@
         }
       ],
       "expo-font",
-      "expo-web-browser"
-
+      "expo-web-browser",
+      [
+        "@stripe/stripe-react-native",
+        {
+          "merchantIdentifier": "string | string[]",
+          "enableGooglePay": "boolean"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

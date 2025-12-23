@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   StyleSheet,
   Text,
@@ -133,6 +134,23 @@ export default function ManageVenuesScreen() {
   const handleBulkCreate = async () => {
     if (!selectedVenue || selectedTimes.length === 0) {
       Alert.alert('Missing Information', 'Please select at least one time slot');
+      return;
+    }
+
+    const token = await AsyncStorage.getItem('authToken');
+    console.log('[Manage Venues] Creating slots, auth token present:', !!token);
+    console.log('[Manage Venues] User:', user?.email, 'Role:', user?.role);
+    console.log('[Manage Venues] Selected venue:', selectedVenue);
+    console.log('[Manage Venues] Selected times:', selectedTimes.length);
+
+    if (!token) {
+      Alert.alert(
+        'Authentication Required',
+        'Your session has expired. Please sign out and sign back in.',
+        [
+          { text: 'OK', onPress: () => router.back() }
+        ]
+      );
       return;
     }
 
