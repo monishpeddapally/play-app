@@ -50,6 +50,10 @@ export default function ProfileScreen() {
     (!myVenuesQuery.isLoading && myVenuesQuery.data && myVenuesQuery.data.length > 0)
   );
   
+  console.log('[Profile] User:', user?.email, 'Role:', user?.role, 'isGuest:', isGuest);
+  console.log('[Profile] isSuperAdmin:', isSuperAdmin, 'isVenueOwner:', isVenueOwner);
+  console.log('[Profile] myVenuesQuery.isLoading:', myVenuesQuery.isLoading, 'venuesCount:', myVenuesQuery.data?.length);
+  
   const [isEditing, setIsEditing] = useState(false);
   const [name, setName] = useState(user?.name || '');
   const [email, setEmail] = useState(user?.email || '');

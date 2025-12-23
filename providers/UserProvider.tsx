@@ -38,7 +38,7 @@ export const [UserProvider, useUser] = createContextHook(() => {
       
       if (storedUser && isAuthenticated === 'true') {
         const userData: UserProfile = JSON.parse(storedUser);
-        console.log('User loaded from storage:', userData.email);
+        console.log('User loaded from storage:', userData.email, 'Role:', userData.role);
         
         // Use cached data, don't block on DB fetch
         setUser(userData);
@@ -99,7 +99,7 @@ export const [UserProvider, useUser] = createContextHook(() => {
     try {
       console.log('Signing in with email:', email);
       const result = await trpc.auth.login.mutate({ email, password });
-      console.log('Sign in successful, user ID:', result.user.id);
+      console.log('Sign in successful, user ID:', result.user.id, 'Role:', result.user.role);
       
       const userProfile: UserProfile = {
         id: result.user.id,
@@ -109,11 +109,13 @@ export const [UserProvider, useUser] = createContextHook(() => {
         stats: result.user.stats,
       };
       
+      console.log('Setting user profile with role:', userProfile.role);
       setUser(userProfile);
       setIsGuest(false);
       await AsyncStorage.setItem('user', JSON.stringify(userProfile));
       await AsyncStorage.setItem('isAuthenticated', 'true');
       await AsyncStorage.setItem('authToken', result.token);
+      console.log('Sign in complete, user state updated');
     } catch (error: any) {
       console.error('Sign in error:', error.message);
       throw error;
