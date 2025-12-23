@@ -3,6 +3,12 @@ import { z } from 'zod';
 import { publicProcedure } from '../../create-context';
 import { bulkCreateSlots, getVenue } from '../../../db';
 
+function isSuperAdmin(role?: string): boolean {
+  if (!role) return false;
+  const normalizedRole = role.trim().toLowerCase();
+  return normalizedRole === 'super_admin' || normalizedRole === 'superadmin' || normalizedRole === 'admin';
+}
+
 export const bulkCreateSlotsRoute = publicProcedure
   .input(z.object({
     venueId: z.string(),
@@ -32,7 +38,7 @@ export const bulkCreateSlotsRoute = publicProcedure
         });
       }
 
-      if (venue.owner_id !== ctx.user.userId && ctx.user.role !== 'super_admin') {
+      if (venue.owner_id !== ctx.user.userId && !isSuperAdmin(ctx.user.role)) {
         throw new TRPCError({
           code: 'FORBIDDEN',
           message: 'You do not have permission to create slots for this venue',

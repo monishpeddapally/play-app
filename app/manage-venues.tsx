@@ -1,5 +1,4 @@
 import { useState, useMemo, useEffect } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   StyleSheet,
   Text,
@@ -79,7 +78,16 @@ export default function ManageVenuesScreen() {
       Alert.alert('Success', `${selectedTimes.length} slots created successfully`);
     },
     onError: (error) => {
-      Alert.alert('Error', error.message);
+      console.log('[Manage Venues] Bulk create error:', error.message);
+      if (error.message.includes('logged in') || error.message.includes('UNAUTHORIZED')) {
+        Alert.alert(
+          'Session Expired',
+          'Please sign out and sign back in to continue.',
+          [{ text: 'OK', onPress: () => router.back() }]
+        );
+      } else {
+        Alert.alert('Error', error.message);
+      }
     },
   });
 
@@ -137,22 +145,10 @@ export default function ManageVenuesScreen() {
       return;
     }
 
-    const token = await AsyncStorage.getItem('authToken');
-    console.log('[Manage Venues] Creating slots, auth token present:', !!token);
+    console.log('[Manage Venues] Creating slots');
     console.log('[Manage Venues] User:', user?.email, 'Role:', user?.role);
     console.log('[Manage Venues] Selected venue:', selectedVenue);
     console.log('[Manage Venues] Selected times:', selectedTimes.length);
-
-    if (!token) {
-      Alert.alert(
-        'Authentication Required',
-        'Your session has expired. Please sign out and sign back in.',
-        [
-          { text: 'OK', onPress: () => router.back() }
-        ]
-      );
-      return;
-    }
 
     bulkCreateSlotsMutation.mutate({
       venueId: selectedVenue,

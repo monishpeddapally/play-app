@@ -43,16 +43,17 @@ export default function ProfileScreen() {
   const myVenuesQuery = trpc.venues.getMyVenues.useQuery(undefined, {
     enabled: !isGuest && !!user,
     staleTime: 1000 * 60 * 5,
+    retry: 1,
   });
   
-  const isVenueOwner = !isGuest && (
-    isSuperAdmin || 
-    (!myVenuesQuery.isLoading && myVenuesQuery.data && myVenuesQuery.data.length > 0)
-  );
+  // Super admins always see Manage Venues, regardless of query state
+  // Regular users see it only if they own venues
+  const hasVenues = !myVenuesQuery.isLoading && myVenuesQuery.data && myVenuesQuery.data.length > 0;
+  const isVenueOwner = !isGuest && (isSuperAdmin || hasVenues);
   
   console.log('[Profile] User:', user?.email, 'Role:', user?.role, 'isGuest:', isGuest);
   console.log('[Profile] isSuperAdmin:', isSuperAdmin, 'isVenueOwner:', isVenueOwner);
-  console.log('[Profile] myVenuesQuery.isLoading:', myVenuesQuery.isLoading, 'venuesCount:', myVenuesQuery.data?.length);
+  console.log('[Profile] myVenuesQuery - loading:', myVenuesQuery.isLoading, 'error:', myVenuesQuery.error?.message, 'venuesCount:', myVenuesQuery.data?.length);
   
   const [isEditing, setIsEditing] = useState(false);
   const [name, setName] = useState(user?.name || '');
