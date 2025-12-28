@@ -10,24 +10,46 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MapPin, Star, Clock } from 'lucide-react-native';
 import { router, Href } from 'expo-router';
 import * as Haptics from 'expo-haptics';
+import { useQuery } from '@tanstack/react-query';
 
 import Colors from '@/constants/colors';
-import { trpc } from '@/lib/trpc';
+import { supabase } from '@/lib/supabase-client';
 
 export default function ExploreScreen() {
-  const venuesQuery = trpc.venues.getAllVenues.useQuery(undefined, {
+  const venuesQuery = useQuery({
+    queryKey: ['venues'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('venues')
+        .select('*')
+        .order('rating', { ascending: false });
+
+      if (error) throw error;
+      return data;
+    },
     staleTime: 1000 * 60 * 5,
   });
+
   const venue = venuesQuery.data?.[0];
 
   const today = new Date().toISOString().split('T')[0];
-  const slotsQuery = trpc.slots.getSlots.useQuery(
-    { venueId: venue?.id || '', date: today },
-    { 
-      enabled: !!venue?.id,
-      staleTime: 1000 * 60 * 2,
-    }
-  );
+  const slotsQuery = useQuery({
+    queryKey: ['slots', venue?.id, today],
+    queryFn: async () => {
+      if (!venue?.id) return [];
+      const { data, error } = await supabase
+        .from('venue_slots')
+        .select('*')
+        .eq('venue_id', venue.id)
+        .eq('date', today)
+        .order('time', { ascending: true });
+
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!venue?.id,
+    staleTime: 1000 * 60 * 2,
+  });
 
   const availableSlots = slotsQuery.data?.filter(slot => slot.available).length || 0;
 
