@@ -105,17 +105,28 @@ export default function ProfileScreen() {
         router.push('/(tabs)/bookings' as Href);
       },
     },
-    {
+    // Venue Owner: Manage their own venue slots
+    ...(user?.role === 'venue_owner' ? [{
       icon: Building2,
-      label: 'Manage Venues',
-      subtitle: 'Control slot availability',
+      label: 'Manage Slots',
+      subtitle: 'Control your venue availability',
       action: () => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        router.push('/manage-venues' as Href);
+        router.push('/manage-slots' as Href);
       },
       authRequired: true,
-      venueOwnerOnly: true,
-    },
+    }] : []),
+    // Super Admin: Manage all venues
+    ...(user?.role === 'super_admin' ? [{
+      icon: Building2,
+      label: 'Manage All Venues',
+      subtitle: 'Admin access to all venues',
+      action: () => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        router.push('/admin-venues' as Href);
+      },
+      authRequired: true,
+    }] : []),
     {
       icon: Star,
       label: 'Rate Us',

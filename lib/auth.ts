@@ -14,11 +14,13 @@ async function hashPassword(password: string): Promise<string> {
   return hash;
 }
 
+export type UserRole = 'end_user' | 'venue_owner' | 'super_admin';
+
 export interface AuthUser {
   id: string;
   name: string;
   email: string;
-  role?: string;
+  role: UserRole;
   stats: {
     games: number;
     hours: number;
@@ -40,6 +42,7 @@ export async function registerUser(name: string, email: string, password: string
     name,
     email,
     password: hashedPassword,
+    role: 'end_user' as UserRole,
     stats: {
       games: 0,
       hours: 0,
@@ -288,6 +291,7 @@ async function getOrCreateOAuthUser(supabaseUser: any): Promise<AuthUser> {
       name,
       email: supabaseUser.email,
       password: '',
+      role: 'end_user' as UserRole,
       stats: {
         games: 0,
         hours: 0,
@@ -331,6 +335,7 @@ async function getOrCreatePhoneUser(supabaseUser: any, phoneNumber: string): Pro
       email: supabaseUser.email || '',
       phone: phoneNumber,
       password: '',
+      role: 'end_user' as UserRole,
       stats: {
         games: 0,
         hours: 0,
@@ -348,6 +353,7 @@ async function getOrCreatePhoneUser(supabaseUser: any, phoneNumber: string): Pro
     id: user.id,
     name: user.name,
     email: user.email || '',
+    role: user.role || 'end_user',
     stats: user.stats || { games: 0, hours: 0, level: 'Beginner' },
   };
 }
