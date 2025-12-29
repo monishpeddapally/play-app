@@ -114,7 +114,7 @@ export default function AdminVenuesScreen() {
                     <Text style={styles.venueDetail}>•</Text>
                     <Text style={styles.venueDetail}>⭐ {venue.rating}</Text>
                   </View>
-                  <Text style={styles.ownerInfo}>Owner ID: {venue.owner_id.slice(0, 8)}...</Text>
+                  <Text style={styles.ownerInfo}>Owner ID: {venue.owner_id ? venue.owner_id.slice(0, 8) + '...' : 'N/A'}</Text>
                 </View>
                 <View style={styles.actions}>
                   <TouchableOpacity
