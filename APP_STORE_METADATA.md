@@ -49,7 +49,7 @@ Questions or need help? Contact us at support@playapp.com
 We typically respond within 24 hours.
 
 **PRIVACY**
-Your privacy matters. We don't sell your data. View our full privacy policy at [privacy policy URL].
+Your privacy matters. We don't sell your data. View our full privacy policy at https://play-privacy.vercel.app
 
 ## Keywords (100 characters max)
 pickleball,court booking,sports,venues,tennis,paddle,recreation,fitness,booking,schedule
@@ -65,8 +65,7 @@ https://playapp.com/support
 https://playapp.com
 
 ## Privacy Policy URL
-[TO BE ADDED - Host privacy-policy.html and add URL here]
-Example: https://playapp.com/privacy-policy.html
+https://play-privacy.vercel.app
 
 ## App Category
 Primary: **Sports**

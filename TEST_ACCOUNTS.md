@@ -76,7 +76,7 @@ The app uses Stripe in test mode. To test payment functionality:
 
 3. **Support Contact:** support@playapp.com (displayed in Help & Support section)
 
-4. **Privacy Policy:** Available at [privacy policy URL - will be added when hosted]
+4. **Privacy Policy:** Available at https://play-privacy.vercel.app
 
 5. **No Beta Features:** All features are production-ready. No "coming soon" or "beta" labels.
 
