@@ -164,7 +164,7 @@ export default function ManageSlotsScreen() {
           onPress={() => router.back()}
           style={styles.backButton}
         >
-          <ChevronLeft size={24} color={Colors.text.primary} />
+          <ChevronLeft size={24} color={Colors.light.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Manage Slots</Text>
         <View style={{ width: 24 }} />
@@ -175,7 +175,7 @@ export default function ManageSlotsScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Select Venue</Text>
           {venuesQuery.isLoading ? (
-            <ActivityIndicator color={Colors.primary} />
+            <ActivityIndicator color={Colors.light.primary} />
           ) : venuesQuery.data?.length === 0 ? (
             <Text style={styles.emptyText}>No venues found</Text>
           ) : (
@@ -205,7 +205,7 @@ export default function ManageSlotsScreen() {
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Select Date</Text>
             <View style={styles.dateSelector}>
-              <Calendar size={20} color={Colors.primary} />
+              <Calendar size={20} color={Colors.light.primary} />
               <Text style={styles.dateText}>{selectedDate}</Text>
             </View>
           </View>
@@ -226,7 +226,7 @@ export default function ManageSlotsScreen() {
             </View>
 
             {slotsQuery.isLoading ? (
-              <ActivityIndicator color={Colors.primary} />
+              <ActivityIndicator color={Colors.light.primary} />
             ) : slotsQuery.data?.length === 0 ? (
               <Text style={styles.emptyText}>No slots for this date</Text>
             ) : (
@@ -271,7 +271,7 @@ export default function ManageSlotsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: Colors.light.background,
   },
   header: {
     flexDirection: 'row',
@@ -280,7 +280,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+    borderBottomColor: Colors.light.border,
   },
   backButton: {
     padding: 8,
@@ -288,7 +288,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 18,
     fontWeight: '600',
-    color: Colors.text.primary,
+    color: Colors.light.text,
   },
   content: {
     flex: 1,
@@ -306,7 +306,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: Colors.text.primary,
+    color: Colors.light.text,
     marginBottom: 12,
   },
   venueCard: {
@@ -318,21 +318,21 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   venueCardSelected: {
-    borderColor: Colors.primary,
+    borderColor: Colors.light.primary,
     backgroundColor: '#F0F9FF',
   },
   venueName: {
     fontSize: 16,
     fontWeight: '600',
-    color: Colors.text.primary,
+    color: Colors.light.text,
     marginBottom: 4,
   },
   venueNameSelected: {
-    color: Colors.primary,
+    color: Colors.light.primary,
   },
   venueLocation: {
     fontSize: 14,
-    color: Colors.text.secondary,
+    color: Colors.light.secondaryText,
   },
   dateSelector: {
     flexDirection: 'row',
@@ -344,13 +344,13 @@ const styles = StyleSheet.create({
   },
   dateText: {
     fontSize: 16,
-    color: Colors.text.primary,
+    color: Colors.light.text,
     fontWeight: '500',
   },
   addButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.primary,
+    backgroundColor: Colors.light.primary,
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 8,
@@ -379,7 +379,7 @@ const styles = StyleSheet.create({
   slotTime: {
     fontSize: 16,
     fontWeight: '600',
-    color: Colors.text.primary,
+    color: Colors.light.text,
   },
   availabilityBadge: {
     paddingHorizontal: 12,
@@ -403,7 +403,7 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     textAlign: 'center',
-    color: Colors.text.secondary,
+    color: Colors.light.secondaryText,
     fontSize: 14,
     marginTop: 16,
   },

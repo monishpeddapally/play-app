@@ -83,7 +83,7 @@ export default function AdminVenuesScreen() {
           onPress={() => router.back()}
           style={styles.backButton}
         >
-          <ChevronLeft size={24} color={Colors.text.primary} />
+          <ChevronLeft size={24} color={Colors.light.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Manage All Venues</Text>
         <View style={{ width: 24 }} />
@@ -98,7 +98,7 @@ export default function AdminVenuesScreen() {
           </View>
 
           {venuesQuery.isLoading ? (
-            <ActivityIndicator color={Colors.primary} style={{ marginTop: 20 }} />
+            <ActivityIndicator color={Colors.light.primary} style={{ marginTop: 20 }} />
           ) : venuesQuery.data?.length === 0 ? (
             <Text style={styles.emptyText}>No venues found</Text>
           ) : (
@@ -136,7 +136,7 @@ export default function AdminVenuesScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: Colors.light.background,
   },
   header: {
     flexDirection: 'row',
@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+    borderBottomColor: Colors.light.border,
   },
   backButton: {
     padding: 8,
@@ -153,7 +153,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 18,
     fontWeight: '600',
-    color: Colors.text.primary,
+    color: Colors.light.text,
   },
   content: {
     flex: 1,
@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 18,
     fontWeight: '600',
-    color: Colors.text.primary,
+    color: Colors.light.text,
   },
   venueCard: {
     flexDirection: 'row',
@@ -193,12 +193,12 @@ const styles = StyleSheet.create({
   venueName: {
     fontSize: 16,
     fontWeight: '600',
-    color: Colors.text.primary,
+    color: Colors.light.text,
     marginBottom: 4,
   },
   venueLocation: {
     fontSize: 14,
-    color: Colors.text.secondary,
+    color: Colors.light.secondaryText,
     marginBottom: 8,
   },
   venueDetails: {
@@ -209,11 +209,11 @@ const styles = StyleSheet.create({
   },
   venueDetail: {
     fontSize: 12,
-    color: Colors.text.secondary,
+    color: Colors.light.secondaryText,
   },
   ownerInfo: {
     fontSize: 12,
-    color: Colors.text.muted,
+    color: Colors.light.secondaryText,
     fontFamily: 'monospace',
   },
   actions: {
@@ -228,7 +228,7 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     textAlign: 'center',
-    color: Colors.text.secondary,
+    color: Colors.light.secondaryText,
     fontSize: 14,
     marginTop: 32,
   },
