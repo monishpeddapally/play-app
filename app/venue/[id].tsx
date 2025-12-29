@@ -41,9 +41,10 @@ import * as Haptics from 'expo-haptics';
 import Colors from '@/constants/colors';
 import { useBookings } from '@/providers/BookingsProvider';
 import { useUser } from '@/providers/UserProvider';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase-client';
 import { useStripe, CardField } from '@/lib/stripe';
+import { createPaymentIntent, createBooking } from '@/lib/supabase-functions';
 
 export default function VenueDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -241,43 +242,109 @@ export default function VenueDetailsScreen() {
   };
 
   const handlePayment = async () => {
-    // For MVP: Skip payment processing and go directly to booking
-    // TODO: Implement Stripe payment with Supabase Edge Functions
-    setShowPaymentModal(false);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    if (!cardDetails?.complete) {
+      Alert.alert('Card Required', 'Please enter valid card details');
+      return;
+    }
 
-    setTimeout(() => {
-      completeBooking();
-    }, 300);
+    if (!cardholderName.trim()) {
+      Alert.alert('Name Required', 'Please enter cardholder name');
+      return;
+    }
+
+    if (!billingZip.trim()) {
+      Alert.alert('ZIP Required', 'Please enter billing ZIP code');
+      return;
+    }
+
+    setIsProcessingPayment(true);
+    Keyboard.dismiss();
+
+    try {
+      const slots = slotsQuery.data?.filter((s) => selectedSlots.includes(s.id));
+      if (!slots || slots.length === 0) {
+        throw new Error('No slots selected');
+      }
+
+      const totalPrice = venue!.price * selectedSlots.length;
+
+      console.log('[Payment] Creating payment intent via Supabase Edge Function...');
+
+      const { clientSecret, paymentIntentId } = await createPaymentIntent({
+        amount: totalPrice,
+        currency: 'usd',
+        venueId: venue!.id,
+        venueName: venue!.name,
+        date: selectedDate.toISOString().split('T')[0],
+        time: slots[0].time,
+      });
+
+      console.log('[Payment] Confirming payment with Stripe...');
+
+      const { error: confirmError } = await confirmPayment(clientSecret, {
+        paymentMethodType: 'Card',
+        paymentMethodData: {
+          billingDetails: {
+            name: cardholderName,
+            postalCode: billingZip,
+          },
+        },
+      });
+
+      if (confirmError) {
+        console.error('[Payment] Payment confirmation failed:', confirmError);
+        throw new Error(confirmError.message || 'Payment failed');
+      }
+
+      console.log('[Payment] Payment successful, creating booking...');
+
+      setShowPaymentModal(false);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+
+      setTimeout(() => {
+        completeBooking(paymentIntentId);
+      }, 300);
+    } catch (error: any) {
+      console.error('[Payment] Payment error:', error);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert('Payment Failed', error.message || 'Unable to process payment. Please try again.');
+    } finally {
+      setIsProcessingPayment(false);
+    }
   };
 
-  const completeBooking = async () => {
+  const completeBooking = async (paymentIntentId?: string) => {
     const slots = slotsQuery.data?.filter((s) => selectedSlots.includes(s.id));
     if (!slots || slots.length === 0) return;
 
     setIsBookingLoading(true);
     try {
-      const totalPrice = venue.price * selectedSlots.length;
-      const timeRange = slots.length === 1 
+      const totalPrice = venue!.price * selectedSlots.length;
+      const timeRange = slots.length === 1
         ? `${slots[0].time} - ${getEndTime(slots[0].time)}`
         : `${slots.length} slots: ${slots[0].time} - ${getEndTime(slots[slots.length - 1].time)}`;
 
-      const newBooking = await addBooking({
-        venueId: venue.id,
-        venueName: venue.name,
-        sport: venue.sport,
+      console.log('[Booking] Creating booking via Supabase Edge Function...');
+
+      const newBooking = await createBooking({
+        venue_id: venue!.id,
+        venueName: venue!.name,
+        sport: venue!.sport,
         date: formatDisplayDate(selectedDate),
         time: timeRange,
         price: totalPrice,
         totalSlots: selectedSlots.length,
+        paymentIntentId,
       });
+
+      console.log('[Booking] Booking created, navigating to confirmation...');
 
       router.replace({
         pathname: '/booking-confirmation',
         params: {
-          venueId: venue.id,
-          venueName: venue.name,
-          sport: venue.sport,
+          venueId: venue!.id,
+          venueName: venue!.name,
+          sport: venue!.sport,
           date: formatDisplayDate(selectedDate),
           time: timeRange,
           price: totalPrice.toString(),

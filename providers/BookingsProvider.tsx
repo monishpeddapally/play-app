@@ -3,8 +3,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import createContextHook from '@nkzw/create-context-hook';
 import { Booking } from '@/types';
 import { useUser } from './UserProvider';
-import { trpcVanilla } from '@/lib/trpc';
 import { useMutation } from '@tanstack/react-query';
+import { createRefund } from '@/lib/supabase-functions';
 
 export const [BookingsProvider, useBookings] = createContextHook(() => {
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -53,30 +53,16 @@ export const [BookingsProvider, useBookings] = createContextHook(() => {
         throw new Error('User must be authenticated');
       }
 
-      console.log('BookingsProvider: Creating booking via API:', booking);
-      
-      const savedBooking = await trpcVanilla.bookings.createBooking.mutate({
-        venue_id: booking.venueId || 'unknown',
-        venueName: booking.venueName,
-        sport: booking.sport,
-        date: booking.date,
-        time: booking.time,
-        price: booking.price,
-        totalSlots: booking.totalSlots || 1,
-        paymentIntentId: booking.paymentIntentId,
-      });
-
-      console.log('BookingsProvider: Booking saved to database:', savedBooking);
+      console.log('BookingsProvider: Booking data received:', booking);
 
       const newBooking: Booking = {
         ...booking,
-        id: savedBooking.id,
-        userId: savedBooking.userId,
+        id: booking.paymentIntentId || Date.now().toString(),
+        userId: user.id,
         status: 'upcoming' as const,
-        paymentIntentId: savedBooking.paymentIntentId,
         paymentStatus: 'succeeded',
       };
-      
+
       const updatedBookings = [...bookings, newBooking];
       await saveBookings(updatedBookings);
       return newBooking;
@@ -157,9 +143,7 @@ export const [BookingsProvider, useBookings] = createContextHook(() => {
         throw new Error('This booking has already been refunded');
       }
 
-      const refundResult = await trpcVanilla.payments.createRefund.mutate({
-        paymentIntentId: booking.paymentIntentId,
-      });
+      const refundResult = await createRefund(booking.paymentIntentId);
 
       console.log('Refund successful:', refundResult);
 
