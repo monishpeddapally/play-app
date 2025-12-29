@@ -25,6 +25,7 @@ import * as Haptics from 'expo-haptics';
 import Colors from '@/constants/colors';
 import { useUser } from '@/providers/UserProvider';
 import { trpc } from '@/lib/trpc';
+import { supabase } from '@/lib/supabase-client';
 
 import { validateEmail, EmailValidationResult } from '@/utils/emailValidation';
 import { router, Href } from 'expo-router';
@@ -146,13 +147,60 @@ export default function ProfileScreen() {
     {
       icon: HelpCircle,
       label: 'Help & Support',
-      subtitle: 'FAQs & contact',
+      subtitle: 'Contact: support@playapp.com',
       action: () => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        Alert.alert('Help & Support', 'Need help? Contact us:\n\nEmail: support@venueapp.com\nPhone: 1-800-VENUES\n\nOr visit our FAQ section.');
+        Alert.alert('Help & Support', 'Need help? Contact us at:\n\nsupport@playapp.com\n\nWe typically respond within 24 hours.');
       },
     },
   ];
+
+  const handleDeleteAccount = async () => {
+    Alert.alert(
+      'Delete Account',
+      'Are you sure you want to delete your account? This will permanently delete:\n\n• Your profile and stats\n• All your bookings\n• Your venue data (if venue owner)\n\nThis action cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              if (!user?.id) return;
+
+              // Delete user's bookings
+              await supabase.from('bookings').delete().eq('user_id', user.id);
+
+              // If venue owner, delete their venues and slots
+              if (user.role === 'venue_owner') {
+                const { data: venues } = await supabase
+                  .from('venues')
+                  .select('id')
+                  .eq('owner_id', user.id);
+
+                if (venues) {
+                  for (const venue of venues) {
+                    await supabase.from('venue_slots').delete().eq('venue_id', venue.id);
+                  }
+                  await supabase.from('venues').delete().eq('owner_id', user.id);
+                }
+              }
+
+              // Delete user account
+              await supabase.from('users').delete().eq('id', user.id);
+
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+              Alert.alert('Account Deleted', 'Your account has been permanently deleted.');
+              signOut();
+            } catch (error: any) {
+              console.error('Delete account error:', error);
+              Alert.alert('Error', 'Failed to delete account. Please contact support.');
+            }
+          },
+        },
+      ]
+    );
+  };
 
   const stats = [
     { icon: Trophy, label: 'Games', value: user?.stats.games.toString() || '0' },
@@ -308,30 +356,42 @@ export default function ProfileScreen() {
         </View>
 
         {!isGuest && (
-          <TouchableOpacity
-            style={styles.logoutButton}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              Alert.alert(
-                'Sign Out',
-                'Are you sure you want to sign out?',
-                [
-                  { text: 'Cancel', style: 'cancel' },
-                  {
-                    text: 'Sign Out',
-                    style: 'destructive',
-                    onPress: async () => {
-                      await signOut();
-                      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                      Alert.alert('Signed Out', 'You have been signed out successfully.');
+          <>
+            <TouchableOpacity
+              style={styles.logoutButton}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                Alert.alert(
+                  'Sign Out',
+                  'Are you sure you want to sign out?',
+                  [
+                    { text: 'Cancel', style: 'cancel' },
+                    {
+                      text: 'Sign Out',
+                      style: 'destructive',
+                      onPress: async () => {
+                        await signOut();
+                        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                        Alert.alert('Signed Out', 'You have been signed out successfully.');
+                      },
                     },
-                  },
-                ]
-              );
-            }}
-          >
-            <Text style={styles.logoutText}>Sign Out</Text>
-          </TouchableOpacity>
+                  ]
+                );
+              }}
+            >
+              <Text style={styles.logoutText}>Sign Out</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.deleteAccountButton}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                handleDeleteAccount();
+              }}
+            >
+              <Text style={styles.deleteAccountText}>Delete Account</Text>
+            </TouchableOpacity>
+          </>
         )}
 
         <View style={styles.bottomSpacing} />
@@ -515,6 +575,21 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: '#FF3B30',
+  },
+  deleteAccountButton: {
+    marginTop: 12,
+    marginHorizontal: 20,
+    backgroundColor: '#FEE2E2',
+    paddingVertical: 16,
+    borderRadius: 16,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#EF4444',
+  },
+  deleteAccountText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#EF4444',
   },
   bottomSpacing: {
     height: 120,
