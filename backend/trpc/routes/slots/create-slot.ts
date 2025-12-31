@@ -13,11 +13,12 @@ export const createSlotRoute = publicProcedure
   .input(z.object({
     venueId: z.string(),
     date: z.string(),
-    time: z.string(),
-    available: z.boolean().default(true),
+    start_time: z.string(),
+    end_time: z.string(),
+    is_available: z.boolean().default(true),
   }))
   .mutation(async ({ ctx, input }) => {
-    console.log('createSlot called:', input.venueId, input.time);
+    console.log('createSlot called:', input.venueId, input.start_time);
 
     if (!ctx.user) {
       throw new TRPCError({
@@ -28,7 +29,7 @@ export const createSlotRoute = publicProcedure
 
     try {
       const venue = await getVenue(input.venueId);
-      
+
       if (!venue) {
         throw new TRPCError({
           code: 'NOT_FOUND',
@@ -46,8 +47,9 @@ export const createSlotRoute = publicProcedure
       const slot = await createSlot({
         venue_id: input.venueId,
         date: input.date,
-        time: input.time,
-        available: input.available,
+        start_time: input.start_time,
+        end_time: input.end_time,
+        is_available: input.is_available,
       });
 
       console.log('Slot created:', slot.id);

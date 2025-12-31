@@ -348,14 +348,15 @@ export async function getAllVenues(): Promise<any[]> {
 export async function createSlot(slotData: {
   venue_id: string;
   date: string;
-  time: string;
-  available: boolean;
+  start_time: string;
+  end_time: string;
+  is_available: boolean;
 }): Promise<any> {
   const client = getSupabase();
   if (!client) throw new Error('Database not available');
-  
+
   console.log('Creating slot:', slotData);
-  
+
   const { data, error } = await client
     .from('venue_slots')
     .insert({
@@ -364,18 +365,19 @@ export async function createSlot(slotData: {
     })
     .select()
     .single();
-  
+
   if (error) {
     console.error('Create slot error:', error);
     throw new Error(`Failed to create slot: ${error.message}`);
   }
-  
+
   return data;
 }
 
 export async function updateSlot(slotId: string, slotData: Partial<{
-  time: string;
-  available: boolean;
+  start_time: string;
+  end_time: string;
+  is_available: boolean;
 }>): Promise<any> {
   const client = getSupabase();
   if (!client) throw new Error('Database not available');
@@ -438,8 +440,9 @@ export async function getSlotsByVenue(venueId: string, date: string): Promise<an
 export async function bulkCreateSlots(slots: {
   venue_id: string;
   date: string;
-  time: string;
-  available: boolean;
+  start_time: string;
+  end_time: string;
+  is_available: boolean;
 }[]): Promise<any[]> {
   const client = getSupabase();
   if (!client) throw new Error('Database not available');

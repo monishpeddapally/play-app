@@ -14,8 +14,9 @@ export const bulkCreateSlotsRoute = publicProcedure
     venueId: z.string(),
     date: z.string(),
     slots: z.array(z.object({
-      time: z.string(),
-      available: z.boolean().default(true),
+      start_time: z.string(),
+      end_time: z.string(),
+      is_available: z.boolean().default(true),
     })),
   }))
   .mutation(async ({ ctx, input }) => {
@@ -30,7 +31,7 @@ export const bulkCreateSlotsRoute = publicProcedure
 
     try {
       const venue = await getVenue(input.venueId);
-      
+
       if (!venue) {
         throw new TRPCError({
           code: 'NOT_FOUND',
@@ -48,8 +49,9 @@ export const bulkCreateSlotsRoute = publicProcedure
       const slotsData = input.slots.map(slot => ({
         venue_id: input.venueId,
         date: input.date,
-        time: slot.time,
-        available: slot.available,
+        start_time: slot.start_time,
+        end_time: slot.end_time,
+        is_available: slot.is_available,
       }));
 
       const createdSlots = await bulkCreateSlots(slotsData);

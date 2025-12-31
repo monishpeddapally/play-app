@@ -42,7 +42,7 @@ export default function ExploreScreen() {
         .select('*')
         .eq('venue_id', venue.id)
         .eq('date', today)
-        .order('time', { ascending: true });
+        .order('start_time', { ascending: true });
 
       if (error) throw error;
       return data;
@@ -51,7 +51,7 @@ export default function ExploreScreen() {
     staleTime: 1000 * 60 * 2,
   });
 
-  const availableSlots = slotsQuery.data?.filter(slot => slot.available).length || 0;
+  const availableSlots = slotsQuery.data?.filter(slot => slot.is_available).length || 0;
 
   if (venuesQuery.isLoading) {
     return (

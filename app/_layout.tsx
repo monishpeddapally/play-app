@@ -61,6 +61,34 @@ function RootLayoutNav() {
           presentation: "card",
         }}
       />
+      <Stack.Screen
+        name="admin-venues"
+        options={{
+          title: "Manage All Venues",
+          presentation: "card",
+        }}
+      />
+      <Stack.Screen
+        name="manage-slots"
+        options={{
+          title: "Manage Slots",
+          presentation: "card",
+        }}
+      />
+      <Stack.Screen
+        name="settings"
+        options={{
+          title: "Settings",
+          presentation: "card",
+        }}
+      />
+      <Stack.Screen
+        name="admin-venue-slots/[id]"
+        options={{
+          title: "Manage Slots",
+          presentation: "card",
+        }}
+      />
     </Stack>
   );
 }

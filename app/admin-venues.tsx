@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { ChevronLeft, Plus, Edit, Trash2 } from 'lucide-react-native';
+import { ChevronLeft, Plus, Edit, Trash2, Calendar } from 'lucide-react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase-client';
 import Colors from '@/constants/colors';
@@ -19,6 +19,16 @@ import * as Haptics from 'expo-haptics';
 
 export default function AdminVenuesScreen() {
   const queryClient = useQueryClient();
+
+  // Debug: Log current auth user
+  useState(() => {
+    supabase.auth.getUser().then(({ data }) => {
+      console.log('=== DEBUG AUTH INFO ===');
+      console.log('Supabase Auth UID:', data.user?.id);
+      console.log('Supabase Auth Email:', data.user?.email);
+      console.log('Supabase Auth Phone:', data.user?.phone);
+    });
+  });
 
   // Fetch all venues
   const venuesQuery = useQuery({
@@ -36,19 +46,43 @@ export default function AdminVenuesScreen() {
 
   const deleteVenueMutation = useMutation({
     mutationFn: async (venueId: string) => {
+      console.log('=== Starting venue deletion ===');
+      console.log('Venue ID:', venueId);
+
       // Delete all slots for this venue first
-      await supabase
+      const { data: slotsData, error: slotsError } = await supabase
         .from('venue_slots')
         .delete()
-        .eq('venue_id', venueId);
+        .eq('venue_id', venueId)
+        .select();
+
+      console.log('Slots deletion result:', { data: slotsData, error: slotsError });
+
+      if (slotsError) {
+        console.error('Error deleting slots:', slotsError);
+        throw new Error(`Failed to delete venue slots: ${slotsError.message}`);
+      }
 
       // Then delete the venue
-      const { error } = await supabase
+      const { data: venueData, error: venueError } = await supabase
         .from('venues')
         .delete()
-        .eq('id', venueId);
+        .eq('id', venueId)
+        .select();
 
-      if (error) throw error;
+      console.log('Venue deletion result:', { data: venueData, error: venueError });
+
+      if (venueError) {
+        console.error('Error deleting venue:', venueError);
+        throw new Error(`Failed to delete venue: ${venueError.message}`);
+      }
+
+      if (!venueData || venueData.length === 0) {
+        console.error('No venue was deleted - RLS likely blocking');
+        throw new Error('Failed to delete venue - permission denied or venue not found');
+      }
+
+      console.log('=== Venue deleted successfully ===');
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['all-venues'] });
@@ -77,25 +111,8 @@ export default function AdminVenuesScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => router.back()}
-          style={styles.backButton}
-        >
-          <ChevronLeft size={24} color={Colors.light.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Manage All Venues</Text>
-        <View style={{ width: 24 }} />
-      </View>
-
-      <ScrollView style={styles.content}>
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>
-              All Venues ({venuesQuery.data?.length || 0})
-            </Text>
-          </View>
+    <SafeAreaView style={styles.container} edges={['bottom']}>
+      <ScrollView showsVerticalScrollIndicator={false} style={styles.content}>
 
           {venuesQuery.isLoading ? (
             <ActivityIndicator color={Colors.light.primary} style={{ marginTop: 20 }} />
@@ -103,7 +120,14 @@ export default function AdminVenuesScreen() {
             <Text style={styles.emptyText}>No venues found</Text>
           ) : (
             venuesQuery.data?.map((venue) => (
-              <View key={venue.id} style={styles.venueCard}>
+              <TouchableOpacity
+                key={venue.id}
+                style={styles.venueCard}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  router.push(`/admin-venue-slots/${venue.id}`);
+                }}
+              >
                 <View style={styles.venueInfo}>
                   <Text style={styles.venueName}>{venue.name}</Text>
                   <Text style={styles.venueLocation}>{venue.location}</Text>
@@ -119,15 +143,19 @@ export default function AdminVenuesScreen() {
                 <View style={styles.actions}>
                   <TouchableOpacity
                     style={styles.deleteButton}
-                    onPress={() => handleDeleteVenue(venue.id, venue.name)}
+                    onPress={(e) => {
+                      e.stopPropagation();
+                      handleDeleteVenue(venue.id, venue.name);
+                    }}
                   >
                     <Trash2 size={20} color="#EF4444" />
                   </TouchableOpacity>
                 </View>
-              </View>
+              </TouchableOpacity>
             ))
           )}
-        </View>
+
+        <View style={styles.bottomSpacing} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -138,40 +166,9 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.light.background,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.light.border,
-  },
-  backButton: {
-    padding: 8,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: Colors.light.text,
-  },
   content: {
-    flex: 1,
-    padding: 16,
-  },
-  section: {
-    marginBottom: 24,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: Colors.light.text,
+    paddingHorizontal: 20,
+    paddingTop: 20,
   },
   venueCard: {
     flexDirection: 'row',
@@ -231,5 +228,8 @@ const styles = StyleSheet.create({
     color: Colors.light.secondaryText,
     fontSize: 14,
     marginTop: 32,
+  },
+  bottomSpacing: {
+    height: 120,
   },
 });

@@ -51,7 +51,7 @@ export default function ManageSlotsScreen() {
         .select('*')
         .eq('venue_id', selectedVenue)
         .eq('date', selectedDate)
-        .order('time');
+        .order('start_time');
 
       if (error) throw error;
       return data || [];
@@ -63,13 +63,21 @@ export default function ManageSlotsScreen() {
     mutationFn: async (time: string) => {
       if (!selectedVenue) throw new Error('No venue selected');
 
+      // Calculate end time (1 hour after start time)
+      const [hours, minutes] = time.split(':').map(Number);
+      const totalMinutes = hours * 60 + minutes + 60;
+      const endHours = Math.floor(totalMinutes / 60);
+      const endMinutes = totalMinutes % 60;
+      const end_time = `${endHours.toString().padStart(2, '0')}:${endMinutes.toString().padStart(2, '0')}`;
+
       const { data, error } = await supabase
         .from('venue_slots')
         .insert({
           venue_id: selectedVenue,
           date: selectedDate,
-          time,
-          available: true,
+          start_time: time,
+          end_time,
+          is_available: true,
         })
         .select()
         .single();
@@ -107,10 +115,10 @@ export default function ManageSlotsScreen() {
   });
 
   const toggleSlotAvailability = useMutation({
-    mutationFn: async ({ slotId, available }: { slotId: string; available: boolean }) => {
+    mutationFn: async ({ slotId, is_available }: { slotId: string; is_available: boolean }) => {
       const { error } = await supabase
         .from('venue_slots')
-        .update({ available })
+        .update({ is_available })
         .eq('id', slotId);
 
       if (error) throw error;
@@ -233,22 +241,22 @@ export default function ManageSlotsScreen() {
               slotsQuery.data?.map((slot) => (
                 <View key={slot.id} style={styles.slotCard}>
                   <View style={styles.slotInfo}>
-                    <Text style={styles.slotTime}>{slot.time}</Text>
+                    <Text style={styles.slotTime}>{slot.start_time}</Text>
                     <TouchableOpacity
                       style={[
                         styles.availabilityBadge,
-                        !slot.available && styles.unavailableBadge,
+                        !slot.is_available && styles.unavailableBadge,
                       ]}
                       onPress={() => toggleSlotAvailability.mutate({
                         slotId: slot.id,
-                        available: !slot.available,
+                        is_available: !slot.is_available,
                       })}
                     >
                       <Text style={[
                         styles.availabilityText,
-                        !slot.available && styles.unavailableText,
+                        !slot.is_available && styles.unavailableText,
                       ]}>
-                        {slot.available ? 'Available' : 'Unavailable'}
+                        {slot.is_available ? 'Available' : 'Unavailable'}
                       </Text>
                     </TouchableOpacity>
                   </View>

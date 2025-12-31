@@ -19,8 +19,9 @@ export interface TimeSlot {
   id: string;
   venue_id: string;
   date: string;
-  time: string;
-  available: boolean;
+  start_time: string;
+  end_time: string;
+  is_available: boolean;
   created_at?: string;
 }
 

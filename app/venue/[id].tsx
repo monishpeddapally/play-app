@@ -89,7 +89,7 @@ export default function VenueDetailsScreen() {
         .select('*')
         .eq('venue_id', id)
         .eq('date', selectedDate.toISOString().split('T')[0])
-        .order('time', { ascending: true });
+        .order('start_time', { ascending: true });
 
       if (error) throw error;
       return data || [];
@@ -179,8 +179,8 @@ export default function VenueDetailsScreen() {
   const availableSlots = useMemo(() => {
     if (!slotsQuery.data) return [];
     return slotsQuery.data.filter((slot) => {
-      const isPast = isSlotInPast(slot.time);
-      const isAvailable = slot.available && !isPast;
+      const isPast = isSlotInPast(slot.start_time);
+      const isAvailable = slot.is_available && !isPast;
       return showUnavailable || isAvailable;
     });
   }, [slotsQuery.data, showUnavailable, isSlotInPast]);
@@ -188,8 +188,8 @@ export default function VenueDetailsScreen() {
   const unavailableCount = useMemo(() => {
     if (!slotsQuery.data) return 0;
     return slotsQuery.data.filter((slot) => {
-      const isPast = isSlotInPast(slot.time);
-      return !slot.available || isPast;
+      const isPast = isSlotInPast(slot.start_time);
+      return !slot.is_available || isPast;
     }).length;
   }, [slotsQuery.data, isSlotInPast]);
 
@@ -363,10 +363,38 @@ export default function VenueDetailsScreen() {
 
 
   const getEndTime = (startTime: string) => {
-    const hour = parseInt(startTime.split(':')[0]);
-    const isPM = startTime.includes('PM');
-    const nextHour = hour === 12 ? 1 : hour + 1;
-    return `${nextHour}:00 ${isPM ? 'PM' : 'AM'}`;
+    // Handle undefined or null startTime
+    if (!startTime) return '';
+
+    // Parse the time string (e.g., "6:00 AM" or "14:00")
+    const timeMatch = startTime.match(/(\d+):(\d+)\s*(AM|PM)?/);
+    if (!timeMatch) return startTime;
+
+    let hour = parseInt(timeMatch[1]);
+    const minute = parseInt(timeMatch[2]);
+    const period = timeMatch[3];
+
+    // Convert to 24-hour if AM/PM format
+    if (period) {
+      if (period === 'PM' && hour !== 12) {
+        hour += 12;
+      } else if (period === 'AM' && hour === 12) {
+        hour = 0;
+      }
+    }
+
+    // Add 1 hour
+    let endHour = hour + 1;
+
+    // Convert back to 12-hour format if original had AM/PM
+    if (period) {
+      const endPeriod = endHour >= 12 ? 'PM' : 'AM';
+      const displayHour = endHour > 12 ? endHour - 12 : endHour === 0 ? 12 : endHour;
+      return `${displayHour}:${minute.toString().padStart(2, '0')} ${endPeriod}`;
+    }
+
+    // Return 24-hour format
+    return `${endHour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
   };
 
   const formatDisplayDate = (date: Date) => {
@@ -860,10 +888,10 @@ export default function VenueDetailsScreen() {
 
             <View style={styles.slotsGrid}>
               {availableSlots.map((slot) => {
-                const isPast = isSlotInPast(slot.time);
-                const isAvailable = slot.available && !isPast;
+                const isPast = isSlotInPast(slot.start_time);
+                const isAvailable = slot.is_available && !isPast;
                 const unavailableReason = isPast ? 'Past' : 'Booked';
-                
+
                 return (
                   <TouchableOpacity
                     key={slot.id}
@@ -895,7 +923,7 @@ export default function VenueDetailsScreen() {
                             selectedSlots.includes(slot.id) && styles.slotTextSelected,
                           ]}
                         >
-                          {slot.time}
+                          {slot.start_time}
                         </Text>
                       </View>
                       {!isAvailable && (

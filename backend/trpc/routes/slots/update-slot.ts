@@ -13,8 +13,9 @@ export const updateSlotRoute = publicProcedure
   .input(z.object({
     slotId: z.string(),
     venueId: z.string(),
-    time: z.string().optional(),
-    available: z.boolean().optional(),
+    start_time: z.string().optional(),
+    end_time: z.string().optional(),
+    is_available: z.boolean().optional(),
   }))
   .mutation(async ({ ctx, input }) => {
     console.log('updateSlot called:', input.slotId);
