@@ -427,7 +427,7 @@ export async function getSlotsByVenue(venueId: string, date: string): Promise<an
     .select('*')
     .eq('venue_id', venueId)
     .eq('date', date)
-    .order('time', { ascending: true });
+    .order('start_time', { ascending: true });
   
   if (error) {
     console.error('Get slots error:', error);

@@ -276,7 +276,7 @@ export default function VenueDetailsScreen() {
         venueId: venue!.id,
         venueName: venue!.name,
         date: selectedDate.toISOString().split('T')[0],
-        time: slots[0].time,
+        time: slots[0].start_time,
       });
 
       console.log('[Payment] Confirming payment with Stripe...');
@@ -321,8 +321,8 @@ export default function VenueDetailsScreen() {
     try {
       const totalPrice = venue!.price * selectedSlots.length;
       const timeRange = slots.length === 1
-        ? `${slots[0].time} - ${getEndTime(slots[0].time)}`
-        : `${slots.length} slots: ${slots[0].time} - ${getEndTime(slots[slots.length - 1].time)}`;
+        ? `${slots[0].start_time} - ${slots[0].end_time || getEndTime(slots[0].start_time)}`
+        : `${slots.length} slots: ${slots[0].start_time} - ${slots[slots.length - 1].end_time || getEndTime(slots[slots.length - 1].start_time)}`;
 
       console.log('[Booking] Creating booking via Supabase Edge Function...');
 

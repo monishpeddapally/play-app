@@ -20,22 +20,22 @@ SELECT
   ARRAY['Parking', 'Changing Room', 'Equipment Rental', 'Coaching', 'Pro Shop', 'Water']::text[]
 ON CONFLICT (id) DO NOTHING;
 
--- Insert time slots for today
-INSERT INTO venue_slots (id, venue_id, date, time, available)
+-- Insert time slots for today (1-hour slots with start_time and end_time)
+INSERT INTO venue_slots (id, venue_id, date, start_time, end_time, is_available)
 VALUES
-  ('slot-1', '550e8400-e29b-41d4-a716-446655440000', CURRENT_DATE::text, '6:00 AM', true),
-  ('slot-2', '550e8400-e29b-41d4-a716-446655440000', CURRENT_DATE::text, '7:00 AM', true),
-  ('slot-3', '550e8400-e29b-41d4-a716-446655440000', CURRENT_DATE::text, '8:00 AM', true),
-  ('slot-4', '550e8400-e29b-41d4-a716-446655440000', CURRENT_DATE::text, '9:00 AM', true),
-  ('slot-5', '550e8400-e29b-41d4-a716-446655440000', CURRENT_DATE::text, '10:00 AM', false),
-  ('slot-6', '550e8400-e29b-41d4-a716-446655440000', CURRENT_DATE::text, '11:00 AM', true),
-  ('slot-7', '550e8400-e29b-41d4-a716-446655440000', CURRENT_DATE::text, '12:00 PM', true),
-  ('slot-8', '550e8400-e29b-41d4-a716-446655440000', CURRENT_DATE::text, '1:00 PM', false),
-  ('slot-9', '550e8400-e29b-41d4-a716-446655440000', CURRENT_DATE::text, '2:00 PM', true),
-  ('slot-10', '550e8400-e29b-41d4-a716-446655440000', CURRENT_DATE::text, '3:00 PM', true),
-  ('slot-11', '550e8400-e29b-41d4-a716-446655440000', CURRENT_DATE::text, '4:00 PM', true),
-  ('slot-12', '550e8400-e29b-41d4-a716-446655440000', CURRENT_DATE::text, '5:00 PM', true),
-  ('slot-13', '550e8400-e29b-41d4-a716-446655440000', CURRENT_DATE::text, '6:00 PM', true),
-  ('slot-14', '550e8400-e29b-41d4-a716-446655440000', CURRENT_DATE::text, '7:00 PM', false),
-  ('slot-15', '550e8400-e29b-41d4-a716-446655440000', CURRENT_DATE::text, '8:00 PM', true)
+  ('slot-1', '550e8400-e29b-41d4-a716-446655440000', CURRENT_DATE::text, '06:00', '07:00', true),
+  ('slot-2', '550e8400-e29b-41d4-a716-446655440000', CURRENT_DATE::text, '07:00', '08:00', true),
+  ('slot-3', '550e8400-e29b-41d4-a716-446655440000', CURRENT_DATE::text, '08:00', '09:00', true),
+  ('slot-4', '550e8400-e29b-41d4-a716-446655440000', CURRENT_DATE::text, '09:00', '10:00', true),
+  ('slot-5', '550e8400-e29b-41d4-a716-446655440000', CURRENT_DATE::text, '10:00', '11:00', false),
+  ('slot-6', '550e8400-e29b-41d4-a716-446655440000', CURRENT_DATE::text, '11:00', '12:00', true),
+  ('slot-7', '550e8400-e29b-41d4-a716-446655440000', CURRENT_DATE::text, '12:00', '13:00', true),
+  ('slot-8', '550e8400-e29b-41d4-a716-446655440000', CURRENT_DATE::text, '13:00', '14:00', false),
+  ('slot-9', '550e8400-e29b-41d4-a716-446655440000', CURRENT_DATE::text, '14:00', '15:00', true),
+  ('slot-10', '550e8400-e29b-41d4-a716-446655440000', CURRENT_DATE::text, '15:00', '16:00', true),
+  ('slot-11', '550e8400-e29b-41d4-a716-446655440000', CURRENT_DATE::text, '16:00', '17:00', true),
+  ('slot-12', '550e8400-e29b-41d4-a716-446655440000', CURRENT_DATE::text, '17:00', '18:00', true),
+  ('slot-13', '550e8400-e29b-41d4-a716-446655440000', CURRENT_DATE::text, '18:00', '19:00', true),
+  ('slot-14', '550e8400-e29b-41d4-a716-446655440000', CURRENT_DATE::text, '19:00', '20:00', false),
+  ('slot-15', '550e8400-e29b-41d4-a716-446655440000', CURRENT_DATE::text, '20:00', '21:00', true)
 ON CONFLICT (id) DO NOTHING;
