@@ -1,32 +1,7 @@
 {
-  "version": 2,
-  "name": "play-privacy",
-  "builds": [
-    {
-      "src": "privacy-policy.html",
-      "use": "@vercel/static"
-    },
-    {
-      "src": "public/**",
-      "use": "@vercel/static"
-    }
-  ],
-  "routes": [
-    {
-      "src": "/",
-      "dest": "/privacy-policy.html"
-    },
-    {
-      "src": "/privacy",
-      "dest": "/privacy-policy.html"
-    },
-    {
-      "src": "/privacy-policy",
-      "dest": "/privacy-policy.html"
-    },
-    {
-      "src": "/privacy.html",
-      "dest": "/public/privacy.html"
-    }
+  "rewrites": [
+    { "source": "/", "destination": "/privacy-policy.html" },
+    { "source": "/privacy", "destination": "/privacy-policy.html" },
+    { "source": "/privacy-policy", "destination": "/privacy-policy.html" }
   ]
 }
