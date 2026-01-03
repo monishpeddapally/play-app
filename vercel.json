@@ -5,6 +5,10 @@
     {
       "src": "privacy-policy.html",
       "use": "@vercel/static"
+    },
+    {
+      "src": "public/**",
+      "use": "@vercel/static"
     }
   ],
   "routes": [
@@ -19,6 +23,10 @@
     {
       "src": "/privacy-policy",
       "dest": "/privacy-policy.html"
+    },
+    {
+      "src": "/privacy.html",
+      "dest": "/public/privacy.html"
     }
   ]
 }
