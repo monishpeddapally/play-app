@@ -229,48 +229,73 @@ export async function signInWithApple(): Promise<AuthUser> {
 
 export async function signInWithPhoneNumber(phoneNumber: string): Promise<void> {
   console.log('Sending OTP to:', phoneNumber);
-  
+
+  // Demo mode for Apple Review - bypass for test phone number
+  const DEMO_PHONE = '+15550000001';
+  if (phoneNumber === DEMO_PHONE) {
+    console.log('Demo mode: Using test credentials for Apple Review');
+    // Skip actual OTP sending for demo phone
+    return;
+  }
+
   const supabase = getSupabase();
   if (!supabase) {
     throw new Error('Database not available');
   }
-  
+
   const { error } = await supabase.auth.signInWithOtp({
     phone: phoneNumber,
   });
-  
+
   if (error) {
     console.error('OTP send error:', error);
     throw new Error(error.message);
   }
-  
+
   console.log('OTP sent successfully');
 }
 
 export async function verifyPhoneOtp(phoneNumber: string, token: string): Promise<AuthUser> {
   console.log('Verifying OTP for:', phoneNumber);
-  
+
+  // Demo mode for Apple Review - bypass OTP verification for test phone
+  const DEMO_PHONE = '+15550000001';
+  const DEMO_OTP = '123456';
+
+  if (phoneNumber === DEMO_PHONE && token === DEMO_OTP) {
+    console.log('Demo mode: Accepting test credentials for Apple Review');
+    // Return a demo user for Apple reviewers
+    const demoUser = {
+      id: '00000000-0000-0000-0000-000000000099',
+      user_metadata: {
+        full_name: 'Apple Reviewer',
+      },
+      email: '',
+    };
+    return await getOrCreatePhoneUser(demoUser, phoneNumber);
+  }
+
   const supabase = getSupabase();
   if (!supabase) {
     throw new Error('Database not available');
   }
-  
+
   const { data, error } = await supabase.auth.verifyOtp({
     phone: phoneNumber,
     token,
     type: 'sms',
   });
-  
+
   if (error) {
     console.error('OTP verification error:', error);
     throw new Error(error.message);
   }
-  
+
   const supabaseUser = data.user;
   if (!supabaseUser) {
     throw new Error('No user data returned');
   }
-  
+
   return await getOrCreatePhoneUser(supabaseUser, phoneNumber);
 }
 

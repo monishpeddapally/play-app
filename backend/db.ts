@@ -446,23 +446,228 @@ export async function bulkCreateSlots(slots: {
 }[]): Promise<any[]> {
   const client = getSupabase();
   if (!client) throw new Error('Database not available');
-  
+
   console.log('Bulk creating slots:', slots.length);
-  
+
   const slotsWithTimestamp = slots.map(slot => ({
     ...slot,
     created_at: new Date().toISOString(),
   }));
-  
+
   const { data, error } = await client
     .from('venue_slots')
     .insert(slotsWithTimestamp)
     .select();
-  
+
   if (error) {
     console.error('Bulk create slots error:', error);
     throw new Error(`Failed to bulk create slots: ${error.message}`);
   }
-  
+
   return data || [];
+}
+
+// ============ GAMES ============
+
+export async function createGameRecord(gameData: {
+  creator_id: string;
+  venue_id: string;
+  sport: string;
+  date: string;
+  start_time: string;
+  end_time: string;
+  max_players: number;
+  skill_level: string;
+  price_per_player?: number | null;
+  description?: string | null;
+}): Promise<any> {
+  const client = getSupabase();
+  if (!client) throw new Error('Database not available');
+
+  console.log('Creating game:', gameData);
+
+  const { data, error } = await client
+    .from('games')
+    .insert({
+      ...gameData,
+      current_players: 1,
+      status: 'open',
+      created_at: new Date().toISOString(),
+    })
+    .select()
+    .single();
+
+  if (error) {
+    console.error('Create game error:', error);
+    throw new Error(`Failed to create game: ${error.message}`);
+  }
+
+  return data;
+}
+
+export async function getGameRecord(gameId: string): Promise<any> {
+  const client = getSupabase();
+  if (!client) return null;
+
+  const { data, error } = await client
+    .from('games')
+    .select('*')
+    .eq('id', gameId)
+    .single();
+
+  if (error && error.code !== 'PGRST116') {
+    console.error('Get game error:', error);
+    throw new Error(`Database error: ${error.message}`);
+  }
+
+  return data;
+}
+
+export async function getGamesFiltered(filters?: {
+  venue_id?: string;
+  sport?: string;
+  date?: string;
+  skill_level?: string;
+  status?: string;
+}): Promise<any[]> {
+  const client = getSupabase();
+  if (!client) return [];
+
+  let queryBuilder = client.from('games').select('*');
+
+  if (filters?.venue_id) queryBuilder = queryBuilder.eq('venue_id', filters.venue_id);
+  if (filters?.sport) queryBuilder = queryBuilder.eq('sport', filters.sport);
+  if (filters?.date) queryBuilder = queryBuilder.eq('date', filters.date);
+  if (filters?.skill_level) queryBuilder = queryBuilder.eq('skill_level', filters.skill_level);
+  if (filters?.status) {
+    queryBuilder = queryBuilder.eq('status', filters.status);
+  } else {
+    queryBuilder = queryBuilder.in('status', ['open', 'full']);
+  }
+
+  queryBuilder = queryBuilder.order('date', { ascending: true }).order('start_time', { ascending: true });
+
+  const { data, error } = await queryBuilder;
+
+  if (error) {
+    console.error('Get games error:', error);
+    throw new Error(`Failed to get games: ${error.message}`);
+  }
+
+  return data || [];
+}
+
+export async function updateGameRecord(gameId: string, gameData: Record<string, any>): Promise<any> {
+  const client = getSupabase();
+  if (!client) throw new Error('Database not available');
+
+  const { data, error } = await client
+    .from('games')
+    .update(gameData)
+    .eq('id', gameId)
+    .select()
+    .single();
+
+  if (error) {
+    console.error('Update game error:', error);
+    throw new Error(`Failed to update game: ${error.message}`);
+  }
+
+  return data;
+}
+
+export async function getUserCreatedGames(userId: string): Promise<any[]> {
+  const client = getSupabase();
+  if (!client) return [];
+
+  const { data, error } = await client
+    .from('games')
+    .select('*')
+    .eq('creator_id', userId)
+    .order('date', { ascending: true });
+
+  if (error) {
+    console.error('Get user created games error:', error);
+    throw new Error(`Failed to get user games: ${error.message}`);
+  }
+
+  return data || [];
+}
+
+// ============ GAME PARTICIPANTS ============
+
+export async function addGameParticipant(gameId: string, userId: string): Promise<any> {
+  const client = getSupabase();
+  if (!client) throw new Error('Database not available');
+
+  const { data, error } = await client
+    .from('game_participants')
+    .insert({
+      game_id: gameId,
+      user_id: userId,
+      joined_at: new Date().toISOString(),
+      status: 'joined',
+    })
+    .select()
+    .single();
+
+  if (error) {
+    console.error('Add game participant error:', error);
+    throw new Error(`Failed to join game: ${error.message}`);
+  }
+
+  return data;
+}
+
+export async function removeGameParticipant(gameId: string, userId: string): Promise<void> {
+  const client = getSupabase();
+  if (!client) throw new Error('Database not available');
+
+  const { error } = await client
+    .from('game_participants')
+    .delete()
+    .eq('game_id', gameId)
+    .eq('user_id', userId);
+
+  if (error) {
+    console.error('Remove game participant error:', error);
+    throw new Error(`Failed to leave game: ${error.message}`);
+  }
+}
+
+export async function getGameParticipants(gameId: string): Promise<any[]> {
+  const client = getSupabase();
+  if (!client) return [];
+
+  const { data, error } = await client
+    .from('game_participants')
+    .select('*')
+    .eq('game_id', gameId)
+    .eq('status', 'joined')
+    .order('joined_at', { ascending: true });
+
+  if (error) {
+    console.error('Get game participants error:', error);
+    throw new Error(`Failed to get participants: ${error.message}`);
+  }
+
+  return data || [];
+}
+
+export async function getUserJoinedGameIds(userId: string): Promise<string[]> {
+  const client = getSupabase();
+  if (!client) return [];
+
+  const { data, error } = await client
+    .from('game_participants')
+    .select('game_id')
+    .eq('user_id', userId)
+    .eq('status', 'joined');
+
+  if (error) {
+    console.error('Get user joined games error:', error);
+    throw new Error(`Failed to get joined games: ${error.message}`);
+  }
+
+  return (data || []).map((d: any) => d.game_id);
 }

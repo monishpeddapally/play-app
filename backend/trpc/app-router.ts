@@ -18,6 +18,13 @@ import { updateSlotRoute } from "./routes/slots/update-slot";
 import { deleteSlotRoute } from "./routes/slots/delete-slot";
 import { createBookingProcedure } from "./routes/bookings/create-booking";
 import { getMyBookingsProcedure } from "./routes/bookings/get-my-bookings";
+import { createGameProcedure } from "./routes/games/create-game";
+import { getGamesProcedure } from "./routes/games/get-games";
+import { getGameProcedure } from "./routes/games/get-game";
+import { joinGameProcedure } from "./routes/games/join-game";
+import { leaveGameProcedure } from "./routes/games/leave-game";
+import { cancelGameProcedure } from "./routes/games/cancel-game";
+import { getMyGamesProcedure } from "./routes/games/get-my-games";
 
 export const appRouter = createTRPCRouter({
   example: createTRPCRouter({
@@ -50,6 +57,15 @@ export const appRouter = createTRPCRouter({
   bookings: createTRPCRouter({
     createBooking: createBookingProcedure,
     getMyBookings: getMyBookingsProcedure,
+  }),
+  games: createTRPCRouter({
+    createGame: createGameProcedure,
+    getGames: getGamesProcedure,
+    getGame: getGameProcedure,
+    joinGame: joinGameProcedure,
+    leaveGame: leaveGameProcedure,
+    cancelGame: cancelGameProcedure,
+    getMyGames: getMyGamesProcedure,
   }),
 });
 

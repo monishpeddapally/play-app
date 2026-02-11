@@ -25,6 +25,7 @@ import * as Haptics from 'expo-haptics';
 
 import Colors from '@/constants/colors';
 import { useUser } from '@/providers/UserProvider';
+import { useGames } from '@/providers/GamesProvider';
 import { trpc } from '@/lib/trpc';
 import { validateEmail, EmailValidationResult } from '@/utils/emailValidation';
 import { router, Href } from 'expo-router';
@@ -37,6 +38,7 @@ function checkIsSuperAdmin(role?: string): boolean {
 
 export default function ProfileScreen() {
   const { user, isGuest, signOut, updateProfile } = useUser();
+  const { myCreatedGames, myJoinedGames } = useGames();
   
   const userRole = user?.role;
   const isSuperAdmin = !isGuest && !!user && checkIsSuperAdmin(userRole);
@@ -164,9 +166,11 @@ export default function ProfileScreen() {
     },
   ];
 
+  const totalGames = (myCreatedGames?.length || 0) + (myJoinedGames?.length || 0);
+
   const stats = [
-    { icon: Trophy, label: 'Games', value: user?.stats.games.toString() || '0' },
-    { icon: Target, label: 'Hours', value: user?.stats.hours.toString() || '0' },
+    { icon: Trophy, label: 'Games', value: totalGames > 0 ? totalGames.toString() : (user?.stats.games.toString() || '0') },
+    { icon: Target, label: 'Created', value: (myCreatedGames?.length || 0).toString() },
     { icon: Award, label: 'Level', value: user?.stats.level || 'Guest' },
   ];
 
@@ -296,8 +300,8 @@ export default function ProfileScreen() {
           <Text style={styles.sectionTitle}>Account</Text>
           {menuItems.map((item, index) => {
             const IconComponent = item.icon;
-            if (item.authRequired && isGuest) return null;
-            if (item.venueOwnerOnly && !isVenueOwner) return null;
+            if ((item as any).authRequired && isGuest) return null;
+            if ((item as any).venueOwnerOnly && !isVenueOwner) return null;
             return (
               <TouchableOpacity
                 key={index}

@@ -39,6 +39,44 @@ export interface Activity {
   price: number;
 }
 
+export interface Game {
+  id: string;
+  creator_id: string;
+  venue_id: string;
+  venue_name?: string;
+  venue_location?: string;
+  venue_image?: string;
+  sport: string;
+  date: string;
+  start_time: string;
+  end_time: string;
+  max_players: number;
+  current_players: number;
+  skill_level: 'beginner' | 'intermediate' | 'advanced';
+  price_per_player: number | null;
+  status: 'open' | 'full' | 'cancelled' | 'completed';
+  description: string | null;
+  creator_name?: string;
+  created_at?: string;
+}
+
+export interface GameParticipant {
+  id: string;
+  game_id: string;
+  user_id: string;
+  user_name?: string;
+  joined_at: string;
+  status: 'joined' | 'cancelled';
+}
+
+export interface GameFilter {
+  venueId?: string;
+  sport?: string;
+  date?: string;
+  skillLevel?: string;
+  status?: string;
+}
+
 export interface Booking {
   id: string;
   userId: string;

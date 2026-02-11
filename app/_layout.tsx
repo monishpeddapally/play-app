@@ -6,7 +6,7 @@ import React, { useEffect, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { StyleSheet, View, Animated, Image } from "react-native";
 import { BookingsProvider } from "@/providers/BookingsProvider";
-import { ActivitiesProvider } from "@/providers/ActivitiesProvider";
+import { GamesProvider } from "@/providers/GamesProvider";
 import { UserProvider } from "@/providers/UserProvider";
 import { StripeProvider } from "@/providers/StripeProvider";
 import { trpc, trpcClient } from "@/lib/trpc";
@@ -89,6 +89,21 @@ function RootLayoutNav() {
           presentation: "card",
         }}
       />
+      <Stack.Screen
+        name="create-game"
+        options={{
+          title: "Create Game",
+          presentation: "modal",
+          headerShown: false,
+        }}
+      />
+      <Stack.Screen
+        name="game/[id]"
+        options={{
+          title: "Game Details",
+          presentation: "card",
+        }}
+      />
     </Stack>
   );
 }
@@ -149,11 +164,11 @@ export default function RootLayout() {
           <UserProvider>
             <StripeProvider>
               <BookingsProvider>
-                <ActivitiesProvider>
+                <GamesProvider>
                   <GestureHandlerRootView style={styles.container}>
                     <RootLayoutNav />
                   </GestureHandlerRootView>
-                </ActivitiesProvider>
+                </GamesProvider>
               </BookingsProvider>
             </StripeProvider>
           </UserProvider>

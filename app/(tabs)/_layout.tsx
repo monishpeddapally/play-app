@@ -1,5 +1,5 @@
 import { Tabs } from "expo-router";
-import { Store, User, Calendar } from "lucide-react-native";
+import { Store, User, Calendar, Swords } from "lucide-react-native";
 import React, { useEffect, useRef } from "react";
 import { StyleSheet, View, Animated, Dimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -7,15 +7,17 @@ import { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
+const TAB_ICONS = [Store, Swords, Calendar, User];
+
 function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const translateX = useRef(new Animated.Value(0)).current;
-  
-  const TAB_BAR_PADDING = 24;
+
+  const TAB_BAR_PADDING = 20;
   const TAB_BAR_WIDTH = SCREEN_WIDTH - (TAB_BAR_PADDING * 2);
-  const TAB_COUNT = 3;
+  const TAB_COUNT = 4;
   const TAB_WIDTH = TAB_BAR_WIDTH / TAB_COUNT;
-  const INDICATOR_MARGIN = 6;
+  const INDICATOR_MARGIN = 4;
   const INDICATOR_WIDTH = TAB_WIDTH - (INDICATOR_MARGIN * 2);
 
   useEffect(() => {
@@ -40,7 +42,7 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
       ]}
     >
       <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255, 255, 255, 0.5)' }]} />
-      
+
       <Animated.View
         style={[
           styles.indicator,
@@ -54,7 +56,7 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
       </Animated.View>
 
       <View style={styles.tabsRow}>
-        {state.routes.slice(0, 3).map((route, index) => {
+        {state.routes.slice(0, TAB_COUNT).map((route, index) => {
           const { options } = descriptors[route.key];
           const isFocused = state.index === index;
 
@@ -70,15 +72,12 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
             }
           };
 
-          let IconComponent = Store;
-          if (index === 1) IconComponent = Calendar;
-          if (index === 2) IconComponent = User;
-
+          const IconComponent = TAB_ICONS[index] || Store;
           const color = isFocused ? '#10B981' : '#1F2937';
 
           return (
             <View key={route.key} style={styles.tab} onTouchEnd={onPress}>
-              <IconComponent color={color} size={26} strokeWidth={1.5} />
+              <IconComponent color={color} size={24} strokeWidth={1.5} />
               <Animated.Text
                 style={[
                   styles.tabLabel,
@@ -110,6 +109,12 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="activity"
+        options={{
+          title: "Games",
+        }}
+      />
+      <Tabs.Screen
         name="bookings"
         options={{
           title: "Bookings",
@@ -119,12 +124,6 @@ export default function TabLayout() {
         name="profile"
         options={{
           title: "Profile",
-        }}
-      />
-      <Tabs.Screen
-        name="activity"
-        options={{
-          href: null,
         }}
       />
     </Tabs>
