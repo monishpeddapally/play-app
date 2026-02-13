@@ -76,6 +76,9 @@ export default function VenueDetailsScreen() {
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [cardholderName, setCardholderName] = useState('');
   const [billingZip, setBillingZip] = useState('');
+  const [showMembershipModal, setShowMembershipModal] = useState(false);
+  const [membershipId, setMembershipId] = useState('');
+  const [selectedSportFilter, setSelectedSportFilter] = useState('All');
 
   const [selectedSlots, setSelectedSlots] = useState<string[]>([]);
   const [selectedDate, setSelectedDate] = useState(new Date());
@@ -154,44 +157,88 @@ export default function VenueDetailsScreen() {
     return days;
   }, [calendarMonth]);
 
+  // Convert any time string to 24-hour number for sorting (e.g. "6:00 AM" → 6, "14:00" → 14)
+  const timeTo24Hour = useCallback((timeStr: string): number => {
+    if (!timeStr) return 0;
+    const match = timeStr.match(/(\d+):(\d+)\s*(AM|PM)?/i);
+    if (!match) return 0;
+    let hour = parseInt(match[1]);
+    const period = match[3]?.toUpperCase();
+    if (period) {
+      if (period === 'PM' && hour !== 12) hour += 12;
+      else if (period === 'AM' && hour === 12) hour = 0;
+    }
+    return hour;
+  }, []);
+
+  // Normalize time to 12-hour AM/PM format (e.g. "14:00" → "2:00 PM", "6:00 AM" stays)
+  const formatTimeTo12Hour = useCallback((timeStr: string): string => {
+    if (!timeStr) return '';
+    const match = timeStr.match(/(\d+):(\d+)\s*(AM|PM)?/i);
+    if (!match) return timeStr;
+    let hour = parseInt(match[1]);
+    const minute = match[2];
+    const period = match[3]?.toUpperCase();
+
+    // Already in 12-hour format
+    if (period) return `${hour}:${minute} ${period}`;
+
+    // Convert 24-hour to 12-hour
+    const ampm = hour >= 12 ? 'PM' : 'AM';
+    const displayHour = hour === 0 ? 12 : hour > 12 ? hour - 12 : hour;
+    return `${displayHour}:${minute} ${ampm}`;
+  }, []);
+
   const isSlotInPast = useCallback((slotTime: string) => {
     const today = new Date();
     if (selectedDate.toDateString() !== today.toDateString()) {
       return false;
     }
 
-    const [time, period] = slotTime.split(' ');
-    const [hourStr] = time.split(':');
-    let hour = parseInt(hourStr);
-
-    if (period === 'PM' && hour !== 12) {
-      hour += 12;
-    } else if (period === 'AM' && hour === 12) {
-      hour = 0;
-    }
-
+    const hour = timeTo24Hour(slotTime);
     const slotDate = new Date();
     slotDate.setHours(hour, 0, 0, 0);
 
     return slotDate.getTime() < today.getTime();
-  }, [selectedDate]);
+  }, [selectedDate, timeTo24Hour]);
+
+  const isMultiSportVenue = venue?.sport?.toLowerCase() === 'multi-sport';
+
+  const sportFilteredSlots = useMemo(() => {
+    if (!slotsQuery.data) return [];
+    let slots = slotsQuery.data;
+    if (isMultiSportVenue && selectedSportFilter !== 'All') {
+      slots = slots.filter((slot: any) =>
+        slot.sport?.toLowerCase() === selectedSportFilter.toLowerCase()
+      );
+    }
+    // Sort by time
+    return [...slots].sort((a: any, b: any) => timeTo24Hour(a.start_time) - timeTo24Hour(b.start_time));
+  }, [slotsQuery.data, isMultiSportVenue, selectedSportFilter, timeTo24Hour]);
+
+  const availableSportsInSlots = useMemo(() => {
+    if (!slotsQuery.data || !isMultiSportVenue) return [];
+    const sports = new Set<string>();
+    slotsQuery.data.forEach((slot: any) => {
+      if (slot.sport) sports.add(slot.sport);
+    });
+    return Array.from(sports).sort();
+  }, [slotsQuery.data, isMultiSportVenue]);
 
   const availableSlots = useMemo(() => {
-    if (!slotsQuery.data) return [];
-    return slotsQuery.data.filter((slot) => {
+    return sportFilteredSlots.filter((slot) => {
       const isPast = isSlotInPast(slot.start_time);
       const isAvailable = slot.is_available && !isPast;
       return showUnavailable || isAvailable;
     });
-  }, [slotsQuery.data, showUnavailable, isSlotInPast]);
+  }, [sportFilteredSlots, showUnavailable, isSlotInPast]);
 
   const unavailableCount = useMemo(() => {
-    if (!slotsQuery.data) return 0;
-    return slotsQuery.data.filter((slot) => {
+    return sportFilteredSlots.filter((slot) => {
       const isPast = isSlotInPast(slot.start_time);
       return !slot.is_available || isPast;
     }).length;
-  }, [slotsQuery.data, isSlotInPast]);
+  }, [sportFilteredSlots, isSlotInPast]);
 
   if (venueQuery.isLoading || slotsQuery.isLoading) {
     return (
@@ -227,6 +274,8 @@ export default function VenueDetailsScreen() {
     });
   };
 
+  const isFreeVenue = venue ? venue.price === 0 || venue.price === null : false;
+
   const handleBooking = async () => {
     if (selectedSlots.length === 0) {
       Alert.alert('Select Time', 'Please select at least one time slot to book');
@@ -235,6 +284,12 @@ export default function VenueDetailsScreen() {
 
     if (!isSignedIn) {
       router.push('/auth' as Href);
+      return;
+    }
+
+    // Free/membership venues → show membership verification
+    if (isFreeVenue) {
+      setShowMembershipModal(true);
       return;
     }
 
@@ -313,7 +368,17 @@ export default function VenueDetailsScreen() {
     }
   };
 
-  const completeBooking = async (paymentIntentId?: string) => {
+  const handleMembershipConfirm = async () => {
+    if (!membershipId.trim()) {
+      Alert.alert('ID Required', 'Please enter your student or membership ID to continue');
+      return;
+    }
+    setShowMembershipModal(false);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    completeBooking(undefined, membershipId.trim());
+  };
+
+  const completeBooking = async (paymentIntentId?: string, membershipIdParam?: string) => {
     const slots = slotsQuery.data?.filter((s) => selectedSlots.includes(s.id));
     if (!slots || slots.length === 0) return;
 
@@ -350,6 +415,7 @@ export default function VenueDetailsScreen() {
           price: totalPrice.toString(),
           bookingId: newBooking?.id || Date.now().toString(),
           slotsCount: selectedSlots.length.toString(),
+          ...(membershipIdParam ? { membershipId: membershipIdParam } : {}),
         },
       } as Href);
     } catch (error: any) {
@@ -706,6 +772,98 @@ export default function VenueDetailsScreen() {
         </KeyboardAvoidingView>
       </Modal>
 
+      {/* Membership Verification Modal */}
+      <Modal
+        visible={showMembershipModal}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setShowMembershipModal(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalContainer}
+        >
+          <SafeAreaView style={styles.modalContent} edges={['top', 'bottom']}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Membership Verification</Text>
+              <TouchableOpacity
+                style={styles.closeButton}
+                onPress={() => setShowMembershipModal(false)}
+              >
+                <X color={Colors.light.text} size={24} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.modalScrollContent} keyboardShouldPersistTaps="handled">
+              {/* Venue & Slot Summary */}
+              <View style={styles.membershipSummaryCard}>
+                <Text style={styles.membershipVenueName}>{venue?.name}</Text>
+                <View style={styles.membershipDetailRow}>
+                  <Calendar color={Colors.light.secondaryText} size={16} />
+                  <Text style={styles.membershipDetailText}>
+                    {selectedDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+                  </Text>
+                </View>
+                <View style={styles.membershipDetailRow}>
+                  <Clock color={Colors.light.secondaryText} size={16} />
+                  <Text style={styles.membershipDetailText}>
+                    {selectedSlots.length} {selectedSlots.length === 1 ? 'slot' : 'slots'} selected
+                  </Text>
+                </View>
+                <View style={styles.membershipPriceBadge}>
+                  <Text style={styles.membershipPriceText}>Free for OSU students &amp; staff</Text>
+                </View>
+              </View>
+
+              {/* ID Input */}
+              <View style={styles.membershipInputSection}>
+                <Text style={styles.membershipInputLabel}>Student / Membership ID</Text>
+                <View style={styles.membershipInputContainer}>
+                  <User color={Colors.light.secondaryText} size={20} />
+                  <TextInput
+                    style={styles.membershipInput}
+                    placeholder="Enter your ID number"
+                    placeholderTextColor="#A0A0A0"
+                    value={membershipId}
+                    onChangeText={setMembershipId}
+                    keyboardType="default"
+                    autoCapitalize="characters"
+                    returnKeyType="done"
+                    onSubmitEditing={handleMembershipConfirm}
+                  />
+                </View>
+              </View>
+
+              {/* Important Notice */}
+              <View style={styles.membershipNotice}>
+                <Shield color="#FF9500" size={20} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.membershipNoticeTitle}>Facility Entry Reminder</Text>
+                  <Text style={styles.membershipNoticeText}>
+                    This facility is free for OSU students and staff only. You must scan your physical ID card at the entrance to gain access. Non-members may need to purchase a day pass at the front desk.
+                  </Text>
+                </View>
+              </View>
+            </ScrollView>
+
+            {/* Confirm Button */}
+            <View style={styles.membershipFooter}>
+              <TouchableOpacity
+                style={[
+                  styles.membershipConfirmButton,
+                  !membershipId.trim() && styles.membershipConfirmDisabled,
+                ]}
+                onPress={handleMembershipConfirm}
+                disabled={!membershipId.trim()}
+              >
+                <CheckCircle color="#FFFFFF" size={20} />
+                <Text style={styles.membershipConfirmText}>Confirm Reservation</Text>
+              </TouchableOpacity>
+            </View>
+          </SafeAreaView>
+        </KeyboardAvoidingView>
+      </Modal>
+
       <Modal
         visible={showAuthModal}
         animationType="slide"
@@ -829,7 +987,7 @@ export default function VenueDetailsScreen() {
               <Text style={styles.venueName}>{venue.name}</Text>
               <View style={styles.ratingContainer}>
                 <Star color="#FFB800" size={18} fill="#FFB800" />
-                <Text style={styles.rating}>{venue.rating}</Text>
+                <Text style={styles.rating}>{Number(venue.rating).toFixed(1)}</Text>
               </View>
             </View>
             <View style={styles.locationContainer}>
@@ -838,8 +996,15 @@ export default function VenueDetailsScreen() {
             </View>
             <View style={styles.priceContainer}>
               <Text style={styles.priceLabel}>Price per hour</Text>
-              <Text style={styles.price}>${venue.price}</Text>
+              <Text style={[styles.price, isFreeVenue && { color: Colors.light.primary }]}>
+                {isFreeVenue ? 'Free*' : `$${venue.price}`}
+              </Text>
             </View>
+            {isFreeVenue && (
+              <Text style={{ fontSize: 12, color: Colors.light.secondaryText, marginTop: 4 }}>
+                *Free for university students &amp; staff with valid ID
+              </Text>
+            )}
           </View>
 
           <View style={styles.section}>
@@ -871,6 +1036,38 @@ export default function VenueDetailsScreen() {
                 <Text style={styles.dateButtonText}>Change Date</Text>
               </TouchableOpacity>
             </View>
+
+            {isMultiSportVenue && availableSportsInSlots.length > 0 && (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.venueSportFilterRow}
+              >
+                {['All', ...availableSportsInSlots].map((sport) => (
+                  <TouchableOpacity
+                    key={sport}
+                    style={[
+                      styles.venueSportChip,
+                      selectedSportFilter === sport && styles.venueSportChipActive,
+                    ]}
+                    onPress={() => {
+                      setSelectedSportFilter(sport);
+                      setSelectedSlots([]);
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.venueSportChipText,
+                        selectedSportFilter === sport && styles.venueSportChipTextActive,
+                      ]}
+                    >
+                      {sport}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            )}
 
             {unavailableCount > 0 && (
               <TouchableOpacity
@@ -923,9 +1120,17 @@ export default function VenueDetailsScreen() {
                             selectedSlots.includes(slot.id) && styles.slotTextSelected,
                           ]}
                         >
-                          {slot.start_time}
+                          {formatTimeTo12Hour(slot.start_time)}
                         </Text>
                       </View>
+                      {isMultiSportVenue && (slot as any).sport && selectedSportFilter === 'All' && (
+                        <Text style={[
+                          styles.slotSportLabel,
+                          selectedSlots.includes(slot.id) && styles.slotSportLabelSelected,
+                        ]}>
+                          {(slot as any).sport}
+                        </Text>
+                      )}
                       {!isAvailable && (
                         <View style={styles.unavailableBadge}>
                           <Text style={styles.unavailableBadgeText}>{unavailableReason}</Text>
@@ -947,7 +1152,9 @@ export default function VenueDetailsScreen() {
           <Text style={styles.footerLabel}>
             {selectedSlots.length > 0 ? `${selectedSlots.length} slot${selectedSlots.length !== 1 ? 's' : ''} selected` : 'Select slots'}
           </Text>
-          <Text style={styles.footerPrice}>${venue.price * selectedSlots.length}</Text>
+          <Text style={[styles.footerPrice, isFreeVenue && { color: Colors.light.primary }]}>
+            {isFreeVenue ? 'Free w/ ID' : `$${venue.price * selectedSlots.length}`}
+          </Text>
         </View>
         <TouchableOpacity
           style={[
@@ -965,7 +1172,7 @@ export default function VenueDetailsScreen() {
           ) : (
             <View style={styles.bookButtonContent}>
               <CheckCircle color="#FFFFFF" size={20} />
-              <Text style={styles.bookButtonText}>Book Now</Text>
+              <Text style={styles.bookButtonText}>{isFreeVenue ? 'Reserve Now' : 'Book Now'}</Text>
             </View>
           )}
         </TouchableOpacity>
@@ -1640,6 +1847,145 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     color: Colors.light.secondaryText,
+  },
+  venueSportFilterRow: {
+    paddingBottom: 14,
+    gap: 8,
+  },
+  venueSportChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 18,
+    backgroundColor: Colors.light.card,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+  },
+  venueSportChipActive: {
+    backgroundColor: Colors.light.primary,
+    borderColor: Colors.light.primary,
+  },
+  venueSportChipText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Colors.light.text,
+  },
+  venueSportChipTextActive: {
+    color: '#FFFFFF',
+  },
+  slotSportLabel: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: Colors.light.primary,
+    marginTop: 2,
+  },
+  slotSportLabelSelected: {
+    color: '#FFFFFF',
+  },
+
+  // ── Membership modal ──
+  membershipSummaryCard: {
+    backgroundColor: Colors.light.card,
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+  },
+  membershipVenueName: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: Colors.light.text,
+    marginBottom: 12,
+  },
+  membershipDetailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 6,
+  },
+  membershipDetailText: {
+    fontSize: 14,
+    color: Colors.light.secondaryText,
+  },
+  membershipPriceBadge: {
+    marginTop: 12,
+    backgroundColor: '#E8F9F3',
+    alignSelf: 'flex-start',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  membershipPriceText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#10B981',
+  },
+  membershipInputSection: {
+    marginBottom: 20,
+  },
+  membershipInputLabel: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: Colors.light.text,
+    marginBottom: 8,
+  },
+  membershipInputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.light.card,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+    gap: 10,
+  },
+  membershipInput: {
+    flex: 1,
+    fontSize: 16,
+    color: Colors.light.text,
+  },
+  membershipNotice: {
+    flexDirection: 'row',
+    backgroundColor: '#FFF8EC',
+    borderRadius: 12,
+    padding: 16,
+    gap: 12,
+    borderWidth: 1,
+    borderColor: '#FFE0A3',
+  },
+  membershipNoticeTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#B8860B',
+    marginBottom: 4,
+  },
+  membershipNoticeText: {
+    fontSize: 13,
+    color: '#8B6914',
+    lineHeight: 18,
+  },
+  membershipFooter: {
+    padding: 20,
+    borderTopWidth: 1,
+    borderTopColor: Colors.light.border,
+  },
+  membershipConfirmButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.light.primary,
+    borderRadius: 14,
+    paddingVertical: 16,
+    gap: 8,
+  },
+  membershipConfirmDisabled: {
+    opacity: 0.5,
+  },
+  membershipConfirmText: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
 
 });

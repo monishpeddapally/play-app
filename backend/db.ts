@@ -443,6 +443,7 @@ export async function bulkCreateSlots(slots: {
   start_time: string;
   end_time: string;
   is_available: boolean;
+  sport?: string;
 }[]): Promise<any[]> {
   const client = getSupabase();
   if (!client) throw new Error('Database not available');

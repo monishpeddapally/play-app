@@ -42,6 +42,22 @@ const SAMPLE_TIMES = [
   '6:00 PM', '7:00 PM', '8:00 PM', '9:00 PM', '10:00 PM',
 ];
 
+const MULTI_SPORT_OPTIONS = [
+  'Pickleball', 'Tennis', 'Badminton', 'Basketball', 'Volleyball',
+  'Racquetball', 'Squash', 'Table Tennis', 'Swimming', 'Rock Climbing',
+];
+
+function getEndTime(startTime: string): string {
+  const [time, period] = startTime.split(' ');
+  let [hour] = time.split(':').map(Number);
+  if (period === 'PM' && hour !== 12) hour += 12;
+  if (period === 'AM' && hour === 12) hour = 0;
+  hour += 1;
+  const newPeriod = hour >= 12 && hour < 24 ? 'PM' : 'AM';
+  const displayHour = hour > 12 ? hour - 12 : hour === 0 ? 12 : hour;
+  return `${displayHour}:00 ${newPeriod}`;
+}
+
 export default function ManageVenuesScreen() {
   const { user } = useUser();
   const isSuperAdmin = checkIsSuperAdmin(user?.role);
@@ -53,6 +69,8 @@ export default function ManageVenuesScreen() {
   const [viewMode, setViewMode] = useState<'day' | 'week'>('day');
   const [selectedSlots, setSelectedSlots] = useState<string[]>([]);
   const [showBulkActions, setShowBulkActions] = useState(false);
+  const [modalSport, setModalSport] = useState<string>('');
+  const [sportFilter, setSportFilter] = useState<string>('All');
 
   const venuesQuery = isSuperAdmin 
     ? trpc.venues.getAllVenues.useQuery(undefined, {
@@ -139,9 +157,23 @@ export default function ManageVenuesScreen() {
     return venuesQuery.data?.find((v) => v.id === selectedVenue);
   }, [venuesQuery.data, selectedVenue]);
 
+  const isMultiSport = useMemo(() => {
+    return selectedVenueData?.sport?.toLowerCase() === 'multi-sport';
+  }, [selectedVenueData]);
+
+  const filteredSlots = useMemo(() => {
+    if (!isMultiSport || sportFilter === 'All') return slots;
+    return slots.filter((s: any) => s.sport?.toLowerCase() === sportFilter.toLowerCase());
+  }, [slots, isMultiSport, sportFilter]);
+
   const handleBulkCreate = async () => {
     if (!selectedVenue || selectedTimes.length === 0) {
       Alert.alert('Missing Information', 'Please select at least one time slot');
+      return;
+    }
+
+    if (isMultiSport && !modalSport) {
+      Alert.alert('Select Sport', 'Please select which sport these slots are for');
       return;
     }
 
@@ -149,11 +181,17 @@ export default function ManageVenuesScreen() {
     console.log('[Manage Venues] User:', user?.email, 'Role:', user?.role);
     console.log('[Manage Venues] Selected venue:', selectedVenue);
     console.log('[Manage Venues] Selected times:', selectedTimes.length);
+    console.log('[Manage Venues] Sport:', modalSport || 'N/A');
 
     bulkCreateSlotsMutation.mutate({
       venueId: selectedVenue,
       date: selectedDate,
-      slots: selectedTimes.map((time) => ({ time, available: true })),
+      ...(modalSport ? { sport: modalSport } : {}),
+      slots: selectedTimes.map((time) => ({
+        start_time: time,
+        end_time: getEndTime(time),
+        is_available: true,
+      })),
     });
   };
 
@@ -164,7 +202,7 @@ export default function ManageVenuesScreen() {
     updateSlotMutation.mutate({
       slotId: slot.id,
       venueId: selectedVenue,
-      available: !slot.available,
+      is_available: !slot.is_available,
     });
   };
 
@@ -178,7 +216,7 @@ export default function ManageVenuesScreen() {
         updateSlotMutation.mutate({
           slotId,
           venueId: selectedVenue,
-          available,
+          is_available: available,
         });
       }
     });
@@ -217,7 +255,7 @@ export default function ManageVenuesScreen() {
 
     Alert.alert(
       'Delete Slot',
-      `Are you sure you want to delete the ${slot.time} slot?`,
+      `Are you sure you want to delete the ${slot.start_time} slot?`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -243,10 +281,10 @@ export default function ManageVenuesScreen() {
   };
 
   const selectAllSlots = () => {
-    if (selectedSlots.length === slots.length) {
+    if (selectedSlots.length === filteredSlots.length) {
       setSelectedSlots([]);
     } else {
-      setSelectedSlots(slots.map(s => s.id));
+      setSelectedSlots(filteredSlots.map((s: any) => s.id));
     }
   };
 
@@ -259,9 +297,15 @@ export default function ManageVenuesScreen() {
   }, [selectedSlots]);
 
   const handleTimeSelection = (time: string) => {
-    const alreadyExists = slots.some((slot) => slot.time === time);
+    const alreadyExists = slots.some((slot: any) => {
+      const timeMatch = slot.start_time === time || slot.time === time;
+      if (isMultiSport && modalSport) {
+        return timeMatch && slot.sport?.toLowerCase() === modalSport.toLowerCase();
+      }
+      return timeMatch;
+    });
     if (alreadyExists) {
-      Alert.alert('Already Exists', `A slot at ${time} already exists for this date`);
+      Alert.alert('Already Exists', `A slot at ${time} already exists${modalSport ? ` for ${modalSport}` : ''} on this date`);
       return;
     }
 
@@ -374,7 +418,7 @@ export default function ManageVenuesScreen() {
                     <Text style={styles.venueLocation}>{venue.location}</Text>
                     <View style={styles.venueMeta}>
                       <Text style={styles.venueSport}>{venue.sport}</Text>
-                      <Text style={styles.venuePrice}>${venue.price}/hr</Text>
+                      <Text style={styles.venuePrice}>{venue.price === 0 ? 'Free w/ ID' : `$${venue.price}/hr`}</Text>
                     </View>
                   </View>
                   <ChevronRight
@@ -401,6 +445,7 @@ export default function ManageVenuesScreen() {
                   <TouchableOpacity
                     style={styles.addButton}
                     onPress={() => {
+                      setModalSport('');
                       setShowBulkAddModal(true);
                       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                     }}
@@ -408,6 +453,37 @@ export default function ManageVenuesScreen() {
                     <Plus color="#FFFFFF" size={20} />
                   </TouchableOpacity>
                 </View>
+
+                {isMultiSport && (
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.sportFilterRow}
+                  >
+                    {['All', ...MULTI_SPORT_OPTIONS].map((sport) => (
+                      <TouchableOpacity
+                        key={sport}
+                        style={[
+                          styles.sportFilterChip,
+                          sportFilter === sport && styles.sportFilterChipActive,
+                        ]}
+                        onPress={() => {
+                          setSportFilter(sport);
+                          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                        }}
+                      >
+                        <Text
+                          style={[
+                            styles.sportFilterChipText,
+                            sportFilter === sport && styles.sportFilterChipTextActive,
+                          ]}
+                        >
+                          {sport}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+                )}
 
                 <View style={styles.viewModeSelector}>
                   <TouchableOpacity
@@ -522,7 +598,7 @@ export default function ManageVenuesScreen() {
                   <View style={styles.slotsLoading}>
                     <ActivityIndicator color={Colors.light.primary} />
                   </View>
-                ) : slots.length === 0 ? (
+                ) : filteredSlots.length === 0 ? (
                   <View style={styles.emptySlots}>
                     <Clock color={Colors.light.secondaryText} size={48} />
                     <Text style={styles.emptySlotsText}>
@@ -538,14 +614,14 @@ export default function ManageVenuesScreen() {
                   </View>
                 ) : (
                   <>
-                    {slots.length > 2 && (
+                    {filteredSlots.length > 2 && (
                       <View style={styles.bulkActionsHeader}>
                         <TouchableOpacity
                           style={styles.selectAllButton}
                           onPress={selectAllSlots}
                         >
                           <Text style={styles.selectAllText}>
-                            {selectedSlots.length === slots.length ? 'Deselect All' : 'Select All'}
+                            {selectedSlots.length === filteredSlots.length ? 'Deselect All' : 'Select All'}
                           </Text>
                         </TouchableOpacity>
                         {showBulkActions && (
@@ -576,8 +652,8 @@ export default function ManageVenuesScreen() {
                       </View>
                     )}
                     <View style={styles.slotsList}>
-                      {slots
-                        .sort((a, b) => {
+                      {filteredSlots
+                        .sort((a: any, b: any) => {
                           const parseTime = (time: string) => {
                             const [t, period] = time.split(' ');
                             let [hour] = t.split(':').map(Number);
@@ -620,7 +696,7 @@ export default function ManageVenuesScreen() {
                             <View style={styles.slotInfo}>
                               <Clock
                                 color={
-                                  slot.available
+                                  slot.is_available
                                     ? Colors.light.text
                                     : Colors.light.secondaryText
                                 }
@@ -629,15 +705,20 @@ export default function ManageVenuesScreen() {
                               <Text
                                 style={[
                                   styles.slotTime,
-                                  !slot.available && styles.slotTimeDisabled,
+                                  !slot.is_available && styles.slotTimeDisabled,
                                 ]}
                               >
-                                {slot.time}
+                                {slot.start_time}
                               </Text>
+                              {isMultiSport && slot.sport && (
+                                <View style={styles.slotSportBadge}>
+                                  <Text style={styles.slotSportBadgeText}>{slot.sport}</Text>
+                                </View>
+                              )}
                               <View
                                 style={[
                                   styles.statusBadge,
-                                  slot.available
+                                  slot.is_available
                                     ? styles.statusBadgeAvailable
                                     : styles.statusBadgeUnavailable,
                                 ]}
@@ -645,12 +726,12 @@ export default function ManageVenuesScreen() {
                                 <Text
                                   style={[
                                     styles.statusText,
-                                    slot.available
+                                    slot.is_available
                                       ? styles.statusTextAvailable
                                       : styles.statusTextUnavailable,
                                   ]}
                                 >
-                                  {slot.available ? 'Available' : 'Unavailable'}
+                                  {slot.is_available ? 'Available' : 'Unavailable'}
                                 </Text>
                               </View>
                             </View>
@@ -662,7 +743,7 @@ export default function ManageVenuesScreen() {
                                 >
                                   <Check
                                     color={
-                                      slot.available
+                                      slot.is_available
                                         ? Colors.light.primary
                                         : Colors.light.secondaryText
                                     }
@@ -713,9 +794,49 @@ export default function ManageVenuesScreen() {
               Select time slots for {formatDate(selectedDate)}
             </Text>
 
+            {isMultiSport && (
+              <View style={styles.modalSportSection}>
+                <Text style={styles.modalSportLabel}>Sport *</Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.modalSportChipsRow}
+                >
+                  {MULTI_SPORT_OPTIONS.map((sport) => (
+                    <TouchableOpacity
+                      key={sport}
+                      style={[
+                        styles.modalSportChip,
+                        modalSport === sport && styles.modalSportChipActive,
+                      ]}
+                      onPress={() => {
+                        setModalSport(sport);
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      }}
+                    >
+                      <Text
+                        style={[
+                          styles.modalSportChipText,
+                          modalSport === sport && styles.modalSportChipTextActive,
+                        ]}
+                      >
+                        {sport}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              </View>
+            )}
+
             <View style={styles.timesGrid}>
               {SAMPLE_TIMES.map((time) => {
-                const alreadyExists = slots.some((slot) => slot.time === time);
+                const alreadyExists = slots.some((slot: any) => {
+                  const timeMatch = slot.start_time === time || slot.time === time;
+                  if (isMultiSport && modalSport) {
+                    return timeMatch && slot.sport?.toLowerCase() === modalSport.toLowerCase();
+                  }
+                  return timeMatch;
+                });
                 const isSelected = selectedTimes.includes(time);
 
                 return (
@@ -748,7 +869,7 @@ export default function ManageVenuesScreen() {
 
             <View style={styles.modalFooter}>
               <Text style={styles.selectionCount}>
-                {selectedTimes.length} slot{selectedTimes.length !== 1 ? 's' : ''} selected
+                {selectedTimes.length} slot{selectedTimes.length !== 1 ? 's' : ''} selected{modalSport ? ` for ${modalSport}` : ''}
               </Text>
               <TouchableOpacity
                 style={[
@@ -1323,6 +1444,73 @@ const styles = StyleSheet.create({
   bulkAddButtonText: {
     fontSize: 17,
     fontWeight: '700' as const,
+    color: '#FFFFFF',
+  },
+  sportFilterRow: {
+    paddingBottom: 16,
+    gap: 8,
+  },
+  sportFilterChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: Colors.light.card,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+  },
+  sportFilterChipActive: {
+    backgroundColor: Colors.light.primary,
+    borderColor: Colors.light.primary,
+  },
+  sportFilterChipText: {
+    fontSize: 13,
+    fontWeight: '600' as const,
+    color: Colors.light.text,
+  },
+  sportFilterChipTextActive: {
+    color: '#FFFFFF',
+  },
+  slotSportBadge: {
+    backgroundColor: Colors.light.primary + '15',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  slotSportBadgeText: {
+    fontSize: 11,
+    fontWeight: '700' as const,
+    color: Colors.light.primary,
+  },
+  modalSportSection: {
+    marginBottom: 20,
+  },
+  modalSportLabel: {
+    fontSize: 16,
+    fontWeight: '700' as const,
+    color: Colors.light.text,
+    marginBottom: 12,
+  },
+  modalSportChipsRow: {
+    gap: 8,
+  },
+  modalSportChip: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: Colors.light.card,
+    borderWidth: 2,
+    borderColor: Colors.light.border,
+  },
+  modalSportChipActive: {
+    backgroundColor: Colors.light.primary,
+    borderColor: Colors.light.primary,
+  },
+  modalSportChipText: {
+    fontSize: 14,
+    fontWeight: '600' as const,
+    color: Colors.light.text,
+  },
+  modalSportChipTextActive: {
     color: '#FFFFFF',
   },
 });

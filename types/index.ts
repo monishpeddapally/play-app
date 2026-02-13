@@ -22,6 +22,7 @@ export interface TimeSlot {
   start_time: string;
   end_time: string;
   is_available: boolean;
+  sport?: string;
   created_at?: string;
 }
 

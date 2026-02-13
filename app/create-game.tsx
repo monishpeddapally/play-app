@@ -14,7 +14,11 @@ import {
   FlatList,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { X, ChevronDown, MapPin, Minus, Plus } from 'lucide-react-native';
+import {
+  X, ChevronDown, ChevronRight, MapPin, Minus, Plus,
+  Clock, Calendar, Users, TrendingUp, DollarSign, FileText,
+  Check,
+} from 'lucide-react-native';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useQuery } from '@tanstack/react-query';
@@ -23,13 +27,72 @@ import Colors from '@/constants/colors';
 import { useGames } from '@/providers/GamesProvider';
 import { supabase } from '@/lib/supabase-client';
 
-const SPORTS = ['Pickleball', 'Tennis', 'Badminton', 'Basketball', 'Football'];
-const SKILL_LEVELS: Array<'beginner' | 'intermediate' | 'advanced'> = ['beginner', 'intermediate', 'advanced'];
+const SPORTS = [
+  { name: 'Pickleball', emoji: '\u{1F3D3}' },
+  { name: 'Tennis', emoji: '\u{1F3BE}' },
+  { name: 'Badminton', emoji: '\u{1F3F8}' },
+  { name: 'Basketball', emoji: '\u{1F3C0}' },
+  { name: 'Volleyball', emoji: '\u{1F3D0}' },
+  { name: 'Racquetball', emoji: '\u{1F4A5}' },
+  { name: 'Squash', emoji: '\u{1F7E0}' },
+  { name: 'Table Tennis', emoji: '\u{1F3D3}' },
+  { name: 'Swimming', emoji: '\u{1F3CA}' },
+  { name: 'Rock Climbing', emoji: '\u{1F9D7}' },
+];
+
+const SKILL_LEVELS: Array<'beginner' | 'intermediate' | 'advanced'> = [
+  'beginner', 'intermediate', 'advanced',
+];
+
+const SKILL_COLORS: Record<string, string> = {
+  beginner: '#34C759',
+  intermediate: '#FF9500',
+  advanced: '#FF3B30',
+};
+
+const TIME_OPTIONS = [
+  '06:00 AM', '06:30 AM', '07:00 AM', '07:30 AM',
+  '08:00 AM', '08:30 AM', '09:00 AM', '09:30 AM',
+  '10:00 AM', '10:30 AM', '11:00 AM', '11:30 AM',
+  '12:00 PM', '12:30 PM', '01:00 PM', '01:30 PM',
+  '02:00 PM', '02:30 PM', '03:00 PM', '03:30 PM',
+  '04:00 PM', '04:30 PM', '05:00 PM', '05:30 PM',
+  '06:00 PM', '06:30 PM', '07:00 PM', '07:30 PM',
+  '08:00 PM', '08:30 PM', '09:00 PM', '09:30 PM',
+  '10:00 PM',
+];
+
+/** Convert "06:00 PM" to minutes since midnight */
+const timeToMinutes = (t: string): number => {
+  const match = t.match(/(\d+):(\d+)\s*(AM|PM)/i);
+  if (!match) return 0;
+  let hours = parseInt(match[1]);
+  const minutes = parseInt(match[2]);
+  const meridiem = match[3].toUpperCase();
+  if (meridiem === 'PM' && hours !== 12) hours += 12;
+  if (meridiem === 'AM' && hours === 12) hours = 0;
+  return hours * 60 + minutes;
+};
+
+const generateDateOptions = () => {
+  const dates = [];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date();
+    d.setDate(d.getDate() + i);
+    const iso = d.toISOString().split('T')[0];
+    const dayName = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : d.toLocaleDateString('en-US', { weekday: 'short' });
+    const dayNum = d.getDate().toString();
+    const month = d.toLocaleDateString('en-US', { month: 'short' });
+    dates.push({ value: iso, dayName, dayNum, month });
+  }
+  return dates;
+};
 
 export default function CreateGameScreen() {
   const { createGame } = useGames();
   const [venueId, setVenueId] = useState('');
   const [venueName, setVenueName] = useState('');
+  const [venueLocation, setVenueLocation] = useState('');
   const [sport, setSport] = useState('Pickleball');
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [startTime, setStartTime] = useState('06:00 PM');
@@ -39,6 +102,7 @@ export default function CreateGameScreen() {
   const [pricePerPlayer, setPricePerPlayer] = useState('');
   const [description, setDescription] = useState('');
   const [showVenuePicker, setShowVenuePicker] = useState(false);
+  const [showTimePicker, setShowTimePicker] = useState<'start' | 'end' | null>(null);
 
   const venuesQuery = useQuery({
     queryKey: ['venues-for-game'],
@@ -53,30 +117,36 @@ export default function CreateGameScreen() {
   });
 
   const venues = venuesQuery.data || [];
-
-  const generateDateOptions = () => {
-    const dates = [];
-    for (let i = 0; i < 14; i++) {
-      const d = new Date();
-      d.setDate(d.getDate() + i);
-      const iso = d.toISOString().split('T')[0];
-      const label = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-      dates.push({ value: iso, label });
-    }
-    return dates;
-  };
-
   const dateOptions = generateDateOptions();
 
-  const timeOptions = [
-    '06:00 AM', '07:00 AM', '08:00 AM', '09:00 AM', '10:00 AM', '11:00 AM',
-    '12:00 PM', '01:00 PM', '02:00 PM', '03:00 PM', '04:00 PM', '05:00 PM',
-    '06:00 PM', '07:00 PM', '08:00 PM', '09:00 PM', '10:00 PM',
-  ];
+  const validEndTimes = TIME_OPTIONS.filter(
+    (t) => timeToMinutes(t) > timeToMinutes(startTime)
+  );
+
+  const handleStartTimeSelect = (t: string) => {
+    setStartTime(t);
+    const startMin = timeToMinutes(t);
+    if (timeToMinutes(endTime) <= startMin) {
+      const nextEnd = TIME_OPTIONS.find((opt) => timeToMinutes(opt) > startMin);
+      if (nextEnd) setEndTime(nextEnd);
+    }
+    setShowTimePicker(null);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  };
+
+  const handleEndTimeSelect = (t: string) => {
+    setEndTime(t);
+    setShowTimePicker(null);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  };
 
   const handleCreate = async () => {
     if (!venueId) {
       Alert.alert('Select Venue', 'Please choose a venue for your game');
+      return;
+    }
+    if (timeToMinutes(endTime) <= timeToMinutes(startTime)) {
+      Alert.alert('Invalid Time', 'End time must be after start time');
       return;
     }
 
@@ -102,6 +172,11 @@ export default function CreateGameScreen() {
     }
   };
 
+  const durationMinutes = timeToMinutes(endTime) - timeToMinutes(startTime);
+  const durationLabel = durationMinutes >= 60
+    ? `${Math.floor(durationMinutes / 60)}h${durationMinutes % 60 > 0 ? ` ${durationMinutes % 60}m` : ''}`
+    : `${durationMinutes}m`;
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <KeyboardAvoidingView
@@ -111,180 +186,238 @@ export default function CreateGameScreen() {
         {/* Header */}
         <View style={styles.header}>
           <TouchableOpacity style={styles.closeButton} onPress={() => router.back()}>
-            <X color={Colors.light.text} size={24} />
+            <X color={Colors.light.text} size={22} />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Create Game</Text>
+          <Text style={styles.headerTitle}>New Game</Text>
           <View style={{ width: 40 }} />
         </View>
 
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.form}>
-          {/* Venue Selector */}
-          <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Venue</Text>
-            <TouchableOpacity style={styles.selector} onPress={() => setShowVenuePicker(true)}>
-              <MapPin color={venueId ? Colors.light.primary : Colors.light.secondaryText} size={18} />
-              <Text style={[styles.selectorText, !venueId && styles.placeholderText]} numberOfLines={1}>
+
+          {/* ── Venue ── */}
+          <TouchableOpacity style={styles.venueSelector} onPress={() => setShowVenuePicker(true)}>
+            <View style={[styles.venueIcon, venueId && styles.venueIconActive]}>
+              <MapPin color={venueId ? '#FFFFFF' : Colors.light.secondaryText} size={20} />
+            </View>
+            <View style={styles.venueSelectorText}>
+              <Text style={[styles.venueName, !venueId && styles.placeholderText]} numberOfLines={1}>
                 {venueName || 'Select a venue'}
               </Text>
-              <ChevronDown color={Colors.light.secondaryText} size={18} />
+              {venueLocation ? (
+                <Text style={styles.venueLocationText} numberOfLines={1}>{venueLocation}</Text>
+              ) : null}
+            </View>
+            <ChevronRight color={Colors.light.secondaryText} size={20} />
+          </TouchableOpacity>
+
+          {/* ── Sport ── */}
+          <Text style={styles.sectionLabel}>Sport</Text>
+          <View style={styles.sportGrid}>
+            {SPORTS.map((s) => (
+              <TouchableOpacity
+                key={s.name}
+                style={[styles.sportCard, sport === s.name && styles.sportCardActive]}
+                onPress={() => {
+                  setSport(s.name);
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                }}
+              >
+                <Text style={styles.sportEmoji}>{s.emoji}</Text>
+                <Text style={[styles.sportLabel, sport === s.name && styles.sportLabelActive]}>
+                  {s.name}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          {/* ── Date ── */}
+          <Text style={styles.sectionLabel}>Date</Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.dateRow}
+          >
+            {dateOptions.map((d) => (
+              <TouchableOpacity
+                key={d.value}
+                style={[styles.dateCard, date === d.value && styles.dateCardActive]}
+                onPress={() => {
+                  setDate(d.value);
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                }}
+              >
+                <Text style={[styles.dateDayName, date === d.value && styles.dateTextActive]}>
+                  {d.dayName}
+                </Text>
+                <Text style={[styles.dateDayNum, date === d.value && styles.dateTextActive]}>
+                  {d.dayNum}
+                </Text>
+                <Text style={[styles.dateMonth, date === d.value && styles.dateTextActive]}>
+                  {d.month}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+
+          {/* ── Time ── */}
+          <Text style={styles.sectionLabel}>Time</Text>
+          <View style={styles.timeCard}>
+            <TouchableOpacity
+              style={styles.timeField}
+              onPress={() => setShowTimePicker('start')}
+            >
+              <Text style={styles.timeFieldLabel}>Start</Text>
+              <Text style={styles.timeFieldValue}>{startTime}</Text>
+            </TouchableOpacity>
+
+            <View style={styles.timeDivider}>
+              <View style={styles.timeDot} />
+              <View style={styles.timeLine} />
+              <View style={styles.timeDot} />
+              <Text style={styles.durationBadge}>{durationLabel}</Text>
+            </View>
+
+            <TouchableOpacity
+              style={styles.timeField}
+              onPress={() => setShowTimePicker('end')}
+            >
+              <Text style={styles.timeFieldLabel}>End</Text>
+              <Text style={styles.timeFieldValue}>{endTime}</Text>
             </TouchableOpacity>
           </View>
 
-          {/* Sport */}
-          <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Sport</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
-              {SPORTS.map((s) => (
+          {/* ── Game Details ── */}
+          <Text style={styles.sectionLabel}>Details</Text>
+          <View style={styles.detailsCard}>
+            {/* Players */}
+            <View style={styles.detailRow}>
+              <View style={styles.detailLeft}>
+                <Users color={Colors.light.primary} size={18} />
+                <Text style={styles.detailLabel}>Players</Text>
+              </View>
+              <View style={styles.stepper}>
                 <TouchableOpacity
-                  key={s}
-                  style={[styles.chip, sport === s && styles.chipActive]}
-                  onPress={() => setSport(s)}
+                  style={styles.stepBtn}
+                  onPress={() => {
+                    setMaxPlayers(Math.max(2, maxPlayers - 1));
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  }}
                 >
-                  <Text style={[styles.chipText, sport === s && styles.chipTextActive]}>{s}</Text>
+                  <Minus color={Colors.light.text} size={16} />
                 </TouchableOpacity>
-              ))}
-            </ScrollView>
-          </View>
-
-          {/* Date */}
-          <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Date</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
-              {dateOptions.map((d) => (
+                <Text style={styles.stepValue}>{maxPlayers}</Text>
                 <TouchableOpacity
-                  key={d.value}
-                  style={[styles.chip, date === d.value && styles.chipActive]}
-                  onPress={() => setDate(d.value)}
+                  style={styles.stepBtn}
+                  onPress={() => {
+                    setMaxPlayers(Math.min(20, maxPlayers + 1));
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  }}
                 >
-                  <Text style={[styles.chipText, date === d.value && styles.chipTextActive]}>{d.label}</Text>
+                  <Plus color={Colors.light.text} size={16} />
                 </TouchableOpacity>
-              ))}
-            </ScrollView>
-          </View>
+              </View>
+            </View>
 
-          {/* Time */}
-          <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Start Time</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
-              {timeOptions.map((t) => (
-                <TouchableOpacity
-                  key={`start-${t}`}
-                  style={[styles.chip, styles.chipSmall, startTime === t && styles.chipActive]}
-                  onPress={() => setStartTime(t)}
-                >
-                  <Text style={[styles.chipText, styles.chipTextSmall, startTime === t && styles.chipTextActive]}>{t}</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          </View>
+            <View style={styles.detailDivider} />
 
-          <View style={styles.fieldGroup}>
-            <Text style={styles.label}>End Time</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
-              {timeOptions.map((t) => (
-                <TouchableOpacity
-                  key={`end-${t}`}
-                  style={[styles.chip, styles.chipSmall, endTime === t && styles.chipActive]}
-                  onPress={() => setEndTime(t)}
-                >
-                  <Text style={[styles.chipText, styles.chipTextSmall, endTime === t && styles.chipTextActive]}>{t}</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          </View>
+            {/* Skill Level */}
+            <View style={styles.detailRow}>
+              <View style={styles.detailLeft}>
+                <TrendingUp color={Colors.light.primary} size={18} />
+                <Text style={styles.detailLabel}>Level</Text>
+              </View>
+              <View style={styles.segmentedControl}>
+                {SKILL_LEVELS.map((level) => (
+                  <TouchableOpacity
+                    key={level}
+                    style={[
+                      styles.segment,
+                      skillLevel === level && {
+                        backgroundColor: SKILL_COLORS[level] + '18',
+                        borderColor: SKILL_COLORS[level],
+                      },
+                    ]}
+                    onPress={() => {
+                      setSkillLevel(level);
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.segmentText,
+                        skillLevel === level && { color: SKILL_COLORS[level] },
+                      ]}
+                    >
+                      {level.charAt(0).toUpperCase() + level.slice(1)}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
 
-          {/* Max Players */}
-          <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Max Players</Text>
-            <View style={styles.stepperRow}>
-              <TouchableOpacity
-                style={styles.stepperButton}
-                onPress={() => setMaxPlayers(Math.max(2, maxPlayers - 1))}
-              >
-                <Minus color={Colors.light.text} size={18} />
-              </TouchableOpacity>
-              <Text style={styles.stepperValue}>{maxPlayers}</Text>
-              <TouchableOpacity
-                style={styles.stepperButton}
-                onPress={() => setMaxPlayers(Math.min(20, maxPlayers + 1))}
-              >
-                <Plus color={Colors.light.text} size={18} />
-              </TouchableOpacity>
+            <View style={styles.detailDivider} />
+
+            {/* Price */}
+            <View style={styles.detailRow}>
+              <View style={styles.detailLeft}>
+                <DollarSign color={Colors.light.primary} size={18} />
+                <Text style={styles.detailLabel}>Cost per player</Text>
+              </View>
+              <View style={styles.priceField}>
+                <Text style={styles.priceCurrency}>$</Text>
+                <TextInput
+                  style={styles.priceInput}
+                  placeholder="Free"
+                  placeholderTextColor={Colors.light.secondaryText}
+                  keyboardType="decimal-pad"
+                  value={pricePerPlayer}
+                  onChangeText={setPricePerPlayer}
+                />
+              </View>
             </View>
           </View>
 
-          {/* Skill Level */}
-          <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Skill Level</Text>
-            <View style={styles.chipsRow}>
-              {SKILL_LEVELS.map((level) => (
-                <TouchableOpacity
-                  key={level}
-                  style={[styles.chip, skillLevel === level && styles.chipActive]}
-                  onPress={() => setSkillLevel(level)}
-                >
-                  <Text style={[styles.chipText, skillLevel === level && styles.chipTextActive]}>
-                    {level.charAt(0).toUpperCase() + level.slice(1)}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
+          {/* ── Description ── */}
+          <Text style={styles.sectionLabel}>Notes <Text style={styles.optionalTag}>optional</Text></Text>
+          <TextInput
+            style={styles.textArea}
+            placeholder="Anything players should know..."
+            placeholderTextColor={Colors.light.secondaryText}
+            multiline
+            numberOfLines={3}
+            value={description}
+            onChangeText={setDescription}
+          />
 
-          {/* Price per player */}
-          <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Price per Player (optional)</Text>
-            <View style={styles.inputRow}>
-              <Text style={styles.currencyPrefix}>$</Text>
-              <TextInput
-                style={styles.priceInput}
-                placeholder="0.00"
-                placeholderTextColor={Colors.light.secondaryText}
-                keyboardType="decimal-pad"
-                value={pricePerPlayer}
-                onChangeText={setPricePerPlayer}
-              />
-            </View>
-          </View>
+          <View style={{ height: 100 }} />
+        </ScrollView>
 
-          {/* Description */}
-          <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Description (optional)</Text>
-            <TextInput
-              style={styles.textArea}
-              placeholder="Any details about the game..."
-              placeholderTextColor={Colors.light.secondaryText}
-              multiline
-              numberOfLines={3}
-              value={description}
-              onChangeText={setDescription}
-            />
-          </View>
-
-          {/* Submit */}
+        {/* ── Sticky CTA ── */}
+        <View style={styles.ctaContainer}>
           <TouchableOpacity
-            style={[styles.createButton, createGame.isPending && styles.createButtonDisabled]}
+            style={[styles.ctaButton, createGame.isPending && styles.ctaDisabled]}
             onPress={handleCreate}
             disabled={createGame.isPending}
           >
             {createGame.isPending ? (
               <ActivityIndicator color="#FFFFFF" />
             ) : (
-              <Text style={styles.createButtonText}>Create Game</Text>
+              <Text style={styles.ctaText}>Create Game</Text>
             )}
           </TouchableOpacity>
-
-          <View style={{ height: 40 }} />
-        </ScrollView>
+        </View>
       </KeyboardAvoidingView>
 
-      {/* Venue Picker Modal */}
+      {/* ── Venue Picker Modal ── */}
       <Modal visible={showVenuePicker} animationType="slide" presentationStyle="pageSheet">
         <SafeAreaView style={styles.modalContainer}>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>Select Venue</Text>
-            <TouchableOpacity onPress={() => setShowVenuePicker(false)}>
-              <X color={Colors.light.text} size={24} />
+            <TouchableOpacity
+              style={styles.modalClose}
+              onPress={() => setShowVenuePicker(false)}
+            >
+              <X color={Colors.light.text} size={20} />
             </TouchableOpacity>
           </View>
           <FlatList
@@ -297,20 +430,75 @@ export default function CreateGameScreen() {
                 onPress={() => {
                   setVenueId(item.id);
                   setVenueName(item.name);
+                  setVenueLocation(item.location || '');
                   setShowVenuePicker(false);
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 }}
               >
-                <View>
+                <View style={{ flex: 1 }}>
                   <Text style={styles.venueItemName}>{item.name}</Text>
                   <Text style={styles.venueItemLocation}>{item.location}</Text>
                 </View>
-                <Text style={styles.venueItemSport}>{item.sport}</Text>
+                {venueId === item.id && (
+                  <View style={styles.checkCircle}>
+                    <Check color="#FFFFFF" size={14} />
+                  </View>
+                )}
               </TouchableOpacity>
             )}
             ListEmptyComponent={
               <Text style={styles.emptyText}>No venues available</Text>
             }
+          />
+        </SafeAreaView>
+      </Modal>
+
+      {/* ── Time Picker Modal ── */}
+      <Modal
+        visible={showTimePicker !== null}
+        animationType="slide"
+        presentationStyle="pageSheet"
+      >
+        <SafeAreaView style={styles.modalContainer}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>
+              {showTimePicker === 'start' ? 'Start Time' : 'End Time'}
+            </Text>
+            <TouchableOpacity
+              style={styles.modalClose}
+              onPress={() => setShowTimePicker(null)}
+            >
+              <X color={Colors.light.text} size={20} />
+            </TouchableOpacity>
+          </View>
+          <FlatList
+            data={showTimePicker === 'start' ? TIME_OPTIONS : validEndTimes}
+            keyExtractor={(item) => item}
+            contentContainerStyle={{ padding: 20 }}
+            renderItem={({ item }) => {
+              const isSelected = showTimePicker === 'start'
+                ? item === startTime
+                : item === endTime;
+              return (
+                <TouchableOpacity
+                  style={[styles.timeOption, isSelected && styles.timeOptionActive]}
+                  onPress={() =>
+                    showTimePicker === 'start'
+                      ? handleStartTimeSelect(item)
+                      : handleEndTimeSelect(item)
+                  }
+                >
+                  <Text style={[styles.timeOptionText, isSelected && styles.timeOptionTextActive]}>
+                    {item}
+                  </Text>
+                  {isSelected && (
+                    <View style={styles.checkCircle}>
+                      <Check color="#FFFFFF" size={14} />
+                    </View>
+                  )}
+                </TouchableOpacity>
+              );
+            }}
           />
         </SafeAreaView>
       </Modal>
@@ -329,8 +517,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 20,
     paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.light.border,
   },
   closeButton: {
     width: 40,
@@ -346,146 +532,324 @@ const styles = StyleSheet.create({
     color: Colors.light.text,
   },
   form: {
-    padding: 20,
+    paddingHorizontal: 20,
   },
-  fieldGroup: {
-    marginBottom: 20,
+
+  // ── Section label ──
+  sectionLabel: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Colors.light.secondaryText,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginTop: 24,
+    marginBottom: 10,
   },
-  label: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: Colors.light.text,
-    marginBottom: 8,
+  optionalTag: {
+    fontSize: 11,
+    fontWeight: '500',
+    color: Colors.light.border,
+    textTransform: 'lowercase',
+    letterSpacing: 0,
   },
-  selector: {
+
+  // ── Venue selector ──
+  venueSelector: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: Colors.light.card,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    height: 52,
-    borderWidth: 1,
-    borderColor: Colors.light.border,
-    gap: 10,
+    borderRadius: 16,
+    padding: 16,
+    gap: 14,
+    marginTop: 4,
   },
-  selectorText: {
+  venueIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: Colors.light.background,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  venueIconActive: {
+    backgroundColor: Colors.light.primary,
+  },
+  venueSelectorText: {
     flex: 1,
-    fontSize: 15,
+  },
+  venueName: {
+    fontSize: 16,
+    fontWeight: '600',
     color: Colors.light.text,
-    fontWeight: '500',
+  },
+  venueLocationText: {
+    fontSize: 13,
+    color: Colors.light.secondaryText,
+    marginTop: 2,
   },
   placeholderText: {
     color: Colors.light.secondaryText,
   },
-  chipsRow: {
+
+  // ── Sport grid ──
+  sportGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
   },
-  chip: {
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-    borderRadius: 12,
+  sportCard: {
+    width: '23%',
+    flexGrow: 1,
+    alignItems: 'center',
     backgroundColor: Colors.light.card,
-    borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderRadius: 12,
+    paddingVertical: 10,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
   },
-  chipSmall: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-  },
-  chipActive: {
-    backgroundColor: Colors.light.primary,
+  sportCardActive: {
     borderColor: Colors.light.primary,
+    backgroundColor: '#E8F9F3',
   },
-  chipText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: Colors.light.text,
-  },
-  chipTextSmall: {
-    fontSize: 13,
-  },
-  chipTextActive: {
-    color: '#FFFFFF',
-  },
-  stepperRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-  },
-  stepperButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: Colors.light.card,
-    borderWidth: 1,
-    borderColor: Colors.light.border,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  stepperValue: {
+  sportEmoji: {
     fontSize: 22,
-    fontWeight: '700',
-    color: Colors.light.text,
-    minWidth: 30,
+    marginBottom: 2,
+  },
+  sportLabel: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: Colors.light.secondaryText,
     textAlign: 'center',
   },
-  inputRow: {
-    flexDirection: 'row',
+  sportLabelActive: {
+    color: Colors.light.primary,
+  },
+
+  // ── Date row ──
+  dateRow: {
+    gap: 8,
+  },
+  dateCard: {
     alignItems: 'center',
     backgroundColor: Colors.light.card,
     borderRadius: 14,
-    borderWidth: 1,
-    borderColor: Colors.light.border,
-    height: 52,
+    paddingVertical: 10,
     paddingHorizontal: 14,
+    minWidth: 62,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
   },
-  currencyPrefix: {
-    fontSize: 16,
+  dateCardActive: {
+    borderColor: Colors.light.primary,
+    backgroundColor: '#E8F9F3',
+  },
+  dateDayName: {
+    fontSize: 11,
     fontWeight: '600',
     color: Colors.light.secondaryText,
-    marginRight: 4,
+    marginBottom: 2,
   },
-  priceInput: {
+  dateDayNum: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: Colors.light.text,
+  },
+  dateMonth: {
+    fontSize: 11,
+    fontWeight: '500',
+    color: Colors.light.secondaryText,
+    marginTop: 1,
+  },
+  dateTextActive: {
+    color: Colors.light.primary,
+  },
+
+  // ── Time card ──
+  timeCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.light.card,
+    borderRadius: 16,
+    padding: 16,
+  },
+  timeField: {
     flex: 1,
-    fontSize: 16,
+    alignItems: 'center',
+  },
+  timeFieldLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: Colors.light.secondaryText,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 4,
+  },
+  timeFieldValue: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: Colors.light.text,
+  },
+  timeDivider: {
+    alignItems: 'center',
+    paddingHorizontal: 8,
+  },
+  timeDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Colors.light.primary,
+  },
+  timeLine: {
+    width: 1.5,
+    height: 16,
+    backgroundColor: Colors.light.border,
+  },
+  durationBadge: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: Colors.light.primary,
+    marginTop: 4,
+  },
+
+  // ── Details card ──
+  detailsCard: {
+    backgroundColor: Colors.light.card,
+    borderRadius: 16,
+    padding: 4,
+  },
+  detailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+  },
+  detailLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  detailLabel: {
+    fontSize: 15,
     fontWeight: '500',
     color: Colors.light.text,
   },
-  textArea: {
-    backgroundColor: Colors.light.card,
-    borderRadius: 14,
+  detailDivider: {
+    height: 1,
+    backgroundColor: Colors.light.background,
+    marginHorizontal: 14,
+  },
+
+  // ── Stepper ──
+  stepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  stepBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: Colors.light.background,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  stepValue: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: Colors.light.text,
+    minWidth: 24,
+    textAlign: 'center',
+  },
+
+  // ── Segmented control ──
+  segmentedControl: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  segment: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: Colors.light.border,
+    backgroundColor: Colors.light.background,
+  },
+  segmentText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Colors.light.secondaryText,
+  },
+
+  // ── Price field ──
+  priceField: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.light.background,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    height: 36,
+    minWidth: 80,
+  },
+  priceCurrency: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.light.secondaryText,
+  },
+  priceInput: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.light.text,
+    flex: 1,
+    marginLeft: 2,
+    padding: 0,
+  },
+
+  // ── Text area ──
+  textArea: {
+    backgroundColor: Colors.light.card,
+    borderRadius: 16,
     padding: 14,
     fontSize: 15,
     fontWeight: '500',
     color: Colors.light.text,
-    minHeight: 80,
+    minHeight: 72,
     textAlignVertical: 'top',
   },
-  createButton: {
+
+  // ── Sticky CTA ──
+  ctaContainer: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    paddingHorizontal: 20,
+    paddingBottom: Platform.OS === 'ios' ? 30 : 20,
+    paddingTop: 12,
+    backgroundColor: Colors.light.background,
+  },
+  ctaButton: {
     backgroundColor: Colors.light.primary,
-    borderRadius: 14,
+    borderRadius: 16,
     height: 56,
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 8,
     shadowColor: Colors.light.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.35,
+    shadowRadius: 12,
+    elevation: 6,
   },
-  createButtonDisabled: {
+  ctaDisabled: {
     opacity: 0.6,
   },
-  createButtonText: {
+  ctaText: {
     color: '#FFFFFF',
     fontSize: 17,
     fontWeight: '700',
   },
+
+  // ── Modals ──
   modalContainer: {
     flex: 1,
     backgroundColor: Colors.light.background,
@@ -495,7 +859,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingVertical: 14,
+    paddingVertical: 16,
     borderBottomWidth: 1,
     borderBottomColor: Colors.light.border,
   },
@@ -504,16 +868,23 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Colors.light.text,
   },
+  modalClose: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: Colors.light.card,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   venueItem: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
     backgroundColor: Colors.light.card,
     borderRadius: 14,
     padding: 16,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: Colors.light.border,
+    marginBottom: 8,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
   },
   venueItemActive: {
     borderColor: Colors.light.primary,
@@ -529,14 +900,36 @@ const styles = StyleSheet.create({
     color: Colors.light.secondaryText,
     marginTop: 2,
   },
-  venueItemSport: {
-    fontSize: 12,
+  checkCircle: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: Colors.light.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  timeOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: Colors.light.card,
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 6,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+  },
+  timeOptionActive: {
+    borderColor: Colors.light.primary,
+    backgroundColor: '#E8F9F3',
+  },
+  timeOptionText: {
+    fontSize: 16,
     fontWeight: '600',
+    color: Colors.light.text,
+  },
+  timeOptionTextActive: {
     color: Colors.light.primary,
-    backgroundColor: Colors.light.background,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
   },
   emptyText: {
     textAlign: 'center',

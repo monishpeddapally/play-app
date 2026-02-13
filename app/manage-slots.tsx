@@ -137,7 +137,7 @@ export default function ManageSlotsScreen() {
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Add',
-          onPress: (time) => {
+          onPress: (time: string | undefined) => {
             if (time && /^\d{2}:\d{2}$/.test(time)) {
               addSlotMutation.mutate(time);
             } else {

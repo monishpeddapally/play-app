@@ -4,20 +4,20 @@ INSERT INTO venues (id, owner_id, name, sport, location, distance, price, rating
 SELECT
   '550e8400-e29b-41d4-a716-446655440000'::uuid,
   COALESCE((SELECT id FROM auth.users LIMIT 1), '00000000-0000-0000-0000-000000000000'::uuid),
-  'Seattle Badminton Club',
-  'Badminton',
-  'Kirkland, WA',
+  'Dixon Recreation Center',
+  'Pickleball',
+  'Corvallis, OR',
   '0 mi',
-  25,
-  4.8,
-  'https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?w=800',
+  10,
+  4.6,
+  'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=800',
   ARRAY[
-    'https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?w=800',
-    'https://images.unsplash.com/photo-1553778263-73a83bab9b0c?w=800',
-    'https://images.unsplash.com/photo-1612872087720-bb876e2e67d1?w=800',
-    'https://images.unsplash.com/photo-1519766304817-4f37bda74a26?w=800'
+    'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=800',
+    'https://images.unsplash.com/photo-1571902943202-507ec2618e8f?w=800',
+    'https://images.unsplash.com/photo-1593079831268-3381b0db4a77?w=800',
+    'https://images.unsplash.com/photo-1558618666-fcd25c85f82e?w=800'
   ]::text[],
-  ARRAY['Parking', 'Changing Room', 'Equipment Rental', 'Coaching', 'Pro Shop', 'Water']::text[]
+  ARRAY['Parking', 'Locker Room', 'Equipment Rental', 'Water Fountain', 'Gym', 'Showers']::text[]
 ON CONFLICT (id) DO NOTHING;
 
 -- Insert time slots for today (1-hour slots with start_time and end_time)

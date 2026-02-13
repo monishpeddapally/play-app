@@ -23,6 +23,7 @@ import {
   ArrowRight,
   Home,
   Navigation,
+  Shield,
 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import Colors from '@/constants/colors';
@@ -40,9 +41,11 @@ export default function BookingConfirmationScreen() {
     price: string;
     bookingId: string;
     slotsCount: string;
+    membershipId?: string;
   }>();
 
   const venue = venues.find((v) => v.id === params.venueId);
+  const isMembershipBooking = !!params.membershipId;
 
   const slotsCount = params.slotsCount ? parseInt(params.slotsCount) : 1;
   const totalPrice = parseFloat(params.price || '0');
@@ -168,7 +171,7 @@ export default function BookingConfirmationScreen() {
               <View style={styles.venueImageOverlay}>
                 <View style={styles.ratingBadge}>
                   <Star color="#FFB800" size={14} fill="#FFB800" />
-                  <Text style={styles.ratingText}>{venue.rating}</Text>
+                  <Text style={styles.ratingText}>{Number(venue.rating).toFixed(1)}</Text>
                 </View>
               </View>
             </View>
@@ -225,11 +228,15 @@ export default function BookingConfirmationScreen() {
           <View style={styles.paymentSection}>
             <View style={styles.paymentHeader}>
               <CreditCard color={Colors.light.secondaryText} size={18} />
-              <Text style={styles.paymentHeaderText}>Payment Summary</Text>
+              <Text style={styles.paymentHeaderText}>
+                {totalPrice === 0 ? 'Reservation Summary' : 'Payment Summary'}
+              </Text>
             </View>
             <View style={styles.paymentRow}>
               <Text style={styles.paymentLabel}>Price per hour</Text>
-              <Text style={styles.paymentValue}>${pricePerHour.toFixed(2)}/hr</Text>
+              <Text style={styles.paymentValue}>
+                {totalPrice === 0 ? 'Free w/ ID' : `$${pricePerHour.toFixed(2)}/hr`}
+              </Text>
             </View>
             <View style={styles.paymentRow}>
               <Text style={styles.paymentLabel}>Hours booked</Text>
@@ -239,11 +246,27 @@ export default function BookingConfirmationScreen() {
             </View>
             <View style={styles.paymentDivider} />
             <View style={styles.paymentRowTotal}>
-              <Text style={styles.paymentTotalLabel}>Total Paid</Text>
-              <Text style={styles.paymentTotalValue}>${params.price}</Text>
+              <Text style={styles.paymentTotalLabel}>
+                {totalPrice === 0 ? 'Total' : 'Total Paid'}
+              </Text>
+              <Text style={[styles.paymentTotalValue, totalPrice === 0 && { color: '#10B981' }]}>
+                {totalPrice === 0 ? 'Free w/ ID' : `$${params.price}`}
+              </Text>
             </View>
           </View>
         </View>
+
+        {isMembershipBooking && (
+          <View style={styles.facilityNotice}>
+            <Shield color="#FF9500" size={22} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.facilityNoticeTitle}>Don't forget your ID!</Text>
+              <Text style={styles.facilityNoticeText}>
+                This facility is free for OSU students and staff only. You must scan your physical ID card at the entrance. Non-members may need to purchase a day pass at the front desk.
+              </Text>
+            </View>
+          </View>
+        )}
 
         {venue && venue.amenities.length > 0 && (
           <View
@@ -660,5 +683,26 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: '#FFFFFF',
+  },
+  facilityNotice: {
+    flexDirection: 'row',
+    backgroundColor: '#FFF8EC',
+    borderRadius: 16,
+    padding: 16,
+    gap: 12,
+    borderWidth: 1,
+    borderColor: '#FFE0A3',
+    marginBottom: 16,
+  },
+  facilityNoticeTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#B8860B',
+    marginBottom: 4,
+  },
+  facilityNoticeText: {
+    fontSize: 13,
+    color: '#8B6914',
+    lineHeight: 19,
   },
 });

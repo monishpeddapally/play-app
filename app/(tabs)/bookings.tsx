@@ -8,6 +8,7 @@ import {
   Alert,
   ActivityIndicator,
   Linking,
+  StatusBar,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Calendar, Clock, CheckCircle, XCircle, DollarSign, AlertCircle } from 'lucide-react-native';
@@ -17,6 +18,31 @@ import { router } from 'expo-router';
 import Colors from '@/constants/colors';
 import { useBookings } from '@/providers/BookingsProvider';
 import { venues } from '@/mocks/venues';
+
+const formatDate = (dateStr: string): string => {
+  try {
+    // Handle ISO format "2026-01-02" or similar
+    const date = new Date(dateStr + 'T00:00:00');
+    if (isNaN(date.getTime())) return dateStr;
+
+    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const dateOnly = new Date(date);
+    dateOnly.setHours(0, 0, 0, 0);
+
+    if (dateOnly.getTime() === today.getTime()) return 'Today';
+    if (dateOnly.getTime() === tomorrow.getTime()) return 'Tomorrow';
+
+    return `${days[date.getDay()]}, ${months[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
+  } catch {
+    return dateStr;
+  }
+};
 
 export default function BookingsScreen() {
   const [selectedTab, setSelectedTab] = useState<'upcoming' | 'past'>('upcoming');
@@ -313,7 +339,7 @@ export default function BookingsScreen() {
                 <View style={styles.detailsContainer}>
                   <View style={styles.detailRow}>
                     <Calendar color={Colors.light.secondaryText} size={18} />
-                    <Text style={styles.detailText}>{booking.date}</Text>
+                    <Text style={styles.detailText}>{formatDate(booking.date)}</Text>
                   </View>
                   <View style={styles.detailRow}>
                     <Clock color={Colors.light.secondaryText} size={18} />

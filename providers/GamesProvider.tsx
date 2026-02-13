@@ -1,9 +1,30 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback } from 'react';
 import createContextHook from '@nkzw/create-context-hook';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Game } from '@/types';
 import { useUser } from './UserProvider';
-import { trpcVanilla } from '@/lib/trpc';
+import { supabase } from '@/lib/supabase-client';
+
+const mapGame = (g: any): Game => ({
+  id: g.id,
+  creator_id: g.creator_id,
+  venue_id: g.venue_id,
+  venue_name: g.venues?.name || g.venue_name,
+  venue_location: g.venues?.location || g.venue_location,
+  venue_image: g.venues?.image || g.venue_image,
+  sport: g.sport,
+  date: g.date,
+  start_time: g.start_time,
+  end_time: g.end_time,
+  max_players: g.max_players,
+  current_players: g.current_players,
+  skill_level: g.skill_level,
+  price_per_player: g.price_per_player,
+  status: g.status,
+  description: g.description,
+  creator_name: g.creator_name,
+  created_at: g.created_at,
+});
 
 export const [GamesProvider, useGames] = createContextHook(() => {
   const { user, isSignedIn } = useUser();
@@ -14,8 +35,18 @@ export const [GamesProvider, useGames] = createContextHook(() => {
     queryKey: ['games'],
     queryFn: async () => {
       try {
-        const result = await trpcVanilla.games.getGames.query({});
-        return result as Game[];
+        const { data, error } = await supabase
+          .from('games')
+          .select('*, venues(name, location, image)')
+          .in('status', ['open', 'full'])
+          .order('date', { ascending: true });
+
+        if (error) {
+          console.error('Failed to fetch games:', error);
+          return [];
+        }
+
+        return (data || []).map(mapGame);
       } catch (error) {
         console.error('Failed to fetch games:', error);
         return [];
@@ -29,9 +60,33 @@ export const [GamesProvider, useGames] = createContextHook(() => {
   const myGamesQuery = useQuery({
     queryKey: ['myGames', user?.id],
     queryFn: async () => {
+      if (!user?.id) return { created: [], joined: [] };
+
       try {
-        const result = await trpcVanilla.games.getMyGames.query();
-        return result as { created: Game[]; joined: Game[] };
+        // Games I created
+        const { data: created, error: createdError } = await supabase
+          .from('games')
+          .select('*, venues(name, location, image)')
+          .eq('creator_id', user.id)
+          .order('created_at', { ascending: false });
+
+        if (createdError) console.error('Failed to fetch created games:', createdError);
+
+        // Games I joined (via game_participants)
+        const { data: participations, error: joinedError } = await supabase
+          .from('game_participants')
+          .select('game_id, games(*, venues(name, location, image))')
+          .eq('user_id', user.id)
+          .eq('status', 'joined');
+
+        if (joinedError) console.error('Failed to fetch joined games:', joinedError);
+
+        const createdGames = (created || []).map(mapGame);
+        const joinedGames = (participations || [])
+          .map((p: any) => (p.games ? mapGame(p.games) : null))
+          .filter((g: any): g is Game => g !== null && g.creator_id !== user.id);
+
+        return { created: createdGames, joined: joinedGames };
       } catch (error) {
         console.error('Failed to fetch my games:', error);
         return { created: [], joined: [] };
@@ -59,7 +114,37 @@ export const [GamesProvider, useGames] = createContextHook(() => {
       price_per_player?: number | null;
       description?: string | null;
     }) => {
-      return await trpcVanilla.games.createGame.mutate(input);
+      if (!user?.id) throw new Error('Must be signed in to create a game');
+
+      const { data: game, error } = await supabase
+        .from('games')
+        .insert({
+          creator_id: user.id,
+          venue_id: input.venue_id,
+          sport: input.sport,
+          date: input.date,
+          start_time: input.start_time,
+          end_time: input.end_time,
+          max_players: input.max_players,
+          current_players: 1,
+          skill_level: input.skill_level,
+          price_per_player: input.price_per_player ?? null,
+          description: input.description ?? null,
+          status: 'open',
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      // Auto-join creator as participant
+      await supabase.from('game_participants').insert({
+        game_id: game.id,
+        user_id: user.id,
+        status: 'joined',
+      });
+
+      return game;
     },
     onSuccess: () => {
       refreshGames();
@@ -69,7 +154,42 @@ export const [GamesProvider, useGames] = createContextHook(() => {
   // Join game mutation
   const joinGameMutation = useMutation({
     mutationFn: async (gameId: string) => {
-      return await trpcVanilla.games.joinGame.mutate({ gameId });
+      if (!user?.id) throw new Error('Must be signed in to join a game');
+
+      // Check game isn't full
+      const { data: game, error: fetchError } = await supabase
+        .from('games')
+        .select('current_players, max_players, status')
+        .eq('id', gameId)
+        .single();
+
+      if (fetchError) throw fetchError;
+      if (!game) throw new Error('Game not found');
+      if (game.status === 'full') throw new Error('Game is full');
+      if (game.current_players >= game.max_players) throw new Error('Game is full');
+
+      // Add participant
+      const { error: joinError } = await supabase
+        .from('game_participants')
+        .insert({
+          game_id: gameId,
+          user_id: user.id,
+          status: 'joined',
+        });
+
+      if (joinError) throw joinError;
+
+      // Update player count
+      const newCount = (game.current_players || 0) + 1;
+      await supabase
+        .from('games')
+        .update({
+          current_players: newCount,
+          status: newCount >= game.max_players ? 'full' : 'open',
+        })
+        .eq('id', gameId);
+
+      return { success: true };
     },
     onSuccess: () => {
       refreshGames();
@@ -79,7 +199,34 @@ export const [GamesProvider, useGames] = createContextHook(() => {
   // Leave game mutation
   const leaveGameMutation = useMutation({
     mutationFn: async (gameId: string) => {
-      return await trpcVanilla.games.leaveGame.mutate({ gameId });
+      if (!user?.id) throw new Error('Must be signed in to leave a game');
+
+      const { error } = await supabase
+        .from('game_participants')
+        .delete()
+        .eq('game_id', gameId)
+        .eq('user_id', user.id);
+
+      if (error) throw error;
+
+      // Update player count
+      const { data: game } = await supabase
+        .from('games')
+        .select('current_players')
+        .eq('id', gameId)
+        .single();
+
+      if (game) {
+        await supabase
+          .from('games')
+          .update({
+            current_players: Math.max(0, (game.current_players || 1) - 1),
+            status: 'open',
+          })
+          .eq('id', gameId);
+      }
+
+      return { success: true };
     },
     onSuccess: () => {
       refreshGames();
@@ -89,7 +236,16 @@ export const [GamesProvider, useGames] = createContextHook(() => {
   // Cancel game mutation
   const cancelGameMutation = useMutation({
     mutationFn: async (gameId: string) => {
-      return await trpcVanilla.games.cancelGame.mutate({ gameId });
+      if (!user?.id) throw new Error('Must be signed in to cancel a game');
+
+      const { error } = await supabase
+        .from('games')
+        .update({ status: 'cancelled' })
+        .eq('id', gameId)
+        .eq('creator_id', user.id);
+
+      if (error) throw error;
+      return { success: true };
     },
     onSuccess: () => {
       refreshGames();

@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef, useCallback } from 'react';
 import {
   StyleSheet,
   Text,
@@ -9,9 +9,13 @@ import {
   TextInput,
   FlatList,
   Dimensions,
+  NativeSyntheticEvent,
+  NativeScrollEvent,
+  ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { MapPin, Star, Clock, Search, X } from 'lucide-react-native';
+import { MapPin, Star, Search, X, ChevronRight } from 'lucide-react-native';
 import { router, Href } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useQuery } from '@tanstack/react-query';
@@ -20,9 +24,97 @@ import Colors from '@/constants/colors';
 import { supabase } from '@/lib/supabase-client';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const FEATURED_CARD_WIDTH = SCREEN_WIDTH - 80;
+const CARD_PADDING = 20;
+const CARD_WIDTH = SCREEN_WIDTH - CARD_PADDING * 2;
+const CAROUSEL_HEIGHT = 180;
 
-const SPORT_FILTERS = ['All', 'Pickleball', 'Tennis', 'Badminton', 'Basketball'];
+const SPORT_FILTERS = ['All', 'Pickleball', 'Tennis', 'Badminton', 'Basketball', 'Volleyball', 'Racquetball', 'Squash', 'Table Tennis', 'Swimming', 'Rock Climbing'];
+
+function VenueCard({ venue }: { venue: any }) {
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const images = venue.images?.length > 0 ? venue.images : [venue.image];
+
+  const handleScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const contentOffsetX = event.nativeEvent.contentOffset.x;
+    const index = Math.round(contentOffsetX / CARD_WIDTH);
+    setActiveImageIndex(index);
+  }, []);
+
+  return (
+    <TouchableOpacity
+      style={styles.venueCard}
+      activeOpacity={0.85}
+      onPress={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        router.push(`/venue/${venue.id}` as Href);
+      }}
+    >
+      {/* Image Carousel */}
+      <View style={styles.carouselContainer}>
+        <FlatList
+          data={images}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          onScroll={handleScroll}
+          scrollEventThrottle={16}
+          keyExtractor={(_, index) => index.toString()}
+          renderItem={({ item }) => (
+            <Image source={{ uri: item }} style={styles.carouselImage} />
+          )}
+          bounces={false}
+        />
+        {images.length > 1 && (
+          <View style={styles.dotsContainer}>
+            {images.map((_: string, index: number) => (
+              <View
+                key={index}
+                style={[
+                  styles.dot,
+                  activeImageIndex === index && styles.dotActive,
+                ]}
+              />
+            ))}
+          </View>
+        )}
+        {/* Rating Badge */}
+        <View style={styles.ratingBadge}>
+          <Star color="#FFB800" size={12} fill="#FFB800" />
+          <Text style={styles.ratingBadgeText}>{Number(venue.rating).toFixed(1)}</Text>
+        </View>
+      </View>
+
+      {/* Venue Info */}
+      <View style={styles.venueInfo}>
+        <View style={styles.venueHeader}>
+          <Text style={styles.venueName} numberOfLines={1}>{venue.name}</Text>
+          <ChevronRight color={Colors.light.secondaryText} size={18} />
+        </View>
+
+        <View style={styles.venueLocation}>
+          <MapPin color={Colors.light.secondaryText} size={14} />
+          <Text style={styles.locationText} numberOfLines={1}>{venue.location}</Text>
+        </View>
+
+        <View style={styles.venueFooter}>
+          <View style={styles.badgesRow}>
+            <View style={styles.sportBadge}>
+              <Text style={styles.sportBadgeText}>{venue.sport}</Text>
+            </View>
+            {venue.amenities?.slice(0, 2).map((amenity: string) => (
+              <View key={amenity} style={styles.amenityBadge}>
+                <Text style={styles.amenityBadgeText}>{amenity}</Text>
+              </View>
+            ))}
+          </View>
+          <Text style={[styles.price, venue.price === 0 && styles.priceFree]}>
+            {venue.price === 0 ? 'Free w/ ID' : `$${venue.price}/hr`}
+          </Text>
+        </View>
+      </View>
+    </TouchableOpacity>
+  );
+}
 
 export default function ExploreScreen() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -40,6 +132,7 @@ export default function ExploreScreen() {
       return data || [];
     },
     staleTime: 1000 * 60 * 5,
+    retry: 3,
   });
 
   const venues = venuesQuery.data || [];
@@ -48,6 +141,7 @@ export default function ExploreScreen() {
     let result = venues;
     if (selectedSport !== 'All') {
       result = result.filter((v: any) =>
+        v.sport?.toLowerCase() === 'multi-sport' ||
         v.sport?.toLowerCase().includes(selectedSport.toLowerCase())
       );
     }
@@ -63,13 +157,30 @@ export default function ExploreScreen() {
     return result;
   }, [venues, selectedSport, searchQuery]);
 
-  const featuredVenues = venues.slice(0, 3);
+  const handleRefresh = useCallback(() => {
+    venuesQuery.refetch();
+  }, [venuesQuery]);
 
   if (venuesQuery.isLoading) {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
         <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={Colors.light.primary} />
           <Text style={styles.loadingText}>Loading venues...</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (venuesQuery.isError) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <View style={styles.loadingContainer}>
+          <Text style={styles.errorTitle}>Unable to load venues</Text>
+          <Text style={styles.loadingText}>Check your connection and try again</Text>
+          <TouchableOpacity style={styles.retryButton} onPress={handleRefresh}>
+            <Text style={styles.retryButtonText}>Retry</Text>
+          </TouchableOpacity>
         </View>
       </SafeAreaView>
     );
@@ -77,7 +188,16 @@ export default function ExploreScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={venuesQuery.isFetching && !venuesQuery.isLoading}
+            onRefresh={handleRefresh}
+            tintColor={Colors.light.primary}
+          />
+        }
+      >
         {/* Header */}
         <View style={styles.header}>
           <Text style={styles.title}>Discover Courts</Text>
@@ -133,54 +253,7 @@ export default function ExploreScreen() {
           ))}
         </ScrollView>
 
-        {/* Featured Venues */}
-        {featuredVenues.length > 0 && selectedSport === 'All' && !searchQuery && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Featured</Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.featuredRow}
-              decelerationRate="fast"
-              snapToInterval={FEATURED_CARD_WIDTH + 12}
-            >
-              {featuredVenues.map((venue: any) => (
-                <TouchableOpacity
-                  key={venue.id}
-                  style={styles.featuredCard}
-                  activeOpacity={0.7}
-                  onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    router.push(`/venue/${venue.id}` as Href);
-                  }}
-                >
-                  <Image source={{ uri: venue.image }} style={styles.featuredImage} />
-                  <View style={styles.featuredOverlay}>
-                    <View style={styles.featuredBadge}>
-                      <Star color="#FFB800" size={12} fill="#FFB800" />
-                      <Text style={styles.featuredRating}>{venue.rating}</Text>
-                    </View>
-                  </View>
-                  <View style={styles.featuredInfo}>
-                    <Text style={styles.featuredName} numberOfLines={1}>{venue.name}</Text>
-                    <View style={styles.featuredLocationRow}>
-                      <MapPin color={Colors.light.secondaryText} size={13} />
-                      <Text style={styles.featuredLocation} numberOfLines={1}>{venue.location}</Text>
-                    </View>
-                    <View style={styles.featuredFooter}>
-                      <View style={styles.sportBadge}>
-                        <Text style={styles.sportBadgeText}>{venue.sport}</Text>
-                      </View>
-                      <Text style={styles.featuredPrice}>${venue.price}/hr</Text>
-                    </View>
-                  </View>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          </View>
-        )}
-
-        {/* All Venues */}
+        {/* Venues List */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>
             {searchQuery ? 'Search Results' : selectedSport !== 'All' ? `${selectedSport} Courts` : 'All Venues'}
@@ -195,36 +268,7 @@ export default function ExploreScreen() {
             </View>
           ) : (
             filteredVenues.map((venue: any) => (
-              <TouchableOpacity
-                key={venue.id}
-                style={styles.venueCard}
-                activeOpacity={0.7}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  router.push(`/venue/${venue.id}` as Href);
-                }}
-              >
-                <Image source={{ uri: venue.image }} style={styles.venueImage} />
-                <View style={styles.venueInfo}>
-                  <View style={styles.venueHeader}>
-                    <Text style={styles.venueName} numberOfLines={1}>{venue.name}</Text>
-                    <View style={styles.ratingContainer}>
-                      <Star color="#FFB800" size={14} fill="#FFB800" />
-                      <Text style={styles.rating}>{venue.rating}</Text>
-                    </View>
-                  </View>
-                  <View style={styles.venueLocation}>
-                    <MapPin color={Colors.light.secondaryText} size={14} />
-                    <Text style={styles.locationText} numberOfLines={1}>{venue.location}</Text>
-                  </View>
-                  <View style={styles.venueFooter}>
-                    <View style={styles.sportBadge}>
-                      <Text style={styles.sportBadgeText}>{venue.sport}</Text>
-                    </View>
-                    <Text style={styles.price}>${venue.price}/hr</Text>
-                  </View>
-                </View>
-              </TouchableOpacity>
+              <VenueCard key={venue.id} venue={venue} />
             ))
           )}
         </View>
@@ -319,14 +363,12 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     marginBottom: 12,
   },
-  featuredRow: {
-    paddingRight: 20,
-    gap: 12,
-  },
-  featuredCard: {
-    width: FEATURED_CARD_WIDTH,
+
+  // Venue Card
+  venueCard: {
     backgroundColor: Colors.light.card,
-    borderRadius: 20,
+    borderRadius: 16,
+    marginBottom: 16,
     overflow: 'hidden',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
@@ -334,112 +376,75 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 3,
   },
-  featuredImage: {
-    width: '100%',
-    height: 160,
+  carouselContainer: {
+    width: CARD_WIDTH,
+    height: CAROUSEL_HEIGHT,
+    position: 'relative',
+  },
+  carouselImage: {
+    width: CARD_WIDTH,
+    height: CAROUSEL_HEIGHT,
     backgroundColor: '#E5E5EA',
   },
-  featuredOverlay: {
+  dotsContainer: {
     position: 'absolute',
-    top: 12,
-    right: 12,
-  },
-  featuredBadge: {
+    bottom: 10,
+    alignSelf: 'center',
     flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    gap: 6,
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: 'rgba(255, 255, 255, 0.5)',
+  },
+  dotActive: {
+    backgroundColor: '#FFFFFF',
+    width: 18,
+  },
+  ratingBadge: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    borderRadius: 8,
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 8,
-    gap: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
   },
-  featuredRating: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  featuredInfo: {
-    padding: 14,
-  },
-  featuredName: {
-    fontSize: 17,
+  ratingBadgeText: {
+    fontSize: 13,
     fontWeight: '700',
     color: Colors.light.text,
-    marginBottom: 4,
   },
-  featuredLocationRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginBottom: 10,
-  },
-  featuredLocation: {
-    fontSize: 13,
-    color: Colors.light.secondaryText,
-    flex: 1,
-  },
-  featuredFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  featuredPrice: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: Colors.light.primary,
-  },
-  venueCard: {
-    backgroundColor: Colors.light.card,
-    borderRadius: 16,
-    marginBottom: 12,
-    flexDirection: 'row',
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  venueImage: {
-    width: 110,
-    height: 110,
-    backgroundColor: '#E5E5EA',
-  },
+
+  // Venue Info
   venueInfo: {
-    flex: 1,
-    padding: 12,
-    justifyContent: 'space-between',
+    padding: 14,
   },
   venueHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    alignItems: 'center',
   },
   venueName: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: '700',
     color: Colors.light.text,
     flex: 1,
     marginRight: 8,
   },
-  ratingContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-  },
-  rating: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: Colors.light.text,
-  },
   venueLocation: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    marginTop: 4,
+    marginTop: 6,
   },
   locationText: {
-    fontSize: 13,
+    fontSize: 14,
     color: Colors.light.secondaryText,
     flex: 1,
   },
@@ -447,24 +452,47 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 8,
+    marginTop: 10,
+  },
+  badgesRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flex: 1,
+    flexWrap: 'wrap',
   },
   sportBadge: {
-    backgroundColor: Colors.light.background,
+    backgroundColor: '#E8F5F0',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 8,
   },
   sportBadgeText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     color: Colors.light.primary,
+  },
+  amenityBadge: {
+    backgroundColor: Colors.light.background,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  amenityBadgeText: {
+    fontSize: 11,
+    fontWeight: '500',
+    color: Colors.light.secondaryText,
   },
   price: {
     fontSize: 16,
     fontWeight: '700',
+    color: Colors.light.text,
+  },
+  priceFree: {
     color: Colors.light.primary,
   },
+
+  // States
   emptyState: {
     alignItems: 'center',
     paddingVertical: 40,
@@ -487,9 +515,27 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    gap: 12,
   },
   loadingText: {
-    fontSize: 16,
+    fontSize: 15,
     color: Colors.light.secondaryText,
+  },
+  errorTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: Colors.light.text,
+  },
+  retryButton: {
+    marginTop: 16,
+    backgroundColor: Colors.light.primary,
+    paddingHorizontal: 28,
+    paddingVertical: 12,
+    borderRadius: 12,
+  },
+  retryButtonText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '600',
   },
 });

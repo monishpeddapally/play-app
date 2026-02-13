@@ -14,20 +14,20 @@ async function seedDatabase() {
   const venue = {
     id: '550e8400-e29b-41d4-a716-446655440000',
     owner_id: '00000000-0000-0000-0000-000000000000',
-    name: 'Seattle Badminton Club',
-    sport: 'Badminton',
-    location: 'Kirkland, WA',
+    name: 'Dixon Recreation Center',
+    sport: 'Pickleball',
+    location: 'Corvallis, OR',
     distance: '0 mi',
-    price: 25,
-    rating: 4.8,
-    image: 'https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?w=800',
+    price: 10,
+    rating: 4.6,
+    image: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=800',
     images: [
-      'https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?w=800',
-      'https://images.unsplash.com/photo-1553778263-73a83bab9b0c?w=800',
-      'https://images.unsplash.com/photo-1612872087720-bb876e2e67d1?w=800',
-      'https://images.unsplash.com/photo-1519766304817-4f37bda74a26?w=800',
+      'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=800',
+      'https://images.unsplash.com/photo-1571902943202-507ec2618e8f?w=800',
+      'https://images.unsplash.com/photo-1593079831268-3381b0db4a77?w=800',
+      'https://images.unsplash.com/photo-1558618666-fcd25c85f82e?w=800',
     ],
-    amenities: ['Parking', 'Changing Room', 'Equipment Rental', 'Coaching', 'Pro Shop', 'Water'],
+    amenities: ['Parking', 'Locker Room', 'Equipment Rental', 'Water Fountain', 'Gym', 'Showers'],
   };
 
   console.log('Inserting venue...');

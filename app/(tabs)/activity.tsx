@@ -18,7 +18,7 @@ import { useGames } from '@/providers/GamesProvider';
 import { useUser } from '@/providers/UserProvider';
 import { Game } from '@/types';
 
-const SPORT_FILTERS = ['All', 'Pickleball', 'Tennis', 'Badminton'];
+const SPORT_FILTERS = ['All', 'Pickleball', 'Tennis', 'Badminton', 'Basketball', 'Volleyball', 'Racquetball', 'Squash', 'Table Tennis', 'Swimming', 'Rock Climbing'];
 const LEVEL_FILTERS = ['All Levels', 'Beginner', 'Intermediate', 'Advanced'];
 
 export default function GamesScreen() {
@@ -630,7 +630,7 @@ const styles = StyleSheet.create({
   },
   createButton: {
     position: 'absolute',
-    bottom: 100,
+    bottom: 140,
     right: 20,
     flexDirection: 'row',
     alignItems: 'center',

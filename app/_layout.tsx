@@ -2,9 +2,9 @@ import 'react-native-get-random-values';
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { StyleSheet, View, Animated, Image } from "react-native";
+import { StyleSheet, View, Image, StatusBar } from "react-native";
 import { BookingsProvider } from "@/providers/BookingsProvider";
 import { GamesProvider } from "@/providers/GamesProvider";
 import { UserProvider } from "@/providers/UserProvider";
@@ -110,7 +110,6 @@ function RootLayoutNav() {
 
 export default function RootLayout() {
   const [showWelcome, setShowWelcome] = useState(true);
-  const fadeAnim = React.useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     const initialize = async () => {
@@ -125,40 +124,32 @@ export default function RootLayout() {
 
     initialize();
     SplashScreen.hideAsync();
-    
-    Animated.sequence([
-      Animated.timing(fadeAnim, {
-        toValue: 1,
-        duration: 400,
-        useNativeDriver: true,
-      }),
-      Animated.delay(1200),
-      Animated.timing(fadeAnim, {
-        toValue: 0,
-        duration: 400,
-        useNativeDriver: true,
-      }),
-    ]).start(() => {
+
+    // Simple timeout-based splash — reliable on all platforms
+    const timer = setTimeout(() => {
       setShowWelcome(false);
-    });
-  }, [fadeAnim]);
+    }, 2000);
+
+    return () => clearTimeout(timer);
+  }, []);
 
   if (showWelcome) {
     return (
       <View style={styles.welcomeContainer}>
-        <Animated.View style={[styles.welcomeContent, { opacity: fadeAnim }]}>
+        <View style={styles.welcomeContent}>
           <Image
             source={require('@/assets/images/icon.png')}
             style={styles.logo}
             resizeMode="contain"
           />
-        </Animated.View>
+        </View>
       </View>
     );
   }
 
   return (
     <ErrorBoundary>
+      <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
       <trpc.Provider client={trpcClient} queryClient={queryClient}>
         <QueryClientProvider client={queryClient}>
           <UserProvider>

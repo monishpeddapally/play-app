@@ -13,6 +13,7 @@ export const bulkCreateSlotsRoute = publicProcedure
   .input(z.object({
     venueId: z.string(),
     date: z.string(),
+    sport: z.string().optional(),
     slots: z.array(z.object({
       start_time: z.string(),
       end_time: z.string(),
@@ -52,6 +53,7 @@ export const bulkCreateSlotsRoute = publicProcedure
         start_time: slot.start_time,
         end_time: slot.end_time,
         is_available: slot.is_available,
+        ...(input.sport ? { sport: input.sport } : {}),
       }));
 
       const createdSlots = await bulkCreateSlots(slotsData);
