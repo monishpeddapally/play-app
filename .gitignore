@@ -42,3 +42,11 @@ yarn-error.*
 
 .env
 rork-eslint.config.js
+
+# Build artifacts
+*.ipa
+*.apk
+*.aab
+
+# Claude
+.claude/
