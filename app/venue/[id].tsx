@@ -37,7 +37,8 @@ import {
   Wifi,
 } from 'lucide-react-native';
 import { BlurView } from 'expo-blur';
-import * as Haptics from 'expo-haptics';
+import { safeHaptics, Haptics } from '@/lib/haptics';
+import { toLocalDateString } from '@/lib/date-utils';
 import Colors from '@/constants/colors';
 import { useBookings } from '@/providers/BookingsProvider';
 import { useUser } from '@/providers/UserProvider';
@@ -84,14 +85,14 @@ export default function VenueDetailsScreen() {
   const [selectedDate, setSelectedDate] = useState(new Date());
 
   const slotsQuery = useQuery({
-    queryKey: ['slots', id, selectedDate.toISOString().split('T')[0]],
+    queryKey: ['slots', id, toLocalDateString(selectedDate)],
     queryFn: async () => {
       if (!id) return [];
       const { data, error } = await supabase
         .from('venue_slots')
         .select('*')
         .eq('venue_id', id)
-        .eq('date', selectedDate.toISOString().split('T')[0])
+        .eq('date', toLocalDateString(selectedDate))
         .order('start_time', { ascending: true });
 
       if (error) throw error;
@@ -261,11 +262,11 @@ export default function VenueDetailsScreen() {
 
   const handleSlotSelect = (slotId: string, available: boolean) => {
     if (!available) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      safeHaptics.notification(Haptics.NotificationFeedbackType.Error);
       return;
     }
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
     setSelectedSlots((prev) => {
       if (prev.includes(slotId)) {
         return prev.filter((id) => id !== slotId);
@@ -330,7 +331,7 @@ export default function VenueDetailsScreen() {
         currency: 'usd',
         venueId: venue!.id,
         venueName: venue!.name,
-        date: selectedDate.toISOString().split('T')[0],
+        date: toLocalDateString(selectedDate),
         time: slots[0].start_time,
       });
 
@@ -354,14 +355,14 @@ export default function VenueDetailsScreen() {
       console.log('[Payment] Payment successful, creating booking...');
 
       setShowPaymentModal(false);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
 
       setTimeout(() => {
         completeBooking(paymentIntentId);
       }, 300);
     } catch (error: any) {
       console.error('[Payment] Payment error:', error);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      safeHaptics.notification(Haptics.NotificationFeedbackType.Error);
       Alert.alert('Payment Failed', error.message || 'Unable to process payment. Please try again.');
     } finally {
       setIsProcessingPayment(false);
@@ -374,7 +375,7 @@ export default function VenueDetailsScreen() {
       return;
     }
     setShowMembershipModal(false);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
     completeBooking(undefined, membershipId.trim());
   };
 
@@ -478,17 +479,17 @@ export default function VenueDetailsScreen() {
   };
 
   const handlePreviousMonth = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
     setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1));
   };
 
   const handleNextMonth = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
     setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1));
   };
 
   const handleDateSelect = (date: Date) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    safeHaptics.impact(Haptics.ImpactFeedbackStyle.Medium);
     setSelectedDate(date);
     setSelectedSlots([]);
     setTimeout(() => {
@@ -939,7 +940,7 @@ export default function VenueDetailsScreen() {
                 style={styles.switchModeButton}
                 onPress={() => {
                   setAuthMode(authMode === 'signin' ? 'signup' : 'signin');
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
                 }}
               >
                 <Text style={styles.switchModeText}>
@@ -1028,7 +1029,7 @@ export default function VenueDetailsScreen() {
               <TouchableOpacity
                 style={styles.dateButton}
                 onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
                   setShowCalendarModal(true);
                 }}
               >
@@ -1053,7 +1054,7 @@ export default function VenueDetailsScreen() {
                     onPress={() => {
                       setSelectedSportFilter(sport);
                       setSelectedSlots([]);
-                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
                     }}
                   >
                     <Text
@@ -1074,7 +1075,7 @@ export default function VenueDetailsScreen() {
                 style={styles.showUnavailableButton}
                 onPress={() => {
                   setShowUnavailable(!showUnavailable);
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
                 }}
               >
                 <Text style={styles.showUnavailableText}>

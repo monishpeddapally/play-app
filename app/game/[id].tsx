@@ -12,8 +12,9 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MapPin, Clock, Users, TrendingUp, ArrowLeft, Share2 } from 'lucide-react-native';
 import { router, useLocalSearchParams, Href } from 'expo-router';
-import * as Haptics from 'expo-haptics';
+import { safeHaptics, Haptics } from '@/lib/haptics';
 import { useQuery } from '@tanstack/react-query';
+import { toLocalDateString } from '@/lib/date-utils';
 
 import Colors from '@/constants/colors';
 import { useGames } from '@/providers/GamesProvider';
@@ -69,8 +70,8 @@ export default function GameDetailScreen() {
   };
 
   const formatDate = (dateStr: string) => {
-    const today = new Date().toISOString().split('T')[0];
-    const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+    const today = toLocalDateString(new Date());
+    const tomorrow = toLocalDateString(new Date(Date.now() + 86400000));
     if (dateStr === today) return 'Today';
     if (dateStr === tomorrow) return 'Tomorrow';
     const d = new Date(dateStr + 'T00:00:00');
@@ -95,7 +96,7 @@ export default function GameDetailScreen() {
           onPress: async () => {
             try {
               await cancelGame.mutateAsync(game.id);
-              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+              safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
               router.back();
             } catch (e: any) {
               Alert.alert('Error', e.message || 'Failed to cancel');
@@ -115,7 +116,7 @@ export default function GameDetailScreen() {
           onPress: async () => {
             try {
               await leaveGame.mutateAsync(game.id);
-              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+              safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
               gameQuery.refetch();
             } catch (e: any) {
               Alert.alert('Error', e.message || 'Failed to leave');
@@ -265,7 +266,7 @@ export default function GameDetailScreen() {
               isFull && !joined && styles.actionButtonDisabled,
             ]}
             onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              safeHaptics.impact(Haptics.ImpactFeedbackStyle.Medium);
               handleAction();
             }}
             disabled={

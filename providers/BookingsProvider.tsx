@@ -5,6 +5,48 @@ import { Booking } from '@/types';
 import { useUser } from './UserProvider';
 import { useMutation } from '@tanstack/react-query';
 import { createRefund } from '@/lib/supabase-functions';
+import { supabase } from '@/lib/supabase-client';
+import { KARMA_ACTIONS } from '@/constants/karma';
+
+async function awardBookingKarma(userId: string, bookingId: string) {
+  try {
+    const points = KARMA_ACTIONS.BOOKING_COMPLETED;
+
+    await supabase.from('karma_points').insert({
+      user_id: userId,
+      points,
+      action: 'BOOKING_COMPLETED',
+      reference_id: bookingId,
+      reference_type: 'booking',
+      created_at: new Date().toISOString(),
+    });
+
+    const { data: existing } = await supabase
+      .from('karma_summary')
+      .select('total_points, bookings_made')
+      .eq('user_id', userId)
+      .maybeSingle();
+
+    const newTotal = (existing?.total_points || 0) + points;
+    let badge = 'rookie';
+    if (newTotal >= 5000) badge = 'mvp';
+    else if (newTotal >= 1500) badge = 'legend';
+    else if (newTotal >= 500) badge = 'champion';
+    else if (newTotal >= 200) badge = 'player';
+
+    await supabase.from('karma_summary').upsert({
+      user_id: userId,
+      total_points: newTotal,
+      current_badge: badge,
+      bookings_made: (existing?.bookings_made || 0) + 1,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: 'user_id' });
+
+    console.log(`[Karma] Awarded ${points} pts for booking ${bookingId}`);
+  } catch (error) {
+    console.error('[Karma] Failed to award booking karma:', error);
+  }
+}
 
 export const [BookingsProvider, useBookings] = createContextHook(() => {
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -108,6 +150,12 @@ export const [BookingsProvider, useBookings] = createContextHook(() => {
 
       const updatedBookings = [...bookings, newBooking];
       await saveBookings(updatedBookings);
+
+      // Award karma points for booking
+      if (user.id) {
+        awardBookingKarma(user.id, newBooking.id);
+      }
+
       return newBooking;
     } catch (error) {
       console.error('Error adding booking:', error);

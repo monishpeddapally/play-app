@@ -15,7 +15,7 @@ import { ChevronLeft, Plus, Edit, Trash2, Calendar } from 'lucide-react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase-client';
 import Colors from '@/constants/colors';
-import * as Haptics from 'expo-haptics';
+import { safeHaptics, Haptics } from '@/lib/haptics';
 
 export default function AdminVenuesScreen() {
   const queryClient = useQueryClient();
@@ -86,12 +86,12 @@ export default function AdminVenuesScreen() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['all-venues'] });
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
       Alert.alert('Success', 'Venue deleted successfully');
     },
     onError: (error: any) => {
       Alert.alert('Error', error.message || 'Failed to delete venue');
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      safeHaptics.notification(Haptics.NotificationFeedbackType.Error);
     },
   });
 
@@ -124,7 +124,7 @@ export default function AdminVenuesScreen() {
                 key={venue.id}
                 style={styles.venueCard}
                 onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
                   router.push(`/admin-venue-slots/${venue.id}`);
                 }}
               >

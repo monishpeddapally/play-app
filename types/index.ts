@@ -119,3 +119,75 @@ export interface StripeCustomer {
   email: string;
   name?: string;
 }
+
+// ============ FRIENDS ============
+
+export type FriendshipStatus = 'pending' | 'accepted' | 'declined' | 'blocked';
+
+export interface Friendship {
+  id: string;
+  requester_id: string;
+  addressee_id: string;
+  status: FriendshipStatus;
+  created_at: string;
+  updated_at: string;
+  // Joined user data
+  requester?: UserProfile;
+  addressee?: UserProfile;
+}
+
+export interface UserProfile {
+  id: string;
+  name: string;
+  email: string;
+  role?: string;
+  bio?: string;
+  total_karma?: number;
+  stats?: {
+    games: number;
+    hours: number;
+    level: string;
+  };
+  created_at?: string;
+}
+
+export interface FriendRequest {
+  id: string;
+  user: UserProfile;
+  status: FriendshipStatus;
+  created_at: string;
+}
+
+// ============ KARMA ============
+
+export type KarmaActionType =
+  | 'BOOKING_COMPLETED'
+  | 'GAME_JOINED'
+  | 'GAME_CREATED'
+  | 'GAME_COMPLETED'
+  | 'FRIEND_INVITED'
+  | 'FRIEND_ACCEPTED'
+  | 'FEED_POST_CREATED'
+  | 'FIRST_BOOKING'
+  | 'FIRST_GAME';
+
+export interface KarmaPoint {
+  id: string;
+  user_id: string;
+  points: number;
+  action: KarmaActionType;
+  reference_id?: string;
+  reference_type?: string;
+  created_at: string;
+}
+
+export interface KarmaSummary {
+  user_id: string;
+  total_points: number;
+  current_badge: string;
+  games_played: number;
+  games_hosted: number;
+  bookings_made: number;
+  friends_invited: number;
+  updated_at: string;
+}

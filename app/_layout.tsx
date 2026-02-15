@@ -9,6 +9,8 @@ import { BookingsProvider } from "@/providers/BookingsProvider";
 import { GamesProvider } from "@/providers/GamesProvider";
 import { UserProvider } from "@/providers/UserProvider";
 import { StripeProvider } from "@/providers/StripeProvider";
+import { FriendsProvider } from "@/providers/FriendsProvider";
+import { KarmaProvider } from "@/providers/KarmaProvider";
 import { trpc, trpcClient } from "@/lib/trpc";
 import { initializeDB } from "@/backend/db";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -104,6 +106,27 @@ function RootLayoutNav() {
           presentation: "card",
         }}
       />
+      <Stack.Screen
+        name="friends"
+        options={{
+          title: "Friends",
+          presentation: "card",
+        }}
+      />
+      <Stack.Screen
+        name="karma"
+        options={{
+          title: "Karma",
+          presentation: "card",
+        }}
+      />
+      <Stack.Screen
+        name="player/[id]"
+        options={{
+          title: "Player Profile",
+          presentation: "card",
+        }}
+      />
     </Stack>
   );
 }
@@ -156,9 +179,13 @@ export default function RootLayout() {
             <StripeProvider>
               <BookingsProvider>
                 <GamesProvider>
-                  <GestureHandlerRootView style={styles.container}>
-                    <RootLayoutNav />
-                  </GestureHandlerRootView>
+                  <FriendsProvider>
+                    <KarmaProvider>
+                      <GestureHandlerRootView style={styles.container}>
+                        <RootLayoutNav />
+                      </GestureHandlerRootView>
+                    </KarmaProvider>
+                  </FriendsProvider>
                 </GamesProvider>
               </BookingsProvider>
             </StripeProvider>

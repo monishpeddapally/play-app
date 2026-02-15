@@ -4,6 +4,48 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Game } from '@/types';
 import { useUser } from './UserProvider';
 import { supabase } from '@/lib/supabase-client';
+import { KARMA_ACTIONS } from '@/constants/karma';
+
+async function awardKarmaQuiet(userId: string, action: string, referenceId?: string, referenceType?: string) {
+  try {
+    const points = KARMA_ACTIONS[action as keyof typeof KARMA_ACTIONS];
+    if (!points) return;
+
+    await supabase.from('karma_points').insert({
+      user_id: userId,
+      points,
+      action,
+      reference_id: referenceId || null,
+      reference_type: referenceType || null,
+      created_at: new Date().toISOString(),
+    });
+
+    // Update summary atomically
+    const { data: existing } = await supabase
+      .from('karma_summary')
+      .select('total_points')
+      .eq('user_id', userId)
+      .maybeSingle();
+
+    const newTotal = (existing?.total_points || 0) + points;
+    let badge = 'rookie';
+    if (newTotal >= 5000) badge = 'mvp';
+    else if (newTotal >= 1500) badge = 'legend';
+    else if (newTotal >= 500) badge = 'champion';
+    else if (newTotal >= 200) badge = 'player';
+
+    await supabase.from('karma_summary').upsert({
+      user_id: userId,
+      total_points: newTotal,
+      current_badge: badge,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: 'user_id' });
+
+    console.log(`[Karma] Awarded ${points} pts to ${userId} for ${action}`);
+  } catch (error) {
+    console.error('[Karma] Failed to award points:', error);
+  }
+}
 
 const mapGame = (g: any): Game => ({
   id: g.id,
@@ -146,8 +188,11 @@ export const [GamesProvider, useGames] = createContextHook(() => {
 
       return game;
     },
-    onSuccess: () => {
+    onSuccess: (game) => {
       refreshGames();
+      if (user?.id && game?.id) {
+        awardKarmaQuiet(user.id, 'GAME_CREATED', game.id, 'game');
+      }
     },
   });
 
@@ -189,10 +234,13 @@ export const [GamesProvider, useGames] = createContextHook(() => {
         })
         .eq('id', gameId);
 
-      return { success: true };
+      return { success: true, gameId };
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
       refreshGames();
+      if (user?.id && result?.gameId) {
+        awardKarmaQuiet(user.id, 'GAME_JOINED', result.gameId, 'game');
+      }
     },
   });
 

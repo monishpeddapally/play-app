@@ -25,6 +25,18 @@ import { joinGameProcedure } from "./routes/games/join-game";
 import { leaveGameProcedure } from "./routes/games/leave-game";
 import { cancelGameProcedure } from "./routes/games/cancel-game";
 import { getMyGamesProcedure } from "./routes/games/get-my-games";
+// Friends
+import { sendFriendRequestProcedure } from "./routes/friends/send-request";
+import { acceptFriendRequestProcedure } from "./routes/friends/accept-request";
+import { declineFriendRequestProcedure } from "./routes/friends/decline-request";
+import { removeFriendProcedure } from "./routes/friends/remove-friend";
+import { listFriendsProcedure } from "./routes/friends/list-friends";
+import { listRequestsProcedure } from "./routes/friends/list-requests";
+import { searchUsersProcedure } from "./routes/friends/search-users";
+// Karma
+import { getMyKarmaProcedure } from "./routes/karma/get-my-karma";
+import { awardPointsProcedure } from "./routes/karma/award-points";
+import { getLeaderboardProcedure } from "./routes/karma/get-leaderboard";
 
 export const appRouter = createTRPCRouter({
   example: createTRPCRouter({
@@ -66,6 +78,20 @@ export const appRouter = createTRPCRouter({
     leaveGame: leaveGameProcedure,
     cancelGame: cancelGameProcedure,
     getMyGames: getMyGamesProcedure,
+  }),
+  friends: createTRPCRouter({
+    sendRequest: sendFriendRequestProcedure,
+    acceptRequest: acceptFriendRequestProcedure,
+    declineRequest: declineFriendRequestProcedure,
+    removeFriend: removeFriendProcedure,
+    listFriends: listFriendsProcedure,
+    listRequests: listRequestsProcedure,
+    searchUsers: searchUsersProcedure,
+  }),
+  karma: createTRPCRouter({
+    getMyKarma: getMyKarmaProcedure,
+    awardPoints: awardPointsProcedure,
+    getLeaderboard: getLeaderboardProcedure,
   }),
 });
 

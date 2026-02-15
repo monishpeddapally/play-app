@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Calendar, Clock, CheckCircle, XCircle, DollarSign, AlertCircle } from 'lucide-react-native';
-import * as Haptics from 'expo-haptics';
+import { safeHaptics, Haptics } from '@/lib/haptics';
 import { router } from 'expo-router';
 
 import Colors from '@/constants/colors';
@@ -182,7 +182,7 @@ export default function BookingsScreen() {
           onPress: async () => {
             try {
               await cancelBookingWithRefund.mutateAsync(bookingId);
-              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+              safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
               
               const successMessage = hasPayment
                 ? 'Your booking has been cancelled and refund is being processed'
@@ -376,7 +376,7 @@ export default function BookingsScreen() {
                           (cancelBookingWithRefund.isPending || cannotCancel) && styles.buttonDisabled,
                         ]}
                         onPress={() => {
-                          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                          safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
                           handleCancelBooking(
                             booking.id,
                             !!booking.paymentIntentId
@@ -396,7 +396,7 @@ export default function BookingsScreen() {
                       <TouchableOpacity
                         style={styles.primaryButton}
                         onPress={() => {
-                          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                          safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
                           router.push({
                             pathname: '/booking-confirmation',
                             params: {

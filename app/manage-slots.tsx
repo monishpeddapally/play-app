@@ -12,15 +12,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { ChevronLeft, Plus, Trash2, Calendar } from 'lucide-react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { toLocalDateString } from '@/lib/date-utils';
 import { supabase } from '@/lib/supabase-client';
 import Colors from '@/constants/colors';
 import { useUser } from '@/providers/UserProvider';
-import * as Haptics from 'expo-haptics';
+import { safeHaptics, Haptics } from '@/lib/haptics';
 
 export default function ManageSlotsScreen() {
   const { user } = useUser();
   const queryClient = useQueryClient();
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+  const [selectedDate, setSelectedDate] = useState(toLocalDateString(new Date()));
 
   // Fetch venues owned by this user
   const venuesQuery = useQuery({
@@ -87,11 +88,11 @@ export default function ManageSlotsScreen() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['venue-slots', selectedVenue, selectedDate] });
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
     },
     onError: (error: any) => {
       Alert.alert('Error', error.message || 'Failed to add slot');
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      safeHaptics.notification(Haptics.NotificationFeedbackType.Error);
     },
   });
 
@@ -106,11 +107,11 @@ export default function ManageSlotsScreen() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['venue-slots', selectedVenue, selectedDate] });
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
     },
     onError: (error: any) => {
       Alert.alert('Error', error.message || 'Failed to delete slot');
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      safeHaptics.notification(Haptics.NotificationFeedbackType.Error);
     },
   });
 
@@ -125,7 +126,7 @@ export default function ManageSlotsScreen() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['venue-slots', selectedVenue, selectedDate] });
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
     },
   });
 

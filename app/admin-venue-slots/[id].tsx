@@ -14,7 +14,7 @@ import { Calendar, Check } from 'lucide-react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase-client';
 import Colors from '@/constants/colors';
-import * as Haptics from 'expo-haptics';
+import { safeHaptics, Haptics } from '@/lib/haptics';
 
 interface Slot {
   id: string;
@@ -156,12 +156,12 @@ export default function AdminVenueSlotsScreen() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-venue-slots', id, selectedDate] });
       setSelectedSlots([]);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
       Alert.alert('Success', `${selectedSlots.length} slot(s) created successfully`);
     },
     onError: (error: any) => {
       Alert.alert('Error', error.message || 'Failed to create slots');
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      safeHaptics.notification(Haptics.NotificationFeedbackType.Error);
     },
   });
 
@@ -177,11 +177,11 @@ export default function AdminVenueSlotsScreen() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-venue-slots', id, selectedDate] });
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
     },
     onError: (error: any) => {
       Alert.alert('Error', error.message || 'Failed to delete slot');
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      safeHaptics.notification(Haptics.NotificationFeedbackType.Error);
     },
   });
 
@@ -280,13 +280,13 @@ export default function AdminVenueSlotsScreen() {
                     ]}
                     onPress={() => {
                       if (!isDisabled) {
-                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                        safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
                         toggleSlotSelection(timeSlot.time);
                       }
                     }}
                     onLongPress={() => {
                       if (isBooked && existingSlot) {
-                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+                        safeHaptics.impact(Haptics.ImpactFeedbackStyle.Heavy);
                         Alert.alert(
                           'Delete Slot',
                           `Remove ${timeSlot.label} slot?`,
@@ -329,7 +329,7 @@ export default function AdminVenueSlotsScreen() {
               <TouchableOpacity
                 style={styles.saveButton}
                 onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                  safeHaptics.impact(Haptics.ImpactFeedbackStyle.Medium);
                   saveMutation.mutate();
                 }}
               >

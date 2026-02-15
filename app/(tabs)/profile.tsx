@@ -20,15 +20,30 @@ import {
   CalendarCheck,
   Building2,
   Settings,
+  Users,
+  Flame,
+  Zap,
+  Crown,
 } from 'lucide-react-native';
-import * as Haptics from 'expo-haptics';
+import { safeHaptics, Haptics } from '@/lib/haptics';
 
 import Colors from '@/constants/colors';
 import { useUser } from '@/providers/UserProvider';
 import { useGames } from '@/providers/GamesProvider';
+import { useFriends } from '@/providers/FriendsProvider';
+import { useKarma } from '@/providers/KarmaProvider';
 import { trpc } from '@/lib/trpc';
 import { validateEmail, EmailValidationResult } from '@/utils/emailValidation';
 import { router, Href } from 'expo-router';
+import { BADGE_LABELS, BADGE_COLORS, type BadgeLevel } from '@/constants/karma';
+
+const BADGE_ICONS: Record<string, any> = {
+  rookie: Star,
+  player: Zap,
+  champion: Flame,
+  legend: Trophy,
+  mvp: Crown,
+};
 
 function checkIsSuperAdmin(role?: string): boolean {
   if (!role) return false;
@@ -39,6 +54,11 @@ function checkIsSuperAdmin(role?: string): boolean {
 export default function ProfileScreen() {
   const { user, isGuest, signOut, updateProfile } = useUser();
   const { myCreatedGames, myJoinedGames } = useGames();
+  const { friendCount, pendingCount } = useFriends();
+  const { totalPoints, currentBadge } = useKarma();
+
+  const BadgeIcon = BADGE_ICONS[currentBadge] || Star;
+  const badgeColor = BADGE_COLORS[currentBadge as BadgeLevel] || '#8E8E93';
   
   const userRole = user?.role;
   const isSuperAdmin = !isGuest && !!user && checkIsSuperAdmin(userRole);
@@ -81,7 +101,7 @@ export default function ProfileScreen() {
 
     try {
       await updateProfile({ name: name.trim(), email: email.trim() });
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
       setIsEditing(false);
       Alert.alert('Success', 'Profile updated successfully');
     } catch {
@@ -99,11 +119,31 @@ export default function ProfileScreen() {
 
   const menuItems = [
     {
+      icon: Users,
+      label: 'Friends',
+      subtitle: `${friendCount} friends${pendingCount > 0 ? ` · ${pendingCount} pending` : ''}`,
+      action: () => {
+        safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
+        router.push('/friends' as Href);
+      },
+      authRequired: true,
+    },
+    {
+      icon: Award,
+      label: 'Karma & Rewards',
+      subtitle: `${totalPoints} points · ${BADGE_LABELS[currentBadge as BadgeLevel]}`,
+      action: () => {
+        safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
+        router.push('/karma' as Href);
+      },
+      authRequired: true,
+    },
+    {
       icon: CalendarCheck,
       label: 'My Bookings',
       subtitle: 'View all bookings',
       action: () => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
         router.push('/(tabs)/bookings' as Href);
       },
     },
@@ -113,7 +153,7 @@ export default function ProfileScreen() {
       label: 'Manage Slots',
       subtitle: 'Control your venue availability',
       action: () => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
         router.push('/manage-slots' as Href);
       },
       authRequired: true,
@@ -124,7 +164,7 @@ export default function ProfileScreen() {
       label: 'Manage All Venues',
       subtitle: 'Admin access to all venues',
       action: () => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
         router.push('/admin-venues' as Href);
       },
       authRequired: true,
@@ -134,7 +174,7 @@ export default function ProfileScreen() {
       label: 'Rate Us',
       subtitle: 'Share your feedback',
       action: () => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
         Alert.alert(
           'Rate Our App',
           'Enjoying the app? Please rate us on the App Store!',
@@ -150,7 +190,7 @@ export default function ProfileScreen() {
       label: 'Help & Support',
       subtitle: 'Contact: support@playapp.com',
       action: () => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
         Alert.alert('Help & Support', 'Need help? Contact us at:\n\nsupport@playapp.com\n\nWe typically respond within 24 hours.');
       },
     },
@@ -159,7 +199,7 @@ export default function ProfileScreen() {
       label: 'Settings',
       subtitle: 'Manage account preferences',
       action: () => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
         router.push('/settings' as Href);
       },
       authRequired: true,
@@ -186,7 +226,7 @@ export default function ProfileScreen() {
               <TouchableOpacity
                 style={styles.editButton}
                 onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
                   setIsEditing(true);
                 }}
               >
@@ -263,12 +303,28 @@ export default function ProfileScreen() {
             <>
               <Text style={styles.name}>{isGuest ? 'Guest User' : user?.name}</Text>
               <Text style={styles.email}>{isGuest ? 'Sign in to save your data' : user?.email}</Text>
-              
+
+              {/* Karma Badge */}
+              {!isGuest && (
+                <TouchableOpacity
+                  style={[styles.karmaBadge, { backgroundColor: badgeColor + '15' }]}
+                  onPress={() => {
+                    safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
+                    router.push('/karma' as Href);
+                  }}
+                >
+                  <BadgeIcon color={badgeColor} size={16} />
+                  <Text style={[styles.karmaBadgeText, { color: badgeColor }]}>
+                    {BADGE_LABELS[currentBadge as BadgeLevel]} - {totalPoints} pts
+                  </Text>
+                </TouchableOpacity>
+              )}
+
               {isGuest && (
                 <TouchableOpacity
                   style={styles.signInButton}
                   onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
                     router.push('/auth' as Href);
                   }}
                 >
@@ -325,7 +381,7 @@ export default function ProfileScreen() {
           <TouchableOpacity
             style={styles.logoutButton}
             onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
               Alert.alert(
                 'Sign Out',
                 'Are you sure you want to sign out?',
@@ -336,7 +392,7 @@ export default function ProfileScreen() {
                     style: 'destructive',
                     onPress: async () => {
                       await signOut();
-                      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                      safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
                       Alert.alert('Signed Out', 'You have been signed out successfully.');
                     },
                   },
@@ -410,6 +466,19 @@ const styles = StyleSheet.create({
   email: {
     fontSize: 15,
     color: Colors.light.secondaryText,
+  },
+  karmaBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 16,
+    marginTop: 10,
+    gap: 6,
+  },
+  karmaBadgeText: {
+    fontSize: 13,
+    fontWeight: '700',
   },
   statsContainer: {
     flexDirection: 'row',

@@ -17,7 +17,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MapPin, Star, Search, X, ChevronRight } from 'lucide-react-native';
 import { router, Href } from 'expo-router';
-import * as Haptics from 'expo-haptics';
+import { safeHaptics, Haptics } from '@/lib/haptics';
 import { useQuery } from '@tanstack/react-query';
 
 import Colors from '@/constants/colors';
@@ -45,7 +45,7 @@ function VenueCard({ venue }: { venue: any }) {
       style={styles.venueCard}
       activeOpacity={0.85}
       onPress={() => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
         router.push(`/venue/${venue.id}` as Href);
       }}
     >
@@ -237,7 +237,7 @@ export default function ExploreScreen() {
                 selectedSport === sport && styles.filterChipActive,
               ]}
               onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
                 setSelectedSport(sport);
               }}
             >

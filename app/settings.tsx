@@ -2,7 +2,7 @@ import { StyleSheet, Text, View, ScrollView, TouchableOpacity, Alert } from 'rea
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Trash2 } from 'lucide-react-native';
-import * as Haptics from 'expo-haptics';
+import { safeHaptics, Haptics } from '@/lib/haptics';
 
 import Colors from '@/constants/colors';
 import { useUser } from '@/providers/UserProvider';
@@ -45,7 +45,7 @@ export default function SettingsScreen() {
               // Delete user account
               await supabase.from('users').delete().eq('id', user.id);
 
-              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+              safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
               Alert.alert('Account Deleted', 'Your account has been permanently deleted.');
               signOut();
             } catch (error: any) {
@@ -70,7 +70,7 @@ export default function SettingsScreen() {
           <TouchableOpacity
             style={styles.deleteAccountButton}
             onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+              safeHaptics.impact(Haptics.ImpactFeedbackStyle.Heavy);
               handleDeleteAccount();
             }}
           >

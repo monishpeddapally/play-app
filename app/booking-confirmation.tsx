@@ -25,7 +25,7 @@ import {
   Navigation,
   Shield,
 } from 'lucide-react-native';
-import * as Haptics from 'expo-haptics';
+import { safeHaptics, Haptics } from '@/lib/haptics';
 import Colors from '@/constants/colors';
 import { venues } from '@/mocks/venues';
 
@@ -65,7 +65,7 @@ export default function BookingConfirmationScreen() {
   const slideAnim = useRef(new Animated.Value(50)).current;
 
   useEffect(() => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
 
     Animated.sequence([
       Animated.spring(checkmarkScale, {
@@ -90,18 +90,18 @@ export default function BookingConfirmationScreen() {
   }, [checkmarkScale, fadeAnim, slideAnim]);
 
   const handleViewBookings = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
     router.replace('/(tabs)/bookings' as Href);
   };
 
   const handleGoHome = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
     router.replace('/(tabs)' as Href);
   };
 
   const handleGetDirections = () => {
     if (!venue) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
     
     const address = encodeURIComponent(venue.location);
     const url = Platform.select({

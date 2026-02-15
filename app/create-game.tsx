@@ -20,8 +20,9 @@ import {
   Check,
 } from 'lucide-react-native';
 import { router } from 'expo-router';
-import * as Haptics from 'expo-haptics';
+import { safeHaptics, Haptics } from '@/lib/haptics';
 import { useQuery } from '@tanstack/react-query';
+import { toLocalDateString } from '@/lib/date-utils';
 
 import Colors from '@/constants/colors';
 import { useGames } from '@/providers/GamesProvider';
@@ -79,7 +80,7 @@ const generateDateOptions = () => {
   for (let i = 0; i < 7; i++) {
     const d = new Date();
     d.setDate(d.getDate() + i);
-    const iso = d.toISOString().split('T')[0];
+    const iso = toLocalDateString(d);
     const dayName = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : d.toLocaleDateString('en-US', { weekday: 'short' });
     const dayNum = d.getDate().toString();
     const month = d.toLocaleDateString('en-US', { month: 'short' });
@@ -94,7 +95,7 @@ export default function CreateGameScreen() {
   const [venueName, setVenueName] = useState('');
   const [venueLocation, setVenueLocation] = useState('');
   const [sport, setSport] = useState('Pickleball');
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(toLocalDateString(new Date()));
   const [startTime, setStartTime] = useState('06:00 PM');
   const [endTime, setEndTime] = useState('07:00 PM');
   const [maxPlayers, setMaxPlayers] = useState(4);
@@ -131,13 +132,13 @@ export default function CreateGameScreen() {
       if (nextEnd) setEndTime(nextEnd);
     }
     setShowTimePicker(null);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
   };
 
   const handleEndTimeSelect = (t: string) => {
     setEndTime(t);
     setShowTimePicker(null);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
   };
 
   const handleCreate = async () => {
@@ -163,7 +164,7 @@ export default function CreateGameScreen() {
         description: description || null,
       });
 
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
       Alert.alert('Game Created!', 'Players can now find and join your game.', [
         { text: 'OK', onPress: () => router.back() },
       ]);
@@ -219,7 +220,7 @@ export default function CreateGameScreen() {
                 style={[styles.sportCard, sport === s.name && styles.sportCardActive]}
                 onPress={() => {
                   setSport(s.name);
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
                 }}
               >
                 <Text style={styles.sportEmoji}>{s.emoji}</Text>
@@ -243,7 +244,7 @@ export default function CreateGameScreen() {
                 style={[styles.dateCard, date === d.value && styles.dateCardActive]}
                 onPress={() => {
                   setDate(d.value);
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
                 }}
               >
                 <Text style={[styles.dateDayName, date === d.value && styles.dateTextActive]}>
@@ -300,7 +301,7 @@ export default function CreateGameScreen() {
                   style={styles.stepBtn}
                   onPress={() => {
                     setMaxPlayers(Math.max(2, maxPlayers - 1));
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
                   }}
                 >
                   <Minus color={Colors.light.text} size={16} />
@@ -310,7 +311,7 @@ export default function CreateGameScreen() {
                   style={styles.stepBtn}
                   onPress={() => {
                     setMaxPlayers(Math.min(20, maxPlayers + 1));
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
                   }}
                 >
                   <Plus color={Colors.light.text} size={16} />
@@ -339,7 +340,7 @@ export default function CreateGameScreen() {
                     ]}
                     onPress={() => {
                       setSkillLevel(level);
-                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
                     }}
                   >
                     <Text
@@ -432,7 +433,7 @@ export default function CreateGameScreen() {
                   setVenueName(item.name);
                   setVenueLocation(item.location || '');
                   setShowVenuePicker(false);
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
                 }}
               >
                 <View style={{ flex: 1 }}>

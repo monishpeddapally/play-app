@@ -24,7 +24,8 @@ import {
   Building2,
   Search,
 } from 'lucide-react-native';
-import * as Haptics from 'expo-haptics';
+import { safeHaptics, Haptics } from '@/lib/haptics';
+import { toLocalDateString } from '@/lib/date-utils';
 import Colors from '@/constants/colors';
 import { trpc } from '@/lib/trpc';
 import { useUser } from '@/providers/UserProvider';
@@ -62,7 +63,7 @@ export default function ManageVenuesScreen() {
   const { user } = useUser();
   const isSuperAdmin = checkIsSuperAdmin(user?.role);
   const [selectedVenue, setSelectedVenue] = useState<string | null>(null);
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+  const [selectedDate, setSelectedDate] = useState(toLocalDateString(new Date()));
   const [showBulkAddModal, setShowBulkAddModal] = useState(false);
   const [selectedTimes, setSelectedTimes] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -92,7 +93,7 @@ export default function ManageVenuesScreen() {
       slotsQuery.refetch();
       setShowBulkAddModal(false);
       setSelectedTimes([]);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
       Alert.alert('Success', `${selectedTimes.length} slots created successfully`);
     },
     onError: (error) => {
@@ -112,7 +113,7 @@ export default function ManageVenuesScreen() {
   const updateSlotMutation = trpc.slots.updateSlot.useMutation({
     onSuccess: () => {
       slotsQuery.refetch();
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
     },
     onError: (error) => {
       Alert.alert('Error', error.message);
@@ -122,7 +123,7 @@ export default function ManageVenuesScreen() {
   const deleteSlotMutation = trpc.slots.deleteSlot.useMutation({
     onSuccess: () => {
       slotsQuery.refetch();
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
     },
     onError: (error) => {
       Alert.alert('Error', error.message);
@@ -148,7 +149,7 @@ export default function ManageVenuesScreen() {
     for (let i = 0; i < 7; i++) {
       const date = new Date(start);
       date.setDate(start.getDate() + i);
-      dates.push(date.toISOString().split('T')[0]);
+      dates.push(toLocalDateString(date));
     }
     return dates;
   }, [selectedDate]);
@@ -198,7 +199,7 @@ export default function ManageVenuesScreen() {
   const handleToggleAvailability = (slot: TimeSlot) => {
     if (!selectedVenue) return;
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    safeHaptics.impact(Haptics.ImpactFeedbackStyle.Medium);
     updateSlotMutation.mutate({
       slotId: slot.id,
       venueId: selectedVenue,
@@ -209,7 +210,7 @@ export default function ManageVenuesScreen() {
   const handleBulkToggleAvailability = (available: boolean) => {
     if (!selectedVenue || selectedSlots.length === 0) return;
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    safeHaptics.impact(Haptics.ImpactFeedbackStyle.Medium);
     selectedSlots.forEach(slotId => {
       const slot = slots.find(s => s.id === slotId);
       if (slot) {
@@ -309,7 +310,7 @@ export default function ManageVenuesScreen() {
       return;
     }
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
     if (selectedTimes.includes(time)) {
       setSelectedTimes(selectedTimes.filter((t) => t !== time));
     } else {
@@ -335,8 +336,8 @@ export default function ManageVenuesScreen() {
   const changeDate = (days: number) => {
     const currentDate = new Date(selectedDate + 'T00:00:00');
     currentDate.setDate(currentDate.getDate() + days);
-    setSelectedDate(currentDate.toISOString().split('T')[0]);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setSelectedDate(toLocalDateString(currentDate));
+    safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
   };
 
   return (
@@ -345,7 +346,7 @@ export default function ManageVenuesScreen() {
         <TouchableOpacity
           style={styles.backButton}
           onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
             router.back();
           }}
         >
@@ -410,7 +411,7 @@ export default function ManageVenuesScreen() {
                   onPress={() => {
                     setSelectedVenue(venue.id);
                     setSelectedSlots([]);
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                    safeHaptics.impact(Haptics.ImpactFeedbackStyle.Medium);
                   }}
                 >
                   <View style={styles.venueInfo}>
@@ -447,7 +448,7 @@ export default function ManageVenuesScreen() {
                     onPress={() => {
                       setModalSport('');
                       setShowBulkAddModal(true);
-                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
                     }}
                   >
                     <Plus color="#FFFFFF" size={20} />
@@ -469,7 +470,7 @@ export default function ManageVenuesScreen() {
                         ]}
                         onPress={() => {
                           setSportFilter(sport);
-                          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                          safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
                         }}
                       >
                         <Text
@@ -493,7 +494,7 @@ export default function ManageVenuesScreen() {
                     ]}
                     onPress={() => {
                       setViewMode('day');
-                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
                     }}
                   >
                     <Text
@@ -512,7 +513,7 @@ export default function ManageVenuesScreen() {
                     ]}
                     onPress={() => {
                       setViewMode('week');
-                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
                     }}
                   >
                     <Text
@@ -554,7 +555,7 @@ export default function ManageVenuesScreen() {
                   >
                     {weekDates.map((date) => {
                       const dateObj = new Date(date + 'T00:00:00');
-                      const isToday = date === new Date().toISOString().split('T')[0];
+                      const isToday = date === toLocalDateString(new Date());
                       const isSelected = date === selectedDate;
                       return (
                         <TouchableOpacity
@@ -566,7 +567,7 @@ export default function ManageVenuesScreen() {
                           onPress={() => {
                             setSelectedDate(date);
                             setSelectedSlots([]);
-                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                            safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
                           }}
                         >
                           <Text
@@ -674,12 +675,12 @@ export default function ManageVenuesScreen() {
                             ]}
                             onLongPress={() => {
                               toggleSlotSelection(slot.id);
-                              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                              safeHaptics.impact(Haptics.ImpactFeedbackStyle.Medium);
                             }}
                             onPress={() => {
                               if (showBulkActions) {
                                 toggleSlotSelection(slot.id);
-                                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                                safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
                               }
                             }}
                           >
@@ -811,7 +812,7 @@ export default function ManageVenuesScreen() {
                       ]}
                       onPress={() => {
                         setModalSport(sport);
-                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                        safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
                       }}
                     >
                       <Text

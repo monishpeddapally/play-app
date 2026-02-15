@@ -672,3 +672,319 @@ export async function getUserJoinedGameIds(userId: string): Promise<string[]> {
 
   return (data || []).map((d: any) => d.game_id);
 }
+
+// ============ FRIENDSHIPS ============
+
+export async function createFriendship(requesterId: string, addresseeId: string): Promise<any> {
+  const client = getSupabase();
+  if (!client) throw new Error('Database not available');
+
+  const { data, error } = await client
+    .from('friendships')
+    .insert({
+      requester_id: requesterId,
+      addressee_id: addresseeId,
+      status: 'pending',
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    })
+    .select()
+    .single();
+
+  if (error) {
+    console.error('Create friendship error:', error);
+    throw new Error(`Failed to send friend request: ${error.message}`);
+  }
+
+  return data;
+}
+
+export async function updateFriendship(friendshipId: string, status: string): Promise<any> {
+  const client = getSupabase();
+  if (!client) throw new Error('Database not available');
+
+  const { data, error } = await client
+    .from('friendships')
+    .update({ status, updated_at: new Date().toISOString() })
+    .eq('id', friendshipId)
+    .select()
+    .single();
+
+  if (error) {
+    console.error('Update friendship error:', error);
+    throw new Error(`Failed to update friendship: ${error.message}`);
+  }
+
+  return data;
+}
+
+export async function deleteFriendship(friendshipId: string): Promise<void> {
+  const client = getSupabase();
+  if (!client) throw new Error('Database not available');
+
+  const { error } = await client
+    .from('friendships')
+    .delete()
+    .eq('id', friendshipId);
+
+  if (error) {
+    console.error('Delete friendship error:', error);
+    throw new Error(`Failed to remove friend: ${error.message}`);
+  }
+}
+
+export async function getFriendship(requesterId: string, addresseeId: string): Promise<any> {
+  const client = getSupabase();
+  if (!client) return null;
+
+  const { data, error } = await client
+    .from('friendships')
+    .select('*')
+    .or(`and(requester_id.eq.${requesterId},addressee_id.eq.${addresseeId}),and(requester_id.eq.${addresseeId},addressee_id.eq.${requesterId})`)
+    .maybeSingle();
+
+  if (error) {
+    console.error('Get friendship error:', error);
+    throw new Error(`Database error: ${error.message}`);
+  }
+
+  return data;
+}
+
+export async function getFriendshipById(friendshipId: string): Promise<any> {
+  const client = getSupabase();
+  if (!client) return null;
+
+  const { data, error } = await client
+    .from('friendships')
+    .select('*')
+    .eq('id', friendshipId)
+    .single();
+
+  if (error && error.code !== 'PGRST116') {
+    console.error('Get friendship error:', error);
+    throw new Error(`Database error: ${error.message}`);
+  }
+
+  return data;
+}
+
+export async function getUserFriends(userId: string): Promise<any[]> {
+  const client = getSupabase();
+  if (!client) return [];
+
+  const { data, error } = await client
+    .from('friendships')
+    .select('*, requester:users!friendships_requester_id_fkey(id, name, email, stats, total_karma), addressee:users!friendships_addressee_id_fkey(id, name, email, stats, total_karma)')
+    .eq('status', 'accepted')
+    .or(`requester_id.eq.${userId},addressee_id.eq.${userId}`);
+
+  if (error) {
+    console.error('Get user friends error:', error);
+    throw new Error(`Failed to get friends: ${error.message}`);
+  }
+
+  return data || [];
+}
+
+export async function getFriendRequests(userId: string, type: 'incoming' | 'outgoing'): Promise<any[]> {
+  const client = getSupabase();
+  if (!client) return [];
+
+  let queryBuilder = client
+    .from('friendships')
+    .select('*, requester:users!friendships_requester_id_fkey(id, name, email, stats, total_karma), addressee:users!friendships_addressee_id_fkey(id, name, email, stats, total_karma)')
+    .eq('status', 'pending');
+
+  if (type === 'incoming') {
+    queryBuilder = queryBuilder.eq('addressee_id', userId);
+  } else {
+    queryBuilder = queryBuilder.eq('requester_id', userId);
+  }
+
+  const { data, error } = await queryBuilder.order('created_at', { ascending: false });
+
+  if (error) {
+    console.error('Get friend requests error:', error);
+    throw new Error(`Failed to get friend requests: ${error.message}`);
+  }
+
+  return data || [];
+}
+
+export async function searchUsers(query: string, excludeUserId: string): Promise<any[]> {
+  const client = getSupabase();
+  if (!client) return [];
+
+  const { data, error } = await client
+    .from('users')
+    .select('id, name, email, stats, total_karma')
+    .neq('id', excludeUserId)
+    .or(`name.ilike.%${query}%,email.ilike.%${query}%`)
+    .limit(20);
+
+  if (error) {
+    console.error('Search users error:', error);
+    throw new Error(`Failed to search users: ${error.message}`);
+  }
+
+  return data || [];
+}
+
+// ============ KARMA ============
+
+export async function addKarmaPoints(userId: string, points: number, action: string, referenceId?: string, referenceType?: string): Promise<any> {
+  const client = getSupabase();
+  if (!client) throw new Error('Database not available');
+
+  // Insert karma point record
+  const { data, error } = await client
+    .from('karma_points')
+    .insert({
+      user_id: userId,
+      points,
+      action,
+      reference_id: referenceId || null,
+      reference_type: referenceType || null,
+      created_at: new Date().toISOString(),
+    })
+    .select()
+    .single();
+
+  if (error) {
+    console.error('Add karma points error:', error);
+    throw new Error(`Failed to add karma points: ${error.message}`);
+  }
+
+  // Upsert karma summary
+  await upsertKarmaSummary(userId, points, action);
+
+  // Update user total_karma
+  const { error: updateError } = await client.rpc('increment_user_karma', {
+    uid: userId,
+    amount: points,
+  });
+
+  // If the RPC doesn't exist, fall back to manual update
+  if (updateError) {
+    const { data: userData } = await client
+      .from('users')
+      .select('total_karma')
+      .eq('id', userId)
+      .single();
+
+    await client
+      .from('users')
+      .update({ total_karma: (userData?.total_karma || 0) + points })
+      .eq('id', userId);
+  }
+
+  return data;
+}
+
+export async function upsertKarmaSummary(userId: string, points: number, action: string): Promise<void> {
+  const client = getSupabase();
+  if (!client) return;
+
+  // Get current summary
+  const { data: existing } = await client
+    .from('karma_summary')
+    .select('*')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  const currentTotal = (existing?.total_points || 0) + points;
+
+  // Determine badge
+  let badge = 'rookie';
+  if (currentTotal >= 5000) badge = 'mvp';
+  else if (currentTotal >= 1500) badge = 'legend';
+  else if (currentTotal >= 500) badge = 'champion';
+  else if (currentTotal >= 200) badge = 'player';
+
+  const updates: Record<string, any> = {
+    total_points: currentTotal,
+    current_badge: badge,
+    updated_at: new Date().toISOString(),
+  };
+
+  // Increment relevant counter
+  if (action === 'GAME_JOINED' || action === 'GAME_COMPLETED') {
+    updates.games_played = (existing?.games_played || 0) + 1;
+  }
+  if (action === 'GAME_CREATED') {
+    updates.games_hosted = (existing?.games_hosted || 0) + 1;
+  }
+  if (action === 'BOOKING_COMPLETED' || action === 'FIRST_BOOKING') {
+    updates.bookings_made = (existing?.bookings_made || 0) + 1;
+  }
+  if (action === 'FRIEND_INVITED') {
+    updates.friends_invited = (existing?.friends_invited || 0) + 1;
+  }
+
+  if (existing) {
+    await client
+      .from('karma_summary')
+      .update(updates)
+      .eq('user_id', userId);
+  } else {
+    await client
+      .from('karma_summary')
+      .insert({ user_id: userId, ...updates });
+  }
+}
+
+export async function getKarmaSummary(userId: string): Promise<any> {
+  const client = getSupabase();
+  if (!client) return null;
+
+  const { data, error } = await client
+    .from('karma_summary')
+    .select('*')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (error) {
+    console.error('Get karma summary error:', error);
+    return null;
+  }
+
+  return data;
+}
+
+export async function getKarmaHistory(userId: string, limit: number = 20): Promise<any[]> {
+  const client = getSupabase();
+  if (!client) return [];
+
+  const { data, error } = await client
+    .from('karma_points')
+    .select('*')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(limit);
+
+  if (error) {
+    console.error('Get karma history error:', error);
+    return [];
+  }
+
+  return data || [];
+}
+
+export async function getKarmaLeaderboard(limit: number = 20): Promise<any[]> {
+  const client = getSupabase();
+  if (!client) return [];
+
+  const { data, error } = await client
+    .from('karma_summary')
+    .select('*, user:users!karma_summary_user_id_fkey(id, name, email)')
+    .order('total_points', { ascending: false })
+    .limit(limit);
+
+  if (error) {
+    console.error('Get karma leaderboard error:', error);
+    return [];
+  }
+
+  return data || [];
+}

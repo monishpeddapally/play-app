@@ -10,8 +10,9 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MapPin, Clock, Users, TrendingUp, Plus, Swords } from 'lucide-react-native';
-import * as Haptics from 'expo-haptics';
+import { safeHaptics, Haptics } from '@/lib/haptics';
 import { router } from 'expo-router';
+import { toLocalDateString } from '@/lib/date-utils';
 
 import Colors from '@/constants/colors';
 import { useGames } from '@/providers/GamesProvider';
@@ -78,7 +79,7 @@ export default function GamesScreen() {
               onPress: async () => {
                 try {
                   await cancelGame.mutateAsync(game.id);
-                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                  safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
                 } catch (error: any) {
                   Alert.alert('Error', error.message || 'Failed to cancel game');
                 }
@@ -141,8 +142,8 @@ export default function GamesScreen() {
   };
 
   const formatDate = (dateStr: string) => {
-    const today = new Date().toISOString().split('T')[0];
-    const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+    const today = toLocalDateString(new Date());
+    const tomorrow = toLocalDateString(new Date(Date.now() + 86400000));
     if (dateStr === today) return 'Today';
     if (dateStr === tomorrow) return 'Tomorrow';
     const d = new Date(dateStr + 'T00:00:00');

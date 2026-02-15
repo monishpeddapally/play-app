@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import * as Haptics from 'expo-haptics';
+import { safeHaptics, Haptics } from '@/lib/haptics';
 import { Smartphone, X } from 'lucide-react-native';
 
 import Colors from '@/constants/colors';
@@ -52,11 +52,11 @@ export default function AuthScreen() {
     
     try {
       await signInWithPhone(formattedPhone);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
       setStep('otp');
     } catch (error: any) {
       console.error('Send OTP error:', error);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      safeHaptics.notification(Haptics.NotificationFeedbackType.Error);
       Alert.alert('Error', error?.message || 'Failed to send OTP');
     }
   };
@@ -72,11 +72,11 @@ export default function AuthScreen() {
 
     try {
       await verifyOtp(formattedPhone, otp);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
       router.back();
     } catch (error: any) {
       console.error('Verify OTP error:', error);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      safeHaptics.notification(Haptics.NotificationFeedbackType.Error);
       Alert.alert('Error', error?.message || 'Invalid or expired code');
     }
   };
@@ -91,7 +91,7 @@ export default function AuthScreen() {
           <TouchableOpacity
             style={styles.closeButton}
             onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
               router.back();
             }}
           >
@@ -183,7 +183,7 @@ export default function AuthScreen() {
                 <View style={styles.switchContainer}>
                   <TouchableOpacity
                     onPress={() => {
-                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
                       setStep('phone');
                       setOtp('');
                     }}
@@ -196,7 +196,7 @@ export default function AuthScreen() {
                   <Text style={styles.switchText}>Didn&apos;t receive code?</Text>
                   <TouchableOpacity
                     onPress={() => {
-                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
                       handleSendOtp();
                     }}
                     disabled={isAuthenticating}
