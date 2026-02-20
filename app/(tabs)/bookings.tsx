@@ -398,7 +398,7 @@ export default function BookingsScreen() {
                         onPress={() => {
                           safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
                           router.push({
-                            pathname: '/booking-confirmation',
+                            pathname: '/booking-confirmation' as any,
                             params: {
                               bookingId: booking.id,
                               venueId: booking.venueId || '',

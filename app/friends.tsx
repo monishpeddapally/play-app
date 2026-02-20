@@ -17,7 +17,7 @@ import { useFriends } from '@/providers/FriendsProvider';
 import { useUser } from '@/providers/UserProvider';
 import { UserProfile } from '@/types';
 import Colors from '@/constants/colors';
-import { safeHaptics } from '@/lib/haptics';
+import { safeHaptics, Haptics } from '@/lib/haptics';
 
 type Tab = 'friends' | 'requests' | 'find';
 
@@ -64,7 +64,7 @@ export default function FriendsScreen() {
   const handleSendRequest = useCallback(async (addresseeId: string) => {
     try {
       await sendRequest.mutateAsync(addresseeId);
-      safeHaptics.notification('success');
+      safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
       Alert.alert('Sent!', 'Friend request sent.');
     } catch (error: any) {
       Alert.alert('Error', error.message || 'Failed to send request');
@@ -74,7 +74,7 @@ export default function FriendsScreen() {
   const handleAcceptRequest = useCallback(async (friendshipId: string) => {
     try {
       await acceptRequest.mutateAsync(friendshipId);
-      safeHaptics.notification('success');
+      safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
     } catch (error: any) {
       Alert.alert('Error', error.message || 'Failed to accept request');
     }

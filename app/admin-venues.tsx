@@ -125,7 +125,7 @@ export default function AdminVenuesScreen() {
                 style={styles.venueCard}
                 onPress={() => {
                   safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
-                  router.push(`/admin-venue-slots/${venue.id}`);
+                  router.push(`/admin-venue-slots/${venue.id}` as any);
                 }}
               >
                 <View style={styles.venueInfo}>

@@ -406,7 +406,7 @@ export default function VenueDetailsScreen() {
       console.log('[Booking] Booking created, navigating to confirmation...');
 
       router.replace({
-        pathname: '/booking-confirmation',
+        pathname: '/booking-confirmation' as any,
         params: {
           venueId: venue!.id,
           venueName: venue!.name,

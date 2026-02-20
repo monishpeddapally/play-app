@@ -17,7 +17,7 @@ import { supabase } from '@/lib/supabase-client';
 import { UserProfile } from '@/types';
 import Colors from '@/constants/colors';
 import { BADGE_LABELS, BADGE_COLORS, getBadgeForPoints, type BadgeLevel } from '@/constants/karma';
-import { safeHaptics } from '@/lib/haptics';
+import { safeHaptics, Haptics } from '@/lib/haptics';
 
 const BADGE_ICONS: Record<string, any> = {
   rookie: Star,
@@ -72,7 +72,7 @@ export default function PlayerProfileScreen() {
     if (!id) return;
     try {
       await sendRequest.mutateAsync(id);
-      safeHaptics.notification('success');
+      safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
       Alert.alert('Sent!', 'Friend request sent.');
     } catch (error: any) {
       Alert.alert('Error', error.message || 'Failed to send request');

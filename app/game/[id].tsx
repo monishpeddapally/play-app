@@ -82,7 +82,7 @@ export default function GameDetailScreen() {
     if (!isSignedIn) {
       Alert.alert('Sign In Required', 'Please sign in to join games', [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Sign In', onPress: () => router.push('/auth') },
+        { text: 'Sign In', onPress: () => router.push('/auth' as any) },
       ]);
       return;
     }
