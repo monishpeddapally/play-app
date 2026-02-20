@@ -50,3 +50,6 @@ rork-eslint.config.js
 
 # Claude
 .claude/
+core
+node_modules
+.expo

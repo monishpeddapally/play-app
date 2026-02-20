@@ -11,9 +11,11 @@ import { UserProvider } from "@/providers/UserProvider";
 import { StripeProvider } from "@/providers/StripeProvider";
 import { FriendsProvider } from "@/providers/FriendsProvider";
 import { KarmaProvider } from "@/providers/KarmaProvider";
+import { StreakProvider, useStreak } from "@/providers/StreakProvider";
 import { trpc, trpcClient } from "@/lib/trpc";
 import { initializeDB } from "@/backend/db";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import XPCelebration from "@/components/XPCelebration";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -117,6 +119,7 @@ function RootLayoutNav() {
         name="karma"
         options={{
           title: "Karma",
+          headerShown: false,
           presentation: "card",
         }}
       />
@@ -128,6 +131,18 @@ function RootLayoutNav() {
         }}
       />
     </Stack>
+  );
+}
+
+function CelebrationOverlay() {
+  const { showCelebration, celebrationXP, celebrationMessage, dismissCelebration } = useStreak();
+  return (
+    <XPCelebration
+      visible={showCelebration}
+      xp={celebrationXP}
+      message={celebrationMessage}
+      onDismiss={dismissCelebration}
+    />
   );
 }
 
@@ -181,9 +196,12 @@ export default function RootLayout() {
                 <GamesProvider>
                   <FriendsProvider>
                     <KarmaProvider>
-                      <GestureHandlerRootView style={styles.container}>
-                        <RootLayoutNav />
-                      </GestureHandlerRootView>
+                      <StreakProvider>
+                        <GestureHandlerRootView style={styles.container}>
+                          <RootLayoutNav />
+                          <CelebrationOverlay />
+                        </GestureHandlerRootView>
+                      </StreakProvider>
                     </KarmaProvider>
                   </FriendsProvider>
                 </GamesProvider>

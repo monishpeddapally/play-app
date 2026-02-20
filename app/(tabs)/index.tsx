@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useCallback } from 'react';
+import { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   StyleSheet,
   Text,
@@ -13,15 +13,21 @@ import {
   NativeScrollEvent,
   ActivityIndicator,
   RefreshControl,
+  Animated,
+  Pressable,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { MapPin, Star, Search, X, ChevronRight } from 'lucide-react-native';
+import { MapPin, Star, Search, X, ChevronRight, Flame, Zap, Trophy, Target } from 'lucide-react-native';
 import { router, Href } from 'expo-router';
 import { safeHaptics, Haptics } from '@/lib/haptics';
 import { useQuery } from '@tanstack/react-query';
 
 import Colors from '@/constants/colors';
 import { supabase } from '@/lib/supabase-client';
+import { useStreak } from '@/providers/StreakProvider';
+import { useKarma } from '@/providers/KarmaProvider';
+import { useUser } from '@/providers/UserProvider';
+import { getLeagueForXP } from '@/constants/gamification';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CARD_PADDING = 20;
@@ -116,6 +122,159 @@ function VenueCard({ venue }: { venue: any }) {
   );
 }
 
+function GamificationBar() {
+  const { isSignedIn } = useUser();
+  const { streak, completedChallengesCount, totalChallenges, recordActivity } = useStreak();
+  const { totalPoints } = useKarma();
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+  const league = getLeagueForXP(totalPoints);
+
+  useEffect(() => {
+    if (isSignedIn) {
+      recordActivity();
+    }
+  }, [isSignedIn]);
+
+  useEffect(() => {
+    if (streak.currentStreak > 0) {
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(pulseAnim, { toValue: 1.1, duration: 800, useNativeDriver: true }),
+          Animated.timing(pulseAnim, { toValue: 1, duration: 800, useNativeDriver: true }),
+        ])
+      ).start();
+    }
+  }, [streak.currentStreak]);
+
+  if (!isSignedIn) return null;
+
+  return (
+    <View style={gamStyles.container}>
+      <Pressable
+        style={gamStyles.streakChip}
+        onPress={() => {
+          safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
+          router.push('/karma' as Href);
+        }}
+      >
+        <Animated.View style={{ transform: [{ scale: pulseAnim }] }}>
+          <Flame
+            color={streak.currentStreak > 0 ? '#FF6B35' : '#C7C7CC'}
+            size={20}
+            fill={streak.currentStreak > 0 ? '#FF6B35' : 'none'}
+          />
+        </Animated.View>
+        <Text style={[
+          gamStyles.streakText,
+          streak.currentStreak > 0 && gamStyles.streakTextActive,
+        ]}>
+          {streak.currentStreak}
+        </Text>
+      </Pressable>
+
+      <Pressable
+        style={gamStyles.xpChip}
+        onPress={() => {
+          safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
+          router.push('/karma' as Href);
+        }}
+      >
+        <Zap color="#FFD700" size={16} fill="#FFD700" />
+        <Text style={gamStyles.xpText}>{totalPoints}</Text>
+      </Pressable>
+
+      <Pressable
+        style={[gamStyles.leagueChip, { backgroundColor: league.color + '18' }]}
+        onPress={() => {
+          safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
+          router.push('/karma' as Href);
+        }}
+      >
+        <Trophy color={league.color} size={16} />
+        <Text style={[gamStyles.leagueText, { color: league.color }]}>{league.name}</Text>
+      </Pressable>
+
+      <Pressable
+        style={gamStyles.questChip}
+        onPress={() => {
+          safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
+          router.push('/karma' as Href);
+        }}
+      >
+        <Target color="#10B981" size={16} />
+        <Text style={gamStyles.questText}>{completedChallengesCount}/{totalChallenges}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+const gamStyles = StyleSheet.create({
+  container: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingBottom: 10,
+    gap: 8,
+  },
+  streakChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 107, 53, 0.1)',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 14,
+    gap: 4,
+  },
+  streakText: {
+    fontSize: 14,
+    fontWeight: '800' as const,
+    color: '#C7C7CC',
+  },
+  streakTextActive: {
+    color: '#FF6B35',
+  },
+  xpChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 215, 0, 0.1)',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 14,
+    gap: 4,
+  },
+  xpText: {
+    fontSize: 14,
+    fontWeight: '800' as const,
+    color: '#FFB800',
+  },
+  leagueChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 14,
+    gap: 4,
+  },
+  leagueText: {
+    fontSize: 13,
+    fontWeight: '700' as const,
+  },
+  questChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(16, 185, 129, 0.1)',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 14,
+    gap: 4,
+  },
+  questText: {
+    fontSize: 13,
+    fontWeight: '700' as const,
+    color: '#10B981',
+  },
+});
+
 export default function ExploreScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSport, setSelectedSport] = useState('All');
@@ -203,6 +362,9 @@ export default function ExploreScreen() {
           <Text style={styles.title}>Discover Courts</Text>
           <Text style={styles.subtitle}>Find and book courts near you</Text>
         </View>
+
+        {/* Gamification Bar */}
+        <GamificationBar />
 
         {/* Search Bar */}
         <View style={styles.searchContainer}>

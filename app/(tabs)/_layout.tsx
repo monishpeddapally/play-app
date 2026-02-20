@@ -1,7 +1,7 @@
 import { Tabs } from "expo-router";
-import { Store, User, Calendar, Swords } from "lucide-react-native";
+import { Store, User, Calendar, Swords, Flame } from "lucide-react-native";
 import React, { useEffect, useRef } from "react";
-import { StyleSheet, View, Animated, Dimensions, Pressable } from "react-native";
+import { StyleSheet, View, Animated, Dimensions, Pressable, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 
@@ -77,7 +77,9 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
 
           return (
             <Pressable key={route.key} style={styles.tab} onPress={onPress}>
-              <IconComponent color={color} size={24} strokeWidth={1.5} />
+              <View style={styles.tabIconWrap}>
+                <IconComponent color={color} size={24} strokeWidth={1.5} />
+              </View>
               <Animated.Text
                 style={[
                   styles.tabLabel,
@@ -167,6 +169,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 8,
+  },
+  tabIconWrap: {
+    position: 'relative',
   },
   tabLabel: {
     fontSize: 12,

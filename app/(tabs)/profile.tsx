@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import {
   StyleSheet,
   Text,
@@ -7,6 +7,8 @@ import {
   TouchableOpacity,
   TextInput,
   Alert,
+  Animated,
+  Pressable,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -32,10 +34,13 @@ import { useUser } from '@/providers/UserProvider';
 import { useGames } from '@/providers/GamesProvider';
 import { useFriends } from '@/providers/FriendsProvider';
 import { useKarma } from '@/providers/KarmaProvider';
+import { useStreak } from '@/providers/StreakProvider';
 import { trpc } from '@/lib/trpc';
 import { validateEmail, EmailValidationResult } from '@/utils/emailValidation';
 import { router, Href } from 'expo-router';
 import { BADGE_LABELS, BADGE_COLORS, type BadgeLevel } from '@/constants/karma';
+import { getLeagueForXP } from '@/constants/gamification';
+import ProgressRing from '@/components/ProgressRing';
 
 const BADGE_ICONS: Record<string, any> = {
   rookie: Star,
@@ -56,6 +61,9 @@ export default function ProfileScreen() {
   const { myCreatedGames, myJoinedGames } = useGames();
   const { friendCount, pendingCount } = useFriends();
   const { totalPoints, currentBadge } = useKarma();
+
+  const { streak, completedChallengesCount, totalChallenges, unlockedCount, totalAchievements } = useStreak();
+  const league = getLeagueForXP(totalPoints);
 
   const BadgeIcon = BADGE_ICONS[currentBadge] || Star;
   const badgeColor = BADGE_COLORS[currentBadge as BadgeLevel] || '#8E8E93';
@@ -209,9 +217,9 @@ export default function ProfileScreen() {
   const totalGames = (myCreatedGames?.length || 0) + (myJoinedGames?.length || 0);
 
   const stats = [
-    { icon: Trophy, label: 'Games', value: totalGames > 0 ? totalGames.toString() : (user?.stats.games.toString() || '0') },
-    { icon: Target, label: 'Created', value: (myCreatedGames?.length || 0).toString() },
-    { icon: Award, label: 'Level', value: user?.stats.level || 'Guest' },
+    { icon: Flame, label: 'Streak', value: streak.currentStreak.toString(), color: '#FF6B35' },
+    { icon: Trophy, label: 'Games', value: totalGames > 0 ? totalGames.toString() : (user?.stats.games.toString() || '0'), color: Colors.light.primary },
+    { icon: Star, label: 'Achievements', value: `${unlockedCount}/${totalAchievements}`, color: '#FFD700' },
   ];
 
   return (
@@ -304,20 +312,28 @@ export default function ProfileScreen() {
               <Text style={styles.name}>{isGuest ? 'Guest User' : user?.name}</Text>
               <Text style={styles.email}>{isGuest ? 'Sign in to save your data' : user?.email}</Text>
 
-              {/* Karma Badge */}
+              {/* Gamification Stats */}
               {!isGuest && (
-                <TouchableOpacity
-                  style={[styles.karmaBadge, { backgroundColor: badgeColor + '15' }]}
+                <Pressable
+                  style={styles.gamRow}
                   onPress={() => {
                     safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
                     router.push('/karma' as Href);
                   }}
                 >
-                  <BadgeIcon color={badgeColor} size={16} />
-                  <Text style={[styles.karmaBadgeText, { color: badgeColor }]}>
-                    {BADGE_LABELS[currentBadge as BadgeLevel]} - {totalPoints} pts
-                  </Text>
-                </TouchableOpacity>
+                  <View style={styles.gamChip}>
+                    <Flame color="#FF6B35" size={14} fill={streak.currentStreak > 0 ? '#FF6B35' : 'none'} />
+                    <Text style={styles.gamChipTextOrange}>{streak.currentStreak}</Text>
+                  </View>
+                  <View style={styles.gamChip}>
+                    <Zap color="#FFD700" size={14} fill="#FFD700" />
+                    <Text style={styles.gamChipTextGold}>{totalPoints} XP</Text>
+                  </View>
+                  <View style={[styles.gamChip, { backgroundColor: league.color + '15' }]}>
+                    <Trophy color={league.color} size={14} />
+                    <Text style={[styles.gamChipTextGold, { color: league.color }]}>{league.name}</Text>
+                  </View>
+                </Pressable>
               )}
 
               {isGuest && (
@@ -340,8 +356,8 @@ export default function ProfileScreen() {
             const IconComponent = stat.icon;
             return (
               <View key={index} style={styles.statCard}>
-                <View style={styles.statIconContainer}>
-                  <IconComponent color={Colors.light.primary} size={24} />
+                <View style={[styles.statIconContainer, { backgroundColor: (stat.color || Colors.light.primary) + '12' }]}>
+                  <IconComponent color={stat.color || Colors.light.primary} size={24} />
                 </View>
                 <Text style={styles.statValue}>{stat.value}</Text>
                 <Text style={styles.statLabel}>{stat.label}</Text>
@@ -467,18 +483,30 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: Colors.light.secondaryText,
   },
-  karmaBadge: {
+  gamRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 16,
-    marginTop: 10,
-    gap: 6,
+    marginTop: 12,
+    gap: 8,
   },
-  karmaBadgeText: {
+  gamChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.04)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 12,
+    gap: 4,
+  },
+  gamChipTextOrange: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '800' as const,
+    color: '#FF6B35',
+  },
+  gamChipTextGold: {
+    fontSize: 13,
+    fontWeight: '800' as const,
+    color: '#FFD700',
   },
   statsContainer: {
     flexDirection: 'row',
