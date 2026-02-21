@@ -28,7 +28,6 @@ import {
   X,
   Calendar,
   User,
-  Mail,
   Lock,
   ChevronLeft,
   ChevronRight,
@@ -101,17 +100,9 @@ export default function VenueDetailsScreen() {
     enabled: !!id,
     staleTime: 1000 * 60 * 2,
   });
-  const [showAuthModal, setShowAuthModal] = useState(false);
   const [showCalendarModal, setShowCalendarModal] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(new Date());
-  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   const [showUnavailable, setShowUnavailable] = useState(false);
-  
-  const [signInEmail, setSignInEmail] = useState('');
-  const [signInPassword, setSignInPassword] = useState('');
-  const [signUpName, setSignUpName] = useState('');
-  const [signUpEmail, setSignUpEmail] = useState('');
-  const [signUpPassword, setSignUpPassword] = useState('');
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const carouselRef = useRef<FlatList>(null);
   const paymentScrollRef = useRef<ScrollView>(null);
@@ -865,95 +856,6 @@ export default function VenueDetailsScreen() {
         </KeyboardAvoidingView>
       </Modal>
 
-      <Modal
-        visible={showAuthModal}
-        animationType="slide"
-        presentationStyle="pageSheet"
-        onRequestClose={() => setShowAuthModal(false)}
-      >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={styles.modalContainer}
-        >
-          <SafeAreaView style={styles.modalContent} edges={['top', 'bottom']}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>
-                {authMode === 'signin' ? 'Sign In' : 'Create Account'}
-              </Text>
-              <TouchableOpacity
-                style={styles.closeButton}
-                onPress={() => setShowAuthModal(false)}
-              >
-                <X color={Colors.light.text} size={24} />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
-              <Text style={styles.modalSubtitle}>
-                Sign in to save your bookings and access your profile
-              </Text>
-
-              {authMode === 'signup' && (
-                <View style={styles.inputContainer}>
-                  <User color={Colors.light.secondaryText} size={20} />
-                  <TextInput
-                    style={styles.input}
-                    placeholder="Full Name"
-                    placeholderTextColor={Colors.light.secondaryText}
-                    value={signUpName}
-                    onChangeText={setSignUpName}
-                    autoCapitalize="words"
-                  />
-                </View>
-              )}
-
-              <View style={styles.inputContainer}>
-                <Mail color={Colors.light.secondaryText} size={20} />
-                <TextInput
-                  style={styles.input}
-                  placeholder="Email"
-                  placeholderTextColor={Colors.light.secondaryText}
-                  value={authMode === 'signin' ? signInEmail : signUpEmail}
-                  onChangeText={authMode === 'signin' ? setSignInEmail : setSignUpEmail}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                />
-              </View>
-
-              <View style={styles.inputContainer}>
-                <Lock color={Colors.light.secondaryText} size={20} />
-                <TextInput
-                  style={styles.input}
-                  placeholder="Password"
-                  placeholderTextColor={Colors.light.secondaryText}
-                  value={authMode === 'signin' ? signInPassword : signUpPassword}
-                  onChangeText={authMode === 'signin' ? setSignInPassword : setSignUpPassword}
-                  secureTextEntry
-                />
-              </View>
-
-              <Text style={styles.authInfoText}>
-                Please use the main auth page to sign in or create an account.
-              </Text>
-
-              <TouchableOpacity
-                style={styles.switchModeButton}
-                onPress={() => {
-                  setAuthMode(authMode === 'signin' ? 'signup' : 'signin');
-                  safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
-                }}
-              >
-                <Text style={styles.switchModeText}>
-                  {authMode === 'signin'
-                    ? "Don't have an account? Sign Up"
-                    : 'Already have an account? Sign In'}
-                </Text>
-              </TouchableOpacity>
-            </ScrollView>
-          </SafeAreaView>
-        </KeyboardAvoidingView>
-      </Modal>
-
       <ScrollView showsVerticalScrollIndicator={false}>
         <View style={styles.carouselContainer}>
           <FlatList
@@ -1520,29 +1422,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: Colors.light.text,
   },
-  authButton: {
-    backgroundColor: Colors.light.primary,
-    paddingVertical: 18,
-    borderRadius: 14,
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  authInfoText: {
-    fontSize: 15,
-    color: Colors.light.secondaryText,
-    textAlign: 'center',
-    lineHeight: 22,
-  },
-  switchModeButton: {
-    alignItems: 'center',
-    marginTop: 24,
-    marginBottom: 32,
-  },
-  switchModeText: {
-    fontSize: 15,
-    color: Colors.light.primary,
-    fontWeight: '600',
-  },
+
   calendarOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
