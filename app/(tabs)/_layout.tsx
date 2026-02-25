@@ -1,5 +1,5 @@
 import { Tabs } from "expo-router";
-import { Store, User, Calendar, Swords, Flame } from "lucide-react-native";
+import { Home, Swords, Calendar, User } from "lucide-react-native";
 import React, { useEffect, useRef } from "react";
 import { StyleSheet, View, Animated, Dimensions, Pressable, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -7,7 +7,7 @@ import { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
-const TAB_ICONS = [Store, Swords, Calendar, User];
+const TAB_ICONS = [Home, Swords, Calendar, User];
 
 function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
@@ -41,7 +41,7 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
         },
       ]}
     >
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255, 255, 255, 0.5)' }]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: '#1A2028' }]} />
 
       <Animated.View
         style={[
@@ -52,7 +52,7 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
           },
         ]}
       >
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(232, 245, 241, 0.5)' }]} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0, 208, 132, 0.1)' }]} />
       </Animated.View>
 
       <View style={styles.tabsRow}>
@@ -72,8 +72,8 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
             }
           };
 
-          const IconComponent = TAB_ICONS[index] || Store;
-          const color = isFocused ? '#10B981' : '#1F2937';
+          const IconComponent = TAB_ICONS[index] || Home;
+          const color = isFocused ? '#00D084' : '#8899A6';
 
           return (
             <Pressable key={route.key} style={styles.tab} onPress={onPress}>
@@ -107,7 +107,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: "Venues",
+          title: "Home",
         }}
       />
       <Tabs.Screen
@@ -138,10 +138,12 @@ const styles = StyleSheet.create({
     height: 68,
     borderRadius: 34,
     overflow: 'hidden',
-    backgroundColor: 'rgba(255, 255, 255, 0.5)',
+    backgroundColor: '#1A2028',
+    borderWidth: 1,
+    borderColor: '#2A3040',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.08,
+    shadowOpacity: 0.3,
     shadowRadius: 20,
     elevation: 8,
   },
@@ -152,10 +154,10 @@ const styles = StyleSheet.create({
     borderRadius: 28,
     overflow: 'hidden',
     borderWidth: 0.5,
-    borderColor: 'rgba(16, 185, 129, 0.3)',
-    shadowColor: '#10B981',
+    borderColor: 'rgba(0, 208, 132, 0.25)',
+    shadowColor: '#00D084',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.2,
     shadowRadius: 4,
     elevation: 3,
   },
@@ -174,8 +176,8 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   tabLabel: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '600',
-    marginTop: 6,
+    marginTop: 5,
   },
 });
