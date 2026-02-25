@@ -18,6 +18,8 @@ import { router } from 'expo-router';
 import Colors from '@/constants/colors';
 import { useBookings } from '@/providers/BookingsProvider';
 import { venues } from '@/mocks/venues';
+import { getSportColor, getSportEmoji } from '@/utils/gamification';
+import { KARMA_ACTIONS } from '@/constants/karma';
 
 const formatDate = (dateStr: string): string => {
   try {
@@ -299,38 +301,37 @@ export default function BookingsScreen() {
             return (
               <View key={booking.id} style={styles.bookingCard}>
                 <View style={styles.cardHeader}>
-                  <View style={styles.sportIconContainer}>
+                  <View style={[styles.sportIconContainer, { backgroundColor: getSportColor(booking.sport) + '18' }]}>
                     <Text style={styles.sportIcon}>
-                      {booking.sport === 'Badminton'
-                        ? '🏸'
-                        : booking.sport === 'Football'
-                        ? '⚽'
-                        : booking.sport === 'Tennis'
-                        ? '🎾'
-                        : booking.sport === 'Basketball'
-                        ? '🏀'
-                        : '🏏'}
+                      {getSportEmoji(booking.sport)}
                     </Text>
                   </View>
                   <View style={styles.cardHeaderText}>
                     <Text style={styles.venueName}>{booking.venueName}</Text>
                     <Text style={styles.sportName}>{booking.sport}</Text>
                   </View>
-                  <View
-                    style={[
-                      styles.statusBadge,
-                      { backgroundColor: statusConfig.bg },
-                    ]}
-                  >
-                    <StatusIcon color={statusConfig.color} size={14} />
-                    <Text
+                  <View style={styles.headerBadges}>
+                    <View
                       style={[
-                        styles.statusText,
-                        { color: statusConfig.color },
+                        styles.statusBadge,
+                        { backgroundColor: statusConfig.bg },
                       ]}
                     >
-                      {statusConfig.label}
-                    </Text>
+                      <StatusIcon color={statusConfig.color} size={14} />
+                      <Text
+                        style={[
+                          styles.statusText,
+                          { color: statusConfig.color },
+                        ]}
+                      >
+                        {statusConfig.label}
+                      </Text>
+                    </View>
+                    {booking.status === 'completed' && (
+                      <View style={styles.xpEarnedBadge}>
+                        <Text style={styles.xpEarnedText}>+{KARMA_ACTIONS.BOOKING_COMPLETED} XP</Text>
+                      </View>
+                    )}
                   </View>
                 </View>
 
@@ -530,6 +531,22 @@ const styles = StyleSheet.create({
   cardHeaderText: {
     marginLeft: 12,
     flex: 1,
+  },
+  headerBadges: {
+    flexDirection: 'column',
+    alignItems: 'flex-end',
+    gap: 4,
+  },
+  xpEarnedBadge: {
+    backgroundColor: '#E8F9F3',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  xpEarnedText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.light.primary,
   },
   venueName: {
     fontSize: 16,

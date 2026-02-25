@@ -20,6 +20,8 @@ import Colors from '@/constants/colors';
 import { useGames } from '@/providers/GamesProvider';
 import { useUser } from '@/providers/UserProvider';
 import { trpcVanilla } from '@/lib/trpc';
+import { getSportColor, getSportEmoji, getXpRewardForGame, getLevelColor } from '@/utils/gamification';
+import { KARMA_ACTIONS } from '@/constants/karma';
 
 export default function GameDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -60,14 +62,8 @@ export default function GameDetailScreen() {
   const spotsLeft = game.max_players - game.current_players;
   const isFull = spotsLeft <= 0;
 
-  const getLevelColor = (level: string) => {
-    switch (level) {
-      case 'beginner': return '#34C759';
-      case 'intermediate': return '#FF9500';
-      case 'advanced': return '#FF3B30';
-      default: return Colors.light.secondaryText;
-    }
-  };
+  const sportColor = getSportColor(game.sport);
+  const xpReward = getXpRewardForGame(game, user?.id);
 
   const formatDate = (dateStr: string) => {
     const today = toLocalDateString(new Date());
@@ -149,14 +145,21 @@ export default function GameDetailScreen() {
         {game.venue_image ? (
           <Image source={{ uri: game.venue_image }} style={styles.heroImage} />
         ) : (
-          <View style={[styles.heroImage, styles.heroPlaceholder]}>
+          <View style={[styles.heroImage, styles.heroPlaceholder, { backgroundColor: sportColor + '20' }]}>
             <Text style={styles.heroEmoji}>
-              {game.sport?.toLowerCase().includes('pickleball') ? '\u{1F3D3}' : '\u{1F3BE}'}
+              {getSportEmoji(game.sport)}
             </Text>
           </View>
         )}
 
         <View style={styles.content}>
+          {/* XP Reward Banner */}
+          {!joined && game.status !== 'cancelled' && (
+            <View style={styles.xpBanner}>
+              <Text style={styles.xpBannerText}>Join to earn +{xpReward} XP</Text>
+            </View>
+          )}
+
           {/* Game Info Card */}
           <View style={styles.infoCard}>
             <View style={styles.sportRow}>
@@ -279,17 +282,22 @@ export default function GameDetailScreen() {
             {(joinGame.isPending || leaveGame.isPending || cancelGame.isPending) ? (
               <ActivityIndicator color="#FFFFFF" />
             ) : (
-              <Text style={styles.actionButtonText}>
-                {isCreator
-                  ? 'Cancel Game'
-                  : joined
-                    ? 'Leave Game'
-                    : isFull
-                      ? 'Game Full'
-                      : game.price_per_player
-                        ? `Join \u2022 $${game.price_per_player}`
-                        : 'Join Game'}
-              </Text>
+              <View style={styles.actionButtonContent}>
+                <Text style={styles.actionButtonText}>
+                  {isCreator
+                    ? 'Cancel Game'
+                    : joined
+                      ? 'Leave Game'
+                      : isFull
+                        ? 'Game Full'
+                        : game.price_per_player
+                          ? `Join \u2022 $${game.price_per_player}`
+                          : 'Join Game'}
+                </Text>
+                {!joined && !isFull && !isCreator && (
+                  <Text style={styles.actionXpText}>+{xpReward} XP</Text>
+                )}
+              </View>
             )}
           </TouchableOpacity>
         </View>
@@ -321,13 +329,25 @@ const styles = StyleSheet.create({
   heroPlaceholder: {
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#E8F9F3',
   },
   heroEmoji: {
     fontSize: 64,
   },
   content: {
     padding: 20,
+  },
+  xpBanner: {
+    backgroundColor: '#E8F9F3',
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    marginBottom: 16,
+    alignItems: 'center',
+  },
+  xpBannerText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Colors.light.primary,
   },
   infoCard: {
     backgroundColor: Colors.light.card,
@@ -503,9 +523,18 @@ const styles = StyleSheet.create({
   actionButtonDisabled: {
     backgroundColor: Colors.light.border,
   },
+  actionButtonContent: {
+    alignItems: 'center',
+  },
   actionButtonText: {
     color: '#FFFFFF',
     fontSize: 17,
     fontWeight: '700',
+  },
+  actionXpText: {
+    color: 'rgba(255,255,255,0.75)',
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 2,
   },
 });
