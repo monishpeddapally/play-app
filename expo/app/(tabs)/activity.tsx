@@ -15,6 +15,7 @@ import { router } from 'expo-router';
 
 import Colors from '@/constants/colors';
 import { useGames } from '@/providers/GamesProvider';
+import { useCustomAlert } from '@/components/CustomAlert';
 import { useUser } from '@/providers/UserProvider';
 import { useKarma } from '@/providers/KarmaProvider';
 import { Game } from '@/types';
@@ -32,6 +33,7 @@ export default function GamesScreen() {
   const [selectedLevel, setSelectedLevel] = useState('All Levels');
   const [pendingGameId, setPendingGameId] = useState<string | null>(null);
   const { user, isSignedIn } = useUser();
+  const { showAlert, AlertComponent } = useCustomAlert();
   const karma = useKarma();
   const {
     games,
@@ -76,7 +78,7 @@ export default function GamesScreen() {
 
   const handleJoinGame = async (game: Game) => {
     if (!isSignedIn) {
-      Alert.alert('Sign In Required', 'Please sign in to join games', [
+      showAlert('Sign In Required', 'Please sign in to join games', [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Sign In', onPress: () => router.push('/auth' as any) },
       ]);
@@ -85,7 +87,7 @@ export default function GamesScreen() {
 
     if (isGameJoined(game.id)) {
       if (isGameCreator(game.id)) {
-        Alert.alert(
+        showAlert(
           'Cancel Game?',
           'As the creator, leaving will cancel this game for all players.',
           [
@@ -99,7 +101,7 @@ export default function GamesScreen() {
                   await cancelGame.mutateAsync(game.id);
                   safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
                 } catch (error: any) {
-                  Alert.alert('Error', error.message || 'Failed to cancel game');
+                  showAlert('Error', error.message || 'Failed to cancel game');
                 } finally {
                   setPendingGameId(null);
                 }
@@ -108,7 +110,7 @@ export default function GamesScreen() {
           ]
         );
       } else {
-        Alert.alert('Leave Game?', `Leave this ${game.sport} game?`, [
+        showAlert('Leave Game?', `Leave this ${game.sport} game?`, [
           { text: 'Stay', style: 'cancel' },
           {
             text: 'Leave',
@@ -119,7 +121,7 @@ export default function GamesScreen() {
                 await leaveGame.mutateAsync(game.id);
                 Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
               } catch (error: any) {
-                Alert.alert('Error', error.message || 'Failed to leave game');
+                showAlert('Error', error.message || 'Failed to leave game');
               } finally {
                 setPendingGameId(null);
               }
@@ -132,7 +134,7 @@ export default function GamesScreen() {
 
     if (game.current_players >= game.max_players) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert('Game Full', 'This game has no spots left');
+      showAlert('Game Full', 'This game has no spots left');
       return;
     }
 
@@ -140,9 +142,9 @@ export default function GamesScreen() {
     try {
       await joinGame.mutateAsync(game.id);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      Alert.alert('Joined!', `You joined the ${game.sport} game at ${game.venue_name || 'the venue'}`);
+      showAlert('Joined!', `You joined the ${game.sport} game at ${game.venue_name || 'the venue'}`);
     } catch (error: any) {
-      Alert.alert('Error', error.message || 'Failed to join game');
+      showAlert('Error', error.message || 'Failed to join game');
     } finally {
       setPendingGameId(null);
     }
@@ -262,7 +264,7 @@ export default function GamesScreen() {
         onPress={() => {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
           if (!isSignedIn) {
-            Alert.alert('Sign In Required', 'Please sign in to create games', [
+            showAlert('Sign In Required', 'Please sign in to create games', [
               { text: 'Cancel', style: 'cancel' },
               { text: 'Sign In', onPress: () => router.push('/auth' as any) },
             ]);
@@ -274,6 +276,7 @@ export default function GamesScreen() {
         <Plus color="#FFFFFF" size={22} />
         <Text style={styles.createButtonText}>Create Game</Text>
       </TouchableOpacity>
+      <AlertComponent />
     </SafeAreaView>
   );
 }

@@ -17,12 +17,14 @@ import { Smartphone, X } from 'lucide-react-native';
 
 import Colors from '@/constants/colors';
 import { useUser } from '@/providers/UserProvider';
+import { useCustomAlert } from '@/components/CustomAlert';
 
 export default function AuthScreen() {
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [otp, setOtp] = useState('');
   const { signInWithPhone, verifyOtp, isAuthenticating } = useUser();
+  const { showAlert, AlertComponent } = useCustomAlert();
 
   const formatPhoneNumber = (text: string) => {
     let cleaned = text.replace(/\D/g, '');
@@ -44,7 +46,7 @@ export default function AuthScreen() {
     const cleaned = phoneNumber.replace(/\D/g, '');
     
     if (cleaned.length < 10) {
-      Alert.alert('Invalid Phone Number', 'Please enter a valid 10-digit phone number');
+      showAlert('Invalid Phone Number', 'Please enter a valid 10-digit phone number');
       return;
     }
 
@@ -57,13 +59,13 @@ export default function AuthScreen() {
     } catch (error: any) {
       console.error('Send OTP error:', error);
       safeHaptics.notification(Haptics.NotificationFeedbackType.Error);
-      Alert.alert('Error', error?.message || 'Failed to send OTP');
+      showAlert('Error', error?.message || 'Failed to send OTP');
     }
   };
 
   const handleVerifyOtp = async () => {
     if (otp.length !== 6) {
-      Alert.alert('Invalid OTP', 'Please enter the 6-digit code');
+      showAlert('Invalid OTP', 'Please enter the 6-digit code');
       return;
     }
 
@@ -77,7 +79,7 @@ export default function AuthScreen() {
     } catch (error: any) {
       console.error('Verify OTP error:', error);
       safeHaptics.notification(Haptics.NotificationFeedbackType.Error);
-      Alert.alert('Error', error?.message || 'Invalid or expired code');
+      showAlert('Error', error?.message || 'Invalid or expired code');
     }
   };
 
@@ -209,6 +211,7 @@ export default function AuthScreen() {
           </View>
         </View>
       </KeyboardAvoidingView>
+      <AlertComponent />
     </SafeAreaView>
   );
 }

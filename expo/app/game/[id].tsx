@@ -19,6 +19,7 @@ import { toLocalDateString } from '@/lib/date-utils';
 import Colors from '@/constants/colors';
 import { useGames } from '@/providers/GamesProvider';
 import { useUser } from '@/providers/UserProvider';
+import { useCustomAlert } from '@/components/CustomAlert';
 import { trpcVanilla } from '@/lib/trpc';
 import { getSportColor, getSportEmoji, getXpRewardForGame, getLevelColor } from '@/utils/gamification';
 import { KARMA_ACTIONS } from '@/constants/karma';
@@ -27,6 +28,7 @@ export default function GameDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user, isSignedIn } = useUser();
   const { joinGame, leaveGame, cancelGame, isGameJoined, isGameCreator } = useGames();
+  const { showAlert, AlertComponent } = useCustomAlert();
 
   const gameQuery = useQuery({
     queryKey: ['game', id],
@@ -76,7 +78,7 @@ export default function GameDetailScreen() {
 
   const handleAction = async () => {
     if (!isSignedIn) {
-      Alert.alert('Sign In Required', 'Please sign in to join games', [
+      showAlert('Sign In Required', 'Please sign in to join games', [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Sign In', onPress: () => router.push('/auth' as any) },
       ]);
@@ -84,7 +86,7 @@ export default function GameDetailScreen() {
     }
 
     if (isCreator) {
-      Alert.alert('Cancel Game?', 'This will cancel the game for all players.', [
+      showAlert('Cancel Game?', 'This will cancel the game for all players.', [
         { text: 'Keep', style: 'cancel' },
         {
           text: 'Cancel Game',
@@ -95,7 +97,7 @@ export default function GameDetailScreen() {
               safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
               router.back();
             } catch (e: any) {
-              Alert.alert('Error', e.message || 'Failed to cancel');
+              showAlert('Error', e.message || 'Failed to cancel');
             }
           },
         },
@@ -104,7 +106,7 @@ export default function GameDetailScreen() {
     }
 
     if (joined) {
-      Alert.alert('Leave Game?', 'Are you sure you want to leave?', [
+      showAlert('Leave Game?', 'Are you sure you want to leave?', [
         { text: 'Stay', style: 'cancel' },
         {
           text: 'Leave',
@@ -115,7 +117,7 @@ export default function GameDetailScreen() {
               safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
               gameQuery.refetch();
             } catch (e: any) {
-              Alert.alert('Error', e.message || 'Failed to leave');
+              showAlert('Error', e.message || 'Failed to leave');
             }
           },
         },
@@ -124,17 +126,17 @@ export default function GameDetailScreen() {
     }
 
     if (isFull) {
-      Alert.alert('Game Full', 'No spots available');
+      showAlert('Game Full', 'No spots available');
       return;
     }
 
     try {
       await joinGame.mutateAsync(game.id);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      Alert.alert('Joined!', 'You are now part of this game.');
+      showAlert('Joined!', 'You are now part of this game.');
       gameQuery.refetch();
     } catch (e: any) {
-      Alert.alert('Error', e.message || 'Failed to join');
+      showAlert('Error', e.message || 'Failed to join');
     }
   };
 
@@ -302,6 +304,7 @@ export default function GameDetailScreen() {
           </TouchableOpacity>
         </View>
       )}
+      <AlertComponent />
     </SafeAreaView>
   );
 }

@@ -27,6 +27,7 @@ import { toLocalDateString } from '@/lib/date-utils';
 import Colors from '@/constants/colors';
 import { useGames } from '@/providers/GamesProvider';
 import { supabase } from '@/lib/supabase-client';
+import { useCustomAlert } from '@/components/CustomAlert';
 
 const SPORTS = [
   { name: 'Pickleball', emoji: '\u{1F3D3}' },
@@ -91,6 +92,7 @@ const generateDateOptions = () => {
 
 export default function CreateGameScreen() {
   const { createGame } = useGames();
+  const { showAlert, AlertComponent } = useCustomAlert();
   const [venueId, setVenueId] = useState('');
   const [venueName, setVenueName] = useState('');
   const [venueLocation, setVenueLocation] = useState('');
@@ -143,11 +145,11 @@ export default function CreateGameScreen() {
 
   const handleCreate = async () => {
     if (!venueId) {
-      Alert.alert('Select Venue', 'Please choose a venue for your game');
+      showAlert('Select Venue', 'Please choose a venue for your game');
       return;
     }
     if (timeToMinutes(endTime) <= timeToMinutes(startTime)) {
-      Alert.alert('Invalid Time', 'End time must be after start time');
+      showAlert('Invalid Time', 'End time must be after start time');
       return;
     }
 
@@ -165,11 +167,11 @@ export default function CreateGameScreen() {
       });
 
       safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
-      Alert.alert('Game Created!', 'Players can now find and join your game.', [
+      showAlert('Game Created!', 'Players can now find and join your game.', [
         { text: 'OK', onPress: () => router.back() },
       ]);
     } catch (error: any) {
-      Alert.alert('Error', error.message || 'Failed to create game');
+      showAlert('Error', error.message || 'Failed to create game');
     }
   };
 
@@ -503,6 +505,7 @@ export default function CreateGameScreen() {
           />
         </SafeAreaView>
       </Modal>
+      <AlertComponent />
     </SafeAreaView>
   );
 }
