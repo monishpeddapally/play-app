@@ -1,20 +1,44 @@
 import { TouchableOpacity, View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { MapPin, Clock, Users, TrendingUp } from 'lucide-react-native';
-import Colors from '@/constants/colors';
 import { Game } from '@/types';
-import { getSportEmoji, getSportColor, getLevelColor, getXpRewardForGame } from '@/utils/gamification';
-import { KARMA_ACTIONS } from '@/constants/karma';
 import { toLocalDateString } from '@/lib/date-utils';
+
+const DARK = {
+  bg: '#0F1419',
+  card: '#1A2028',
+  cardBorder: '#2A3038',
+  text: '#FFFFFF',
+  secondaryText: '#8E8E93',
+  green: '#00D084',
+  red: '#FF453A',
+  orange: '#FF9F0A',
+};
+
+const LEVEL_COLORS: Record<string, string> = {
+  beginner: '#34C759',
+  intermediate: '#FF9F0A',
+  advanced: '#FF453A',
+};
+
+const FORMAT_LABELS: Record<string, string> = {
+  'Test': 'Test Match',
+  'One Day': 'One Day',
+  'T40': 'T40',
+  'T20': 'T20',
+  'T10': 'T10',
+  'Box Cricket': 'Box Cricket',
+  'Friendly': 'Friendly',
+  'Net Practice': 'Net Practice',
+  'Tournament': 'Tournament',
+};
 
 interface Props {
   game: Game;
   isJoined: boolean;
   isCreator: boolean;
   onPress: () => void;
-  onAction: () => void;
+  onAction?: () => void;
   isPending?: boolean;
-  showXpReward?: boolean;
-  userId?: string;
 }
 
 export default function GameCard({
@@ -24,13 +48,10 @@ export default function GameCard({
   onPress,
   onAction,
   isPending = false,
-  showXpReward = false,
-  userId,
 }: Props) {
   const spotsLeft = game.max_players - game.current_players;
   const isFull = spotsLeft <= 0;
-  const sportColor = getSportColor(game.sport);
-  const xpReward = getXpRewardForGame(game, userId);
+  const levelColor = LEVEL_COLORS[game.skill_level] || DARK.secondaryText;
 
   const formatDate = (dateStr: string) => {
     const today = toLocalDateString(new Date());
@@ -41,20 +62,29 @@ export default function GameCard({
     return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
   };
 
+  const formatLabel = game.format ? (FORMAT_LABELS[game.format] || game.format) : 'Cricket';
+  const oversLabel = game.custom_overs ? `${game.custom_overs} overs` : null;
+  const playersPerSideLabel = game.players_per_side ? `${game.players_per_side}v${game.players_per_side}` : null;
+
   return (
     <TouchableOpacity style={styles.card} activeOpacity={0.7} onPress={onPress}>
-      {/* Header row with sport + XP reward */}
+      {/* Header: format + badges */}
       <View style={styles.cardHeader}>
-        <View style={[styles.sportIconContainer, { backgroundColor: sportColor + '18' }]}>
-          <Text style={styles.sportIcon}>{getSportEmoji(game.sport)}</Text>
+        <View style={styles.formatBadge}>
+          <Text style={styles.formatEmoji}>🏏</Text>
         </View>
         <View style={styles.cardHeaderText}>
-          <Text style={styles.sportName}>{game.sport}</Text>
-          <View style={[styles.levelBadge, { borderColor: getLevelColor(game.skill_level) }]}>
-            <TrendingUp color={getLevelColor(game.skill_level)} size={10} />
-            <Text style={[styles.levelText, { color: getLevelColor(game.skill_level) }]}>
-              {game.skill_level.charAt(0).toUpperCase() + game.skill_level.slice(1)}
-            </Text>
+          <Text style={styles.formatName}>{formatLabel}</Text>
+          <View style={styles.metaRow}>
+            {oversLabel && <Text style={styles.metaText}>{oversLabel}</Text>}
+            {oversLabel && playersPerSideLabel && <Text style={styles.metaDot}>·</Text>}
+            {playersPerSideLabel && <Text style={styles.metaText}>{playersPerSideLabel}</Text>}
+            {game.ball_type && (
+              <>
+                <Text style={styles.metaDot}>·</Text>
+                <Text style={styles.metaText}>{game.ball_type}</Text>
+              </>
+            )}
           </View>
         </View>
         <View style={styles.headerBadges}>
@@ -63,80 +93,78 @@ export default function GameCard({
               <Text style={styles.creatorBadgeText}>Host</Text>
             </View>
           )}
-          {showXpReward && (
-            <View style={styles.xpBadge}>
-              <Text style={styles.xpBadgeText}>+{xpReward} XP</Text>
-            </View>
-          )}
+          <View style={[styles.levelBadge, { borderColor: levelColor }]}>
+            <TrendingUp color={levelColor} size={10} />
+            <Text style={[styles.levelText, { color: levelColor }]}>
+              {game.skill_level.charAt(0).toUpperCase() + game.skill_level.slice(1)}
+            </Text>
+          </View>
         </View>
       </View>
 
       {/* Venue */}
-      <View style={styles.venueInfo}>
-        <MapPin color={Colors.light.secondaryText} size={14} />
-        <View style={styles.venueTextContainer}>
-          <Text style={styles.venueName} numberOfLines={1}>{game.venue_name || 'Venue'}</Text>
-          <Text style={styles.venueLocation} numberOfLines={1}>{game.venue_location || ''}</Text>
-        </View>
+      <View style={styles.infoRow}>
+        <MapPin color={DARK.secondaryText} size={14} />
+        <Text style={styles.infoText} numberOfLines={1}>
+          {game.venue_name || 'Venue TBD'}
+          {game.venue_address ? ` · ${game.venue_address}` : ''}
+        </Text>
       </View>
 
       {/* Time */}
-      <View style={styles.timeInfo}>
-        <Clock color={Colors.light.secondaryText} size={14} />
-        <Text style={styles.timeText}>
+      <View style={styles.infoRow}>
+        <Clock color={DARK.secondaryText} size={14} />
+        <Text style={styles.infoText}>
           {formatDate(game.date)} · {game.start_time} - {game.end_time}
         </Text>
       </View>
 
       {/* Players */}
-      <View style={styles.playersInfo}>
-        <Users color={Colors.light.primary} size={14} />
-        <Text style={styles.playersText}>
+      <View style={styles.infoRow}>
+        <Users color={DARK.green} size={14} />
+        <Text style={[styles.infoText, { color: DARK.green }]}>
           {game.current_players}/{game.max_players} players
         </Text>
-        <View style={[styles.spotsLeft, isFull && styles.spotsLeftFull]}>
-          <Text style={[styles.spotsLeftText, isFull && styles.spotsLeftTextFull]}>
-            {isFull ? 'Full' : `${spotsLeft} left`}
+        <View style={[styles.spotsBadge, isFull && styles.spotsBadgeFull]}>
+          <Text style={[styles.spotsText, isFull && styles.spotsTextFull]}>
+            {isFull ? 'Full' : `${spotsLeft} spots left`}
           </Text>
         </View>
       </View>
 
-      {/* Footer: organizer + join button */}
+      {/* Footer: host + action */}
       <View style={styles.cardFooter}>
-        <View style={styles.organizerInfo}>
-          <View style={[styles.organizerAvatar, { backgroundColor: sportColor }]}>
-            <Text style={styles.organizerInitial}>
+        <View style={styles.hostInfo}>
+          <View style={styles.hostAvatar}>
+            <Text style={styles.hostInitial}>
               {(game.creator_name || 'U').charAt(0).toUpperCase()}
             </Text>
           </View>
-          <Text style={styles.organizerName} numberOfLines={1}>{game.creator_name || 'Unknown'}</Text>
+          <Text style={styles.hostName} numberOfLines={1}>
+            {game.creator_name || 'Unknown'}
+          </Text>
         </View>
-        <TouchableOpacity
-          style={[
-            styles.joinButton,
-            isJoined && styles.joinButtonJoined,
-            isFull && !isJoined && styles.joinButtonDisabled,
-          ]}
-          onPress={onAction}
-          disabled={(isFull && !isJoined) || isPending}
-        >
-          {isPending ? (
-            <ActivityIndicator size="small" color="#FFFFFF" />
-          ) : (
-            <View style={styles.joinButtonContent}>
-              <Text style={styles.joinButtonText}>
+        {onAction && (
+          <TouchableOpacity
+            style={[
+              styles.actionButton,
+              isJoined && styles.actionButtonJoined,
+              isFull && !isJoined && styles.actionButtonDisabled,
+            ]}
+            onPress={onAction}
+            disabled={(isFull && !isJoined) || isPending}
+          >
+            {isPending ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <Text style={styles.actionButtonText}>
                 {isJoined
                   ? (isCreator ? 'Cancel' : 'Leave')
-                  : game.price_per_player
-                    ? `Join · $${game.price_per_player}`
-                    : 'Join Free'}
+                  : 'Request to Join'}
               </Text>
-              {!isJoined && showXpReward && (
-                <Text style={styles.joinXpText}>+{KARMA_ACTIONS.GAME_JOINED} XP</Text>
-              )}
-            </View>
-          )}
-        </TouchableOpacity>
+            )}
+          </TouchableOpacity>
+        )}
       </View>
     </TouchableOpacity>
   );
@@ -144,46 +172,73 @@ export default function GameCard({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: Colors.light.card,
-    borderRadius: 20,
+    backgroundColor: DARK.card,
+    borderRadius: 16,
     padding: 16,
     marginBottom: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 2,
+    borderWidth: 1,
+    borderColor: DARK.cardBorder,
   },
   cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: 14,
   },
-  sportIconContainer: {
+  formatBadge: {
     width: 42,
     height: 42,
     borderRadius: 12,
+    backgroundColor: DARK.green + '18',
     justifyContent: 'center',
     alignItems: 'center',
   },
-  sportIcon: {
+  formatEmoji: {
     fontSize: 22,
   },
   cardHeaderText: {
     flex: 1,
     marginLeft: 12,
   },
-  sportName: {
+  formatName: {
     fontSize: 17,
     fontWeight: '700',
-    color: Colors.light.text,
+    color: DARK.text,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 2,
+  },
+  metaText: {
+    fontSize: 12,
+    color: DARK.secondaryText,
+    fontWeight: '500',
+  },
+  metaDot: {
+    fontSize: 12,
+    color: DARK.secondaryText,
+    marginHorizontal: 4,
+  },
+  headerBadges: {
+    flexDirection: 'column',
+    alignItems: 'flex-end',
+    gap: 4,
+  },
+  creatorBadge: {
+    backgroundColor: DARK.green + '20',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  creatorBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: DARK.green,
   },
   levelBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'flex-start',
     gap: 3,
-    marginTop: 2,
     borderWidth: 1,
     borderRadius: 6,
     paddingHorizontal: 6,
@@ -193,149 +248,86 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
   },
-  headerBadges: {
-    flexDirection: 'column',
-    alignItems: 'flex-end',
-    gap: 4,
-  },
-  creatorBadge: {
-    backgroundColor: '#E8F9F3',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  creatorBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.light.primary,
-  },
-  xpBadge: {
-    backgroundColor: '#FFF3E0',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  xpBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#FF9800',
-  },
-  venueInfo: {
+  infoRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     marginBottom: 8,
     gap: 8,
   },
-  venueTextContainer: {
+  infoText: {
+    fontSize: 13,
+    color: DARK.secondaryText,
+    fontWeight: '500',
     flex: 1,
   },
-  venueName: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: Colors.light.text,
-  },
-  venueLocation: {
-    fontSize: 12,
-    color: Colors.light.secondaryText,
-    marginTop: 1,
-  },
-  timeInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 10,
-    gap: 8,
-  },
-  timeText: {
-    fontSize: 13,
-    color: Colors.light.secondaryText,
-    fontWeight: '500',
-  },
-  playersInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 14,
-    gap: 8,
-  },
-  playersText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: Colors.light.primary,
-  },
-  spotsLeft: {
-    backgroundColor: '#FFF3E0',
+  spotsBadge: {
+    backgroundColor: DARK.orange + '20',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
   },
-  spotsLeftFull: {
-    backgroundColor: '#FFEBEE',
+  spotsBadgeFull: {
+    backgroundColor: DARK.red + '20',
   },
-  spotsLeftText: {
+  spotsText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#FF9500',
+    color: DARK.orange,
   },
-  spotsLeftTextFull: {
-    color: '#FF3B30',
+  spotsTextFull: {
+    color: DARK.red,
   },
   cardFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     borderTopWidth: 1,
-    borderTopColor: Colors.light.background,
+    borderTopColor: DARK.cardBorder,
     paddingTop: 12,
+    marginTop: 4,
   },
-  organizerInfo: {
+  hostInfo: {
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
     gap: 8,
   },
-  organizerAvatar: {
+  hostAvatar: {
     width: 30,
     height: 30,
     borderRadius: 15,
+    backgroundColor: DARK.green,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  organizerInitial: {
+  hostInitial: {
     color: '#FFFFFF',
     fontSize: 13,
     fontWeight: '700',
   },
-  organizerName: {
+  hostName: {
     fontSize: 13,
-    color: Colors.light.secondaryText,
+    color: DARK.secondaryText,
     fontWeight: '500',
     flex: 1,
   },
-  joinButton: {
-    backgroundColor: Colors.light.primary,
-    paddingHorizontal: 18,
+  actionButton: {
+    backgroundColor: DARK.green,
+    paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 12,
-    minWidth: 90,
+    minWidth: 120,
     alignItems: 'center',
   },
-  joinButtonJoined: {
-    backgroundColor: '#FF3B30',
+  actionButtonJoined: {
+    backgroundColor: DARK.red,
   },
-  joinButtonDisabled: {
-    backgroundColor: Colors.light.border,
+  actionButtonDisabled: {
+    backgroundColor: DARK.cardBorder,
   },
-  joinButtonContent: {
-    alignItems: 'center',
-  },
-  joinButtonText: {
+  actionButtonText: {
     color: '#FFFFFF',
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '700',
-  },
-  joinXpText: {
-    color: 'rgba(255,255,255,0.75)',
-    fontSize: 10,
-    fontWeight: '600',
-    marginTop: 1,
   },
 });
