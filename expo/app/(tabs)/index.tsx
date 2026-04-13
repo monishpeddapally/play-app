@@ -14,7 +14,7 @@ import {
   Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { MapPin, Clock, Users, ChevronRight, Flame, Zap, Trophy, Target, Plus } from 'lucide-react-native';
+import { MapPin, Clock, Users, ChevronRight, Flame, Zap, Trophy, Target } from 'lucide-react-native';
 import { router, Href } from 'expo-router';
 import { safeHaptics, Haptics } from '@/lib/haptics';
 import { useQuery } from '@tanstack/react-query';
@@ -465,23 +465,7 @@ export default function HomeScreen() {
           <View style={{ height: 140 }} />
         </ScrollView>
 
-        <TouchableOpacity
-          style={styles.fab}
-          onPress={() => {
-            safeHaptics.impact(Haptics.ImpactFeedbackStyle.Medium);
-            if (!isSignedIn) {
-              Alert.alert('Sign In Required', 'Please sign in to create games', [
-                { text: 'Cancel', style: 'cancel' },
-                { text: 'Sign In', onPress: () => router.push('/auth' as Href) },
-              ]);
-              return;
-            }
-            router.push('/create-game' as Href);
-          }}
-        >
-          <Plus color="#FFFFFF" size={20} />
-          <Text style={styles.fabText}>New Game</Text>
-        </TouchableOpacity>
+
       </SafeAreaView>
     </View>
   );
@@ -849,26 +833,5 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: DARK.secondaryText,
   },
-  fab: {
-    position: 'absolute',
-    bottom: 24,
-    right: 20,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: DARK.green,
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    borderRadius: 28,
-    gap: 8,
-    shadowColor: DARK.green,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 12,
-    elevation: 8,
-  },
-  fabText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '700' as const,
-  },
+
 });
