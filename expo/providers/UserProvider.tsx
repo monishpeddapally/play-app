@@ -296,11 +296,20 @@ export const [UserProvider, useUser] = createContextHook(() => {
       console.log('Updating profile:', updates);
       const updatedUser = { ...user, ...updates };
       
-      await dbUpdateUser(user.id, {
-        name: updatedUser.name,
-        email: updatedUser.email,
-        stats: updatedUser.stats,
-      });
+      // Build update payload with all supported fields
+      const dbPayload: Record<string, any> = {};
+      if (updates.name !== undefined) dbPayload.name = updatedUser.name;
+      if (updates.email !== undefined) dbPayload.email = updatedUser.email;
+      if (updates.stats !== undefined) dbPayload.stats = updatedUser.stats;
+      // Cricket profile fields
+      if ((updates as any).batting_position !== undefined) dbPayload.batting_position = (updates as any).batting_position;
+      if ((updates as any).bowling_type !== undefined) dbPayload.bowling_type = (updates as any).bowling_type;
+      if ((updates as any).fielding_position !== undefined) dbPayload.fielding_position = (updates as any).fielding_position;
+      if ((updates as any).primary_role !== undefined) dbPayload.primary_role = (updates as any).primary_role;
+      if ((updates as any).skill_level !== undefined) dbPayload.skill_level = (updates as any).skill_level;
+      if ((updates as any).onboarding_completed !== undefined) dbPayload.onboarding_completed = (updates as any).onboarding_completed;
+      
+      await dbUpdateUser(user.id, dbPayload);
       
       await AsyncStorage.setItem('user', JSON.stringify(updatedUser));
       setUser(updatedUser);
