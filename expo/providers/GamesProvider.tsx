@@ -1,69 +1,37 @@
 import { useCallback } from 'react';
 import createContextHook from '@nkzw/create-context-hook';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Game } from '@/types';
+import { Game, GameRequest } from '@/types';
 import { useUser } from './UserProvider';
 import { supabase } from '@/lib/supabase-client';
-import { KARMA_ACTIONS } from '@/constants/karma';
-
-async function awardKarmaQuiet(userId: string, action: string, referenceId?: string, referenceType?: string) {
-  try {
-    const points = KARMA_ACTIONS[action as keyof typeof KARMA_ACTIONS];
-    if (!points) return;
-
-    await supabase.from('karma_points').insert({
-      user_id: userId,
-      points,
-      action,
-      reference_id: referenceId || null,
-      reference_type: referenceType || null,
-      created_at: new Date().toISOString(),
-    });
-
-    // Update summary atomically
-    const { data: existing } = await supabase
-      .from('karma_summary')
-      .select('total_points')
-      .eq('user_id', userId)
-      .maybeSingle();
-
-    const newTotal = (existing?.total_points || 0) + points;
-    let badge = 'rookie';
-    if (newTotal >= 5000) badge = 'mvp';
-    else if (newTotal >= 1500) badge = 'legend';
-    else if (newTotal >= 500) badge = 'champion';
-    else if (newTotal >= 200) badge = 'player';
-
-    await supabase.from('karma_summary').upsert({
-      user_id: userId,
-      total_points: newTotal,
-      current_badge: badge,
-      updated_at: new Date().toISOString(),
-    }, { onConflict: 'user_id' });
-
-    console.log(`[Karma] Awarded ${points} pts to ${userId} for ${action}`);
-  } catch (error) {
-    console.error('[Karma] Failed to award points:', error);
-  }
-}
 
 const mapGame = (g: any): Game => ({
   id: g.id,
   creator_id: g.creator_id,
   venue_id: g.venue_id,
   venue_name: g.venues?.name || g.venue_name,
+  venue_address: g.venue_address,
   venue_location: g.venues?.location || g.venue_location,
-  venue_image: g.venues?.image || g.venue_image,
-  sport: g.sport,
+  venue_image: null, // No venue images
+  sport: g.sport || 'Cricket',
+  format: g.format,
+  custom_overs: g.custom_overs,
+  players_per_side: g.players_per_side,
+  ball_type: g.ball_type,
   date: g.date,
   start_time: g.start_time,
   end_time: g.end_time,
   max_players: g.max_players,
   current_players: g.current_players,
+  spots_total: g.spots_total,
+  spots_filled: g.spots_filled,
   skill_level: g.skill_level,
   price_per_player: g.price_per_player,
   status: g.status,
   description: g.description,
+  notes: g.notes,
+  equipment_provided: g.equipment_provided,
+  equipment_required: g.equipment_required,
   creator_name: g.users?.name || g.creator_name || 'Unknown',
   created_at: g.created_at,
 });
@@ -72,12 +40,11 @@ export const [GamesProvider, useGames] = createContextHook(() => {
   const { user, isSignedIn } = useUser();
   const queryClient = useQueryClient();
 
-  // Browse all open games
+  // Browse all open games (future only)
   const gamesQuery = useQuery({
     queryKey: ['games'],
     queryFn: async () => {
       try {
-        // Only show future games (today or later)
         const today = new Date().toISOString().split('T')[0];
         const { data, error } = await supabase
           .from('games')
@@ -101,23 +68,21 @@ export const [GamesProvider, useGames] = createContextHook(() => {
     refetchInterval: 1000 * 60 * 2,
   });
 
-  // My created + joined games
+  // My created + joined games (including past for "Past Matches")
   const myGamesQuery = useQuery({
     queryKey: ['myGames', user?.id],
     queryFn: async () => {
       if (!user?.id) return { created: [], joined: [] };
 
       try {
-        // Games I created
         const { data: created, error: createdError } = await supabase
           .from('games')
           .select('*, venues(name, location, image), users!games_creator_id_fkey(name)')
           .eq('creator_id', user.id)
-          .order('created_at', { ascending: false });
+          .order('date', { ascending: false });
 
         if (createdError) console.error('Failed to fetch created games:', createdError);
 
-        // Games I joined (via game_participants)
         const { data: participations, error: joinedError } = await supabase
           .from('game_participants')
           .select('game_id, games(*, venues(name, location, image), users!games_creator_id_fkey(name))')
@@ -146,18 +111,28 @@ export const [GamesProvider, useGames] = createContextHook(() => {
     queryClient.invalidateQueries({ queryKey: ['myGames'] });
   }, [queryClient]);
 
-  // Create game mutation
+  // Create game mutation (cricket-specific)
   const createGameMutation = useMutation({
     mutationFn: async (input: {
-      venue_id: string;
-      sport: string;
+      venue_id?: string | null;
+      venue_name?: string;
+      venue_address?: string;
+      sport?: string;
+      format?: string;
+      custom_overs?: number;
+      players_per_side?: number;
+      ball_type?: string;
       date: string;
       start_time: string;
       end_time: string;
       max_players: number;
+      spots_total?: number;
       skill_level: 'beginner' | 'intermediate' | 'advanced';
       price_per_player?: number | null;
       description?: string | null;
+      notes?: string | null;
+      equipment_provided?: string[];
+      equipment_required?: boolean;
     }) => {
       if (!user?.id) throw new Error('Must be signed in to create a game');
 
@@ -165,16 +140,27 @@ export const [GamesProvider, useGames] = createContextHook(() => {
         .from('games')
         .insert({
           creator_id: user.id,
-          venue_id: input.venue_id,
-          sport: input.sport,
+          venue_id: input.venue_id || null,
+          venue_name: input.venue_name || null,
+          venue_address: input.venue_address || null,
+          sport: input.sport || 'Cricket',
+          format: input.format || null,
+          custom_overs: input.custom_overs || null,
+          players_per_side: input.players_per_side || null,
+          ball_type: input.ball_type || null,
           date: input.date,
           start_time: input.start_time,
           end_time: input.end_time,
           max_players: input.max_players,
+          spots_total: input.spots_total || input.max_players,
           current_players: 1,
+          spots_filled: 1,
           skill_level: input.skill_level,
           price_per_player: input.price_per_player ?? null,
           description: input.description ?? null,
+          notes: input.notes ?? null,
+          equipment_provided: input.equipment_provided || null,
+          equipment_required: input.equipment_required ?? false,
           status: 'open',
         })
         .select()
@@ -191,59 +177,80 @@ export const [GamesProvider, useGames] = createContextHook(() => {
 
       return game;
     },
-    onSuccess: (game) => {
+    onSuccess: () => {
       refreshGames();
-      if (user?.id && game?.id) {
-        awardKarmaQuiet(user.id, 'GAME_CREATED', game.id, 'game');
-      }
     },
   });
 
-  // Join game mutation
-  const joinGameMutation = useMutation({
-    mutationFn: async (gameId: string) => {
-      if (!user?.id) throw new Error('Must be signed in to join a game');
+  // Request to join game mutation
+  const requestToJoinMutation = useMutation({
+    mutationFn: async ({ gameId, message }: { gameId: string; message?: string }) => {
+      if (!user?.id) throw new Error('Must be signed in');
 
-      // Check game isn't full
-      const { data: game, error: fetchError } = await supabase
-        .from('games')
-        .select('current_players, max_players, status')
-        .eq('id', gameId)
-        .single();
-
-      if (fetchError) throw fetchError;
-      if (!game) throw new Error('Game not found');
-      if (game.status === 'full') throw new Error('Game is full');
-      if (game.current_players >= game.max_players) throw new Error('Game is full');
-
-      // Add participant
-      const { error: joinError } = await supabase
-        .from('game_participants')
+      const { error } = await supabase
+        .from('game_requests')
         .insert({
           game_id: gameId,
           user_id: user.id,
+          status: 'pending',
+          message: message || null,
+        });
+
+      if (error) throw error;
+      return { success: true, gameId };
+    },
+    onSuccess: () => {
+      refreshGames();
+    },
+  });
+
+  // Approve/reject join request (host only)
+  const handleRequestMutation = useMutation({
+    mutationFn: async ({ requestId, gameId, userId, action }: { 
+      requestId: string; gameId: string; userId: string; action: 'approved' | 'rejected' 
+    }) => {
+      if (!user?.id) throw new Error('Must be signed in');
+
+      const { error: updateError } = await supabase
+        .from('game_requests')
+        .update({ status: action, updated_at: new Date().toISOString() })
+        .eq('id', requestId);
+
+      if (updateError) throw updateError;
+
+      if (action === 'approved') {
+        // Add as participant
+        await supabase.from('game_participants').insert({
+          game_id: gameId,
+          user_id: userId,
           status: 'joined',
         });
 
-      if (joinError) throw joinError;
+        // Update player count
+        const { data: game } = await supabase
+          .from('games')
+          .select('current_players, max_players, spots_filled, spots_total')
+          .eq('id', gameId)
+          .single();
 
-      // Update player count
-      const newCount = (game.current_players || 0) + 1;
-      await supabase
-        .from('games')
-        .update({
-          current_players: newCount,
-          status: newCount >= game.max_players ? 'full' : 'open',
-        })
-        .eq('id', gameId);
-
-      return { success: true, gameId };
-    },
-    onSuccess: (result) => {
-      refreshGames();
-      if (user?.id && result?.gameId) {
-        awardKarmaQuiet(user.id, 'GAME_JOINED', result.gameId, 'game');
+        if (game) {
+          const newCount = (game.current_players || 0) + 1;
+          const newFilled = (game.spots_filled || 0) + 1;
+          await supabase
+            .from('games')
+            .update({
+              current_players: newCount,
+              spots_filled: newFilled,
+              status: newCount >= game.max_players ? 'full' : 'open',
+            })
+            .eq('id', gameId);
+        }
       }
+
+      return { success: true };
+    },
+    onSuccess: () => {
+      refreshGames();
     },
   });
 
@@ -260,10 +267,9 @@ export const [GamesProvider, useGames] = createContextHook(() => {
 
       if (error) throw error;
 
-      // Update player count
       const { data: game } = await supabase
         .from('games')
-        .select('current_players')
+        .select('current_players, spots_filled')
         .eq('id', gameId)
         .single();
 
@@ -272,6 +278,7 @@ export const [GamesProvider, useGames] = createContextHook(() => {
           .from('games')
           .update({
             current_players: Math.max(0, (game.current_players || 1) - 1),
+            spots_filled: Math.max(0, (game.spots_filled || 1) - 1),
             status: 'open',
           })
           .eq('id', gameId);
@@ -324,7 +331,8 @@ export const [GamesProvider, useGames] = createContextHook(() => {
     isLoading: gamesQuery.isLoading,
     isMyGamesLoading: myGamesQuery.isLoading,
     createGame: createGameMutation,
-    joinGame: joinGameMutation,
+    requestToJoin: requestToJoinMutation,
+    handleRequest: handleRequestMutation,
     leaveGame: leaveGameMutation,
     cancelGame: cancelGameMutation,
     isGameJoined,
