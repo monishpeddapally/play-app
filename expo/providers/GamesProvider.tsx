@@ -254,11 +254,27 @@ export const [GamesProvider, useGames] = createContextHook(() => {
     },
   });
 
-  // Leave game mutation
+  // Leave game mutation with 24hr reliability penalty
   const leaveGameMutation = useMutation({
     mutationFn: async (gameId: string) => {
       if (!user?.id) throw new Error('Must be signed in to leave a game');
 
+      // Check if game is within 24 hours for reliability penalty
+      const { data: gameInfo } = await supabase
+        .from('games')
+        .select('date, start_time, current_players, spots_filled')
+        .eq('id', gameId)
+        .single();
+
+      let isLateLeave = false;
+      if (gameInfo) {
+        const gameDateTime = new Date(`${gameInfo.date}T${gameInfo.start_time}`);
+        const now = new Date();
+        const hoursUntilGame = (gameDateTime.getTime() - now.getTime()) / (1000 * 60 * 60);
+        isLateLeave = hoursUntilGame <= 24 && hoursUntilGame > 0;
+      }
+
+      // Remove participant
       const { error } = await supabase
         .from('game_participants')
         .delete()
@@ -267,24 +283,45 @@ export const [GamesProvider, useGames] = createContextHook(() => {
 
       if (error) throw error;
 
-      const { data: game } = await supabase
-        .from('games')
-        .select('current_players, spots_filled')
-        .eq('id', gameId)
-        .single();
-
-      if (game) {
+      // Update player count
+      if (gameInfo) {
         await supabase
           .from('games')
           .update({
-            current_players: Math.max(0, (game.current_players || 1) - 1),
-            spots_filled: Math.max(0, (game.spots_filled || 1) - 1),
+            current_players: Math.max(0, (gameInfo.current_players || 1) - 1),
+            spots_filled: Math.max(0, (gameInfo.spots_filled || 1) - 1),
             status: 'open',
           })
           .eq('id', gameId);
       }
 
-      return { success: true };
+      // Record reliability event if late leave
+      if (isLateLeave) {
+        const PENALTY = -10; // -10 points for leaving within 24hrs
+        await supabase.from('reliability_events').insert({
+          user_id: user.id,
+          game_id: gameId,
+          event_type: 'late_leave',
+          points: PENALTY,
+        });
+
+        // Update user reliability score
+        const { data: userData } = await supabase
+          .from('users')
+          .select('reliability_score')
+          .eq('id', user.id)
+          .single();
+
+        if (userData) {
+          const newScore = Math.max(0, (userData.reliability_score ?? 100) + PENALTY);
+          await supabase
+            .from('users')
+            .update({ reliability_score: newScore })
+            .eq('id', user.id);
+        }
+      }
+
+      return { success: true, isLateLeave };
     },
     onSuccess: () => {
       refreshGames();

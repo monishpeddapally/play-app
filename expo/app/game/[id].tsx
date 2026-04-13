@@ -188,10 +188,19 @@ export default function GameDetailScreen() {
   };
 
   const handleLeave = () => {
-    showAlert('Leave Game?', 'Are you sure you want to leave this match?', [
+    // Check if within 24 hours
+    const gameDateTime = new Date(`${game!.date}T${game!.start_time}`);
+    const hoursUntil = (gameDateTime.getTime() - Date.now()) / (1000 * 60 * 60);
+    const isLateLeave = hoursUntil <= 24 && hoursUntil > 0;
+
+    const message = isLateLeave
+      ? 'This match starts within 24 hours. Leaving now will reduce your reliability score by 10 points.'
+      : 'Are you sure you want to leave this match?';
+
+    showAlert('Leave Match?', message, [
       { text: 'Stay', style: 'cancel' },
       {
-        text: 'Leave',
+        text: isLateLeave ? 'Leave Anyway' : 'Leave',
         style: 'destructive',
         onPress: async () => {
           try {
