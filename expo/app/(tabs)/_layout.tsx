@@ -1,5 +1,5 @@
 import { Tabs } from "expo-router";
-import { Home, Swords, Calendar, User } from "lucide-react-native";
+import { Home, Swords, Users, User } from "lucide-react-native";
 import React, { useEffect, useRef } from "react";
 import { StyleSheet, View, Animated, Dimensions, Pressable, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -7,7 +7,7 @@ import { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
-const TAB_ICONS = [Home, Swords, Calendar, User];
+const TAB_ICONS = [Home, Swords, Users, User];
 
 function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
@@ -113,19 +113,26 @@ export default function TabLayout() {
       <Tabs.Screen
         name="activity"
         options={{
-          title: "Games",
+          title: "Matches",
         }}
       />
       <Tabs.Screen
-        name="bookings"
+        name="friends"
         options={{
-          title: "Bookings",
+          title: "Friends",
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
           title: "Profile",
+        }}
+      />
+      {/* Hide bookings tab */}
+      <Tabs.Screen
+        name="bookings"
+        options={{
+          href: null,
         }}
       />
     </Tabs>
