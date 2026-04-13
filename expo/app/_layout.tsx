@@ -4,17 +4,12 @@ import * as SplashScreen from "expo-splash-screen";
 import { useEffect, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { StyleSheet, View, Image, StatusBar } from "react-native";
-import { BookingsProvider } from "@/providers/BookingsProvider";
 import { GamesProvider } from "@/providers/GamesProvider";
 import { UserProvider } from "@/providers/UserProvider";
-import { StripeProvider } from "@/providers/StripeProvider";
 import { FriendsProvider } from "@/providers/FriendsProvider";
-import { KarmaProvider } from "@/providers/KarmaProvider";
-import { StreakProvider, useStreak } from "@/providers/StreakProvider";
 import { trpc, trpcClient } from "@/lib/trpc";
 import { initializeDB } from "@/backend/db";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import XPCelebration from "@/components/XPCelebration";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -133,17 +128,6 @@ function RootLayoutNav() {
   );
 }
 
-function CelebrationOverlay() {
-  const { showCelebration, celebrationXP, celebrationMessage, dismissCelebration } = useStreak();
-  return (
-    <XPCelebration
-      visible={showCelebration}
-      xp={celebrationXP}
-      message={celebrationMessage}
-      onDismiss={dismissCelebration}
-    />
-  );
-}
 
 export default function RootLayout() {
   const [showWelcome, setShowWelcome] = useState(true);
@@ -186,26 +170,17 @@ export default function RootLayout() {
 
   return (
     <ErrorBoundary>
-      <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
+      <StatusBar barStyle="light-content" backgroundColor="#0F1419" />
       <trpc.Provider client={trpcClient} queryClient={queryClient}>
         <QueryClientProvider client={queryClient}>
           <UserProvider>
-            <StripeProvider>
-              <BookingsProvider>
-                <GamesProvider>
-                  <FriendsProvider>
-                    <KarmaProvider>
-                      <StreakProvider>
-                        <GestureHandlerRootView style={styles.container}>
-                          <RootLayoutNav />
-                          <CelebrationOverlay />
-                        </GestureHandlerRootView>
-                      </StreakProvider>
-                    </KarmaProvider>
-                  </FriendsProvider>
-                </GamesProvider>
-              </BookingsProvider>
-            </StripeProvider>
+            <GamesProvider>
+              <FriendsProvider>
+                <GestureHandlerRootView style={styles.container}>
+                  <RootLayoutNav />
+                </GestureHandlerRootView>
+              </FriendsProvider>
+            </GamesProvider>
           </UserProvider>
         </QueryClientProvider>
       </trpc.Provider>
@@ -219,7 +194,7 @@ const styles = StyleSheet.create({
   },
   welcomeContainer: {
     flex: 1,
-    backgroundColor: '#10B981',
+    backgroundColor: '#0F1419',
     alignItems: 'center',
     justifyContent: 'center',
   },
