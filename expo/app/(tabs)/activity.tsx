@@ -5,149 +5,94 @@ import {
   View,
   ScrollView,
   TouchableOpacity,
-  Alert,
   ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Plus, Swords } from 'lucide-react-native';
+import { Plus, Calendar } from 'lucide-react-native';
 import { safeHaptics, Haptics } from '@/lib/haptics';
 import { router } from 'expo-router';
+import { toLocalDateString } from '@/lib/date-utils';
 
-import Colors from '@/constants/colors';
 import { useGames } from '@/providers/GamesProvider';
 import { useCustomAlert } from '@/components/CustomAlert';
 import { useUser } from '@/providers/UserProvider';
-import { useKarma } from '@/providers/KarmaProvider';
 import { Game } from '@/types';
 import GameCard from '@/components/GameCard';
-import SportFilterChips from '@/components/SportFilterChips';
-import { GAMIFICATION_COLORS } from '@/utils/gamification';
-import { KARMA_ACTIONS } from '@/constants/karma';
 
-const SPORT_FILTERS = ['All', 'Pickleball', 'Tennis', 'Badminton', 'Basketball', 'Volleyball', 'Racquetball', 'Squash', 'Table Tennis', 'Swimming', 'Rock Climbing'];
-const LEVEL_FILTERS = ['All Levels', 'Beginner', 'Intermediate', 'Advanced'];
+const DARK = {
+  bg: '#0F1419',
+  card: '#1A2028',
+  cardBorder: '#2A3038',
+  text: '#FFFFFF',
+  secondaryText: '#8E8E93',
+  green: '#00D084',
+  red: '#FF453A',
+  orange: '#FF9F0A',
+};
+
+const LEVEL_FILTERS = ['All', 'Beginner', 'Intermediate', 'Advanced'];
 
 export default function GamesScreen() {
   const [selectedTab, setSelectedTab] = useState<'browse' | 'myGames'>('browse');
-  const [selectedSport, setSelectedSport] = useState('All');
-  const [selectedLevel, setSelectedLevel] = useState('All Levels');
-  const [pendingGameId, setPendingGameId] = useState<string | null>(null);
+  const [selectedLevel, setSelectedLevel] = useState('All');
+  const [refreshing, setRefreshing] = useState(false);
   const { user, isSignedIn } = useUser();
   const { showAlert, AlertComponent } = useCustomAlert();
-  const karma = useKarma();
   const {
     games,
     myCreatedGames,
     myJoinedGames,
     isLoading,
-    joinGame,
     leaveGame,
     cancelGame,
     isGameJoined,
     isGameCreator,
+    refreshGames,
   } = useGames();
 
+  const todayStr = toLocalDateString(new Date());
+
+  // Browse: filter by skill level, only upcoming
   const filteredGames = useMemo(() => {
-    let result = games;
-    if (selectedSport !== 'All') {
-      result = result.filter((g) => g.sport?.toLowerCase() === selectedSport.toLowerCase());
-    }
-    if (selectedLevel !== 'All Levels') {
-      result = result.filter((g) => g.skill_level === selectedLevel.toLowerCase());
+    let result = games.filter(g => g.date >= todayStr && g.status !== 'cancelled');
+    if (selectedLevel !== 'All') {
+      result = result.filter(g => g.skill_level === selectedLevel.toLowerCase());
     }
     return result;
-  }, [games, selectedSport, selectedLevel]);
+  }, [games, selectedLevel, todayStr]);
 
-  const myAllGames = useMemo(() => {
-    return [...myCreatedGames, ...myJoinedGames].sort((a, b) => {
-      if (a.date === b.date) return a.start_time.localeCompare(b.start_time);
-      return a.date.localeCompare(b.date);
+  // My Games: split into upcoming and past
+  const { upcomingGames, pastGames } = useMemo(() => {
+    const all = [...myCreatedGames, ...myJoinedGames];
+    // Dedupe by id
+    const seen = new Set<string>();
+    const unique = all.filter(g => {
+      if (seen.has(g.id)) return false;
+      seen.add(g.id);
+      return true;
     });
-  }, [myCreatedGames, myJoinedGames]);
 
-  // Weekly stats for My Games tab
-  const weeklyStats = useMemo(() => {
-    const now = new Date();
-    const weekAgo = new Date(now);
-    weekAgo.setDate(weekAgo.getDate() - 7);
-    const weekStr = `${weekAgo.getFullYear()}-${String(weekAgo.getMonth() + 1).padStart(2, '0')}-${String(weekAgo.getDate()).padStart(2, '0')}`;
-    const thisWeekGames = myAllGames.filter((g) => g.date >= weekStr);
-    const xpEarned = thisWeekGames.length * KARMA_ACTIONS.GAME_JOINED;
-    return { gamesCount: thisWeekGames.length, xpEarned };
-  }, [myAllGames]);
+    const upcoming = unique
+      .filter(g => g.date >= todayStr && g.status !== 'cancelled')
+      .sort((a, b) => a.date === b.date ? a.start_time.localeCompare(b.start_time) : a.date.localeCompare(b.date));
 
-  const handleJoinGame = async (game: Game) => {
-    if (!isSignedIn) {
-      showAlert('Sign In Required', 'Please sign in to join games', [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Sign In', onPress: () => router.push('/auth' as any) },
-      ]);
-      return;
-    }
+    const past = unique
+      .filter(g => g.date < todayStr || g.status === 'cancelled')
+      .sort((a, b) => b.date.localeCompare(a.date));
 
-    if (isGameJoined(game.id)) {
-      if (isGameCreator(game.id)) {
-        showAlert(
-          'Cancel Game?',
-          'As the creator, leaving will cancel this game for all players.',
-          [
-            { text: 'Keep Game', style: 'cancel' },
-            {
-              text: 'Cancel Game',
-              style: 'destructive',
-              onPress: async () => {
-                setPendingGameId(game.id);
-                try {
-                  await cancelGame.mutateAsync(game.id);
-                  safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
-                } catch (error: any) {
-                  showAlert('Error', error.message || 'Failed to cancel game');
-                } finally {
-                  setPendingGameId(null);
-                }
-              },
-            },
-          ]
-        );
-      } else {
-        showAlert('Leave Game?', `Leave this ${game.sport} game?`, [
-          { text: 'Stay', style: 'cancel' },
-          {
-            text: 'Leave',
-            style: 'destructive',
-            onPress: async () => {
-              setPendingGameId(game.id);
-              try {
-                await leaveGame.mutateAsync(game.id);
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-              } catch (error: any) {
-                showAlert('Error', error.message || 'Failed to leave game');
-              } finally {
-                setPendingGameId(null);
-              }
-            },
-          },
-        ]);
-      }
-      return;
-    }
+    return { upcomingGames: upcoming, pastGames: past };
+  }, [myCreatedGames, myJoinedGames, todayStr]);
 
-    if (game.current_players >= game.max_players) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      showAlert('Game Full', 'This game has no spots left');
-      return;
-    }
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await refreshGames();
+    setRefreshing(false);
+  };
 
-    setPendingGameId(game.id);
-    try {
-      await joinGame.mutateAsync(game.id);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      showAlert('Joined!', `You joined the ${game.sport} game at ${game.venue_name || 'the venue'}`);
-    } catch (error: any) {
-      showAlert('Error', error.message || 'Failed to join game');
-    } finally {
-      setPendingGameId(null);
-    }
+  const handleGamePress = (game: Game) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.push(`/game/${game.id}` as any);
   };
 
   const renderGamesList = (gamesList: Game[]) =>
@@ -157,22 +102,18 @@ export default function GamesScreen() {
         game={game}
         isJoined={isGameJoined(game.id)}
         isCreator={isGameCreator(game.id)}
-        onPress={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-          router.push(`/game/${game.id}` as any);
-        }}
-        onAction={() => handleJoinGame(game)}
-        isPending={pendingGameId === game.id}
-        showXpReward={isSignedIn}
-        userId={user?.id}
+        onPress={() => handleGamePress(game)}
+        onAction={() => handleGamePress(game)}
+        isPending={false}
       />
     ));
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
+      {/* Header */}
       <View style={styles.headerSection}>
-        <Text style={styles.title}>Find Games</Text>
-        <Text style={styles.subtitle}>Join or create a pickup game</Text>
+        <Text style={styles.title}>Matches</Text>
+        <Text style={styles.subtitle}>Cricket in the Pacific Northwest</Text>
       </View>
 
       {/* Tab Switcher */}
@@ -184,87 +125,114 @@ export default function GamesScreen() {
           <Text style={[styles.tabText, selectedTab === 'browse' && styles.tabTextActive]}>
             Browse
           </Text>
-          {selectedTab === 'browse' && <View style={styles.tabIndicator} />}
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.tab, selectedTab === 'myGames' && styles.tabActive]}
           onPress={() => setSelectedTab('myGames')}
         >
           <Text style={[styles.tabText, selectedTab === 'myGames' && styles.tabTextActive]}>
-            My Games
+            My Matches
           </Text>
-          {selectedTab === 'myGames' && <View style={styles.tabIndicator} />}
+          {upcomingGames.length > 0 && (
+            <View style={styles.tabBadge}>
+              <Text style={styles.tabBadgeText}>{upcomingGames.length}</Text>
+            </View>
+          )}
         </TouchableOpacity>
       </View>
 
-      {/* Filters (browse tab only) */}
+      {/* Level Filters (browse tab only) */}
       {selectedTab === 'browse' && (
-        <View>
-          <SportFilterChips
-            sports={SPORT_FILTERS}
-            selected={selectedSport}
-            onSelect={setSelectedSport}
-            showEmoji
-          />
-          <SportFilterChips
-            sports={LEVEL_FILTERS}
-            selected={selectedLevel}
-            onSelect={setSelectedLevel}
-          />
-        </View>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filtersRow}
+        >
+          {LEVEL_FILTERS.map((level) => (
+            <TouchableOpacity
+              key={level}
+              style={[styles.filterChip, selectedLevel === level && styles.filterChipActive]}
+              onPress={() => setSelectedLevel(level)}
+            >
+              <Text style={[styles.filterChipText, selectedLevel === level && styles.filterChipTextActive]}>
+                {level}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
       )}
 
-      {/* My Games weekly stat bar */}
-      {selectedTab === 'myGames' && isSignedIn && myAllGames.length > 0 && (
-        <View style={styles.weeklyStatBar}>
-          <Text style={styles.weeklyStatText}>
-            {weeklyStats.gamesCount} games this week
+      {/* My Games stat bar */}
+      {selectedTab === 'myGames' && isSignedIn && upcomingGames.length > 0 && (
+        <View style={styles.statsBar}>
+          <Calendar color={DARK.green} size={16} />
+          <Text style={styles.statsText}>
+            {upcomingGames.length} upcoming {upcomingGames.length === 1 ? 'match' : 'matches'}
           </Text>
-          <View style={styles.weeklyXpPill}>
-            <Text style={styles.weeklyXpText}>+{weeklyStats.xpEarned} XP</Text>
-          </View>
         </View>
       )}
 
       {/* Game List */}
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={DARK.green} />}
+      >
         {isLoading ? (
           <View style={styles.emptyState}>
-            <ActivityIndicator size="large" color={Colors.light.primary} />
-            <Text style={styles.emptySubtitle}>Loading games...</Text>
+            <ActivityIndicator size="large" color={DARK.green} />
+            <Text style={styles.emptySubtitle}>Loading matches...</Text>
           </View>
         ) : selectedTab === 'browse' ? (
           filteredGames.length === 0 ? (
             <View style={styles.emptyState}>
-              <Swords color={Colors.light.secondaryText} size={56} />
-              <Text style={styles.emptyTitle}>No games yet</Text>
-              <Text style={styles.emptySubtitle}>Be the first to create a game!</Text>
+              <Text style={styles.emptyEmoji}>🏏</Text>
+              <Text style={styles.emptyTitle}>No matches found</Text>
+              <Text style={styles.emptySubtitle}>
+                {selectedLevel !== 'All' ? 'Try a different skill level' : 'Be the first to host a match'}
+              </Text>
             </View>
           ) : (
             renderGamesList(filteredGames)
           )
         ) : (
-          myAllGames.length === 0 ? (
-            <View style={styles.emptyState}>
-              <Swords color={Colors.light.secondaryText} size={56} />
-              <Text style={styles.emptyTitle}>No games yet</Text>
-              <Text style={styles.emptySubtitle}>Join or create a game to see it here</Text>
-            </View>
-          ) : (
-            renderGamesList(myAllGames)
-          )
+          <>
+            {/* Upcoming */}
+            {upcomingGames.length > 0 && (
+              <>
+                <Text style={styles.sectionHeader}>Upcoming</Text>
+                {renderGamesList(upcomingGames)}
+              </>
+            )}
+
+            {/* Past Matches */}
+            {pastGames.length > 0 && (
+              <>
+                <Text style={styles.sectionHeader}>Past Matches</Text>
+                {renderGamesList(pastGames)}
+              </>
+            )}
+
+            {upcomingGames.length === 0 && pastGames.length === 0 && (
+              <View style={styles.emptyState}>
+                <Text style={styles.emptyEmoji}>🏏</Text>
+                <Text style={styles.emptyTitle}>No matches yet</Text>
+                <Text style={styles.emptySubtitle}>Join or host a match to see it here</Text>
+              </View>
+            )}
+          </>
         )}
 
-        <View style={{ height: 160 }} />
+        <View style={{ height: 120 }} />
       </ScrollView>
 
-      {/* Create Game FAB */}
+      {/* Host Match FAB */}
       <TouchableOpacity
         style={styles.createButton}
         onPress={() => {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
           if (!isSignedIn) {
-            showAlert('Sign In Required', 'Please sign in to create games', [
+            showAlert('Sign In Required', 'Please sign in to host matches', [
               { text: 'Cancel', style: 'cancel' },
               { text: 'Sign In', onPress: () => router.push('/auth' as any) },
             ]);
@@ -273,9 +241,10 @@ export default function GamesScreen() {
           router.push('/create-game' as any);
         }}
       >
-        <Plus color="#FFFFFF" size={22} />
-        <Text style={styles.createButtonText}>Create Game</Text>
+        <Plus color="#000" size={20} />
+        <Text style={styles.createButtonText}>Host Match</Text>
       </TouchableOpacity>
+
       <AlertComponent />
     </SafeAreaView>
   );
@@ -284,7 +253,7 @@ export default function GamesScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.light.background,
+    backgroundColor: DARK.bg,
   },
   headerSection: {
     paddingHorizontal: 20,
@@ -292,103 +261,148 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   title: {
-    fontSize: 32,
-    fontWeight: '700',
-    color: Colors.light.text,
-    letterSpacing: -0.8,
+    fontSize: 28,
+    fontWeight: '800',
+    color: DARK.text,
+    letterSpacing: -0.5,
   },
   subtitle: {
-    fontSize: 16,
-    color: Colors.light.secondaryText,
+    fontSize: 14,
+    color: DARK.secondaryText,
     fontWeight: '500',
     marginTop: 4,
   },
   tabsContainer: {
     flexDirection: 'row',
     paddingHorizontal: 20,
+    marginTop: 12,
     marginBottom: 8,
-    marginTop: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: DARK.cardBorder,
   },
   tab: {
-    marginRight: 24,
-    paddingBottom: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginRight: 28,
+    paddingBottom: 12,
+    gap: 6,
   },
-  tabActive: {},
+  tabActive: {
+    borderBottomWidth: 2,
+    borderBottomColor: DARK.green,
+  },
   tabText: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '600',
-    color: Colors.light.secondaryText,
+    color: DARK.secondaryText,
   },
   tabTextActive: {
-    color: Colors.light.text,
+    color: DARK.text,
   },
-  tabIndicator: {
-    height: 3,
-    backgroundColor: Colors.light.primary,
-    borderRadius: 1.5,
-    marginTop: 6,
+  tabBadge: {
+    backgroundColor: DARK.green,
+    borderRadius: 10,
+    minWidth: 20,
+    height: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 6,
   },
-  weeklyStatBar: {
+  tabBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#000',
+  },
+  filtersRow: {
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    gap: 8,
+  },
+  filterChip: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: DARK.card,
+    borderWidth: 1,
+    borderColor: DARK.cardBorder,
+    marginRight: 8,
+  },
+  filterChipActive: {
+    backgroundColor: DARK.green + '20',
+    borderColor: DARK.green,
+  },
+  filterChipText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: DARK.secondaryText,
+  },
+  filterChipTextActive: {
+    color: DARK.green,
+  },
+  statsBar: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 20,
     paddingVertical: 10,
-    gap: 10,
+    gap: 8,
   },
-  weeklyStatText: {
+  statsText: {
     fontSize: 13,
     fontWeight: '600',
-    color: Colors.light.secondaryText,
-  },
-  weeklyXpPill: {
-    backgroundColor: GAMIFICATION_COLORS.xpGold + '20',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-  },
-  weeklyXpText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: GAMIFICATION_COLORS.xpGold,
+    color: DARK.secondaryText,
   },
   scrollContent: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingTop: 8,
+  },
+  sectionHeader: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: DARK.secondaryText,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    marginTop: 16,
+    marginBottom: 10,
+    paddingHorizontal: 4,
   },
   emptyState: {
     alignItems: 'center',
     paddingVertical: 60,
   },
+  emptyEmoji: {
+    fontSize: 48,
+    marginBottom: 8,
+  },
   emptyTitle: {
     fontSize: 18,
-    fontWeight: '600',
-    color: Colors.light.text,
-    marginTop: 16,
+    fontWeight: '700',
+    color: DARK.text,
+    marginTop: 8,
   },
   emptySubtitle: {
     fontSize: 14,
-    color: Colors.light.secondaryText,
+    color: DARK.secondaryText,
     marginTop: 4,
   },
   createButton: {
     position: 'absolute',
-    bottom: 140,
+    bottom: 100,
     right: 20,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.light.primary,
+    backgroundColor: DARK.green,
     paddingHorizontal: 20,
     paddingVertical: 14,
     borderRadius: 28,
     gap: 8,
-    shadowColor: Colors.light.primary,
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,
     elevation: 5,
   },
   createButtonText: {
-    color: '#FFFFFF',
+    color: '#000',
     fontSize: 15,
     fontWeight: '700',
   },
