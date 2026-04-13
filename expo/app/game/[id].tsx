@@ -1,71 +1,146 @@
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   StyleSheet,
   Text,
   View,
   ScrollView,
   TouchableOpacity,
-  Alert,
   ActivityIndicator,
-  Image,
+  TextInput,
+  RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { MapPin, Clock, Users, TrendingUp, ArrowLeft, Share2 } from 'lucide-react-native';
-import { router, useLocalSearchParams, Href } from 'expo-router';
+import { MapPin, Clock, Users, ArrowLeft, Shield, Circle, ChevronDown, ChevronUp } from 'lucide-react-native';
+import { router, useLocalSearchParams } from 'expo-router';
 import { safeHaptics, Haptics } from '@/lib/haptics';
-import { useQuery } from '@tanstack/react-query';
 import { toLocalDateString } from '@/lib/date-utils';
 
-import Colors from '@/constants/colors';
 import { useGames } from '@/providers/GamesProvider';
 import { useUser } from '@/providers/UserProvider';
 import { useCustomAlert } from '@/components/CustomAlert';
-import { trpcVanilla } from '@/lib/trpc';
-import { getSportColor, getSportEmoji, getXpRewardForGame, getLevelColor } from '@/utils/gamification';
-import { KARMA_ACTIONS } from '@/constants/karma';
+import { supabase } from '@/lib/supabase-client';
+import { Game, GameRequest } from '@/types';
+
+const DARK = {
+  bg: '#0F1419',
+  card: '#1A2028',
+  cardBorder: '#2A3038',
+  text: '#FFFFFF',
+  secondaryText: '#8E8E93',
+  green: '#00D084',
+  red: '#FF453A',
+  orange: '#FF9F0A',
+};
+
+const FORMAT_LABELS: Record<string, string> = {
+  t20: 'T20',
+  t10: 'T10',
+  odi: 'ODI',
+  test: 'Test',
+  custom: 'Custom',
+  box_cricket: 'Box Cricket',
+  tape_ball: 'Tape Ball',
+  nets: 'Net Session',
+};
+
+const SKILL_COLORS: Record<string, string> = {
+  beginner: '#00D084',
+  intermediate: '#FF9F0A',
+  advanced: '#FF453A',
+  all: '#8E8E93',
+};
 
 export default function GameDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user, isSignedIn } = useUser();
-  const { joinGame, leaveGame, cancelGame, isGameJoined, isGameCreator } = useGames();
+  const { requestToJoin, handleRequest, leaveGame, cancelGame, isGameJoined, isGameCreator, refreshGames } = useGames();
   const { showAlert, AlertComponent } = useCustomAlert();
 
-  const gameQuery = useQuery({
-    queryKey: ['game', id],
-    queryFn: async () => {
-      if (!id) return null;
-      try {
-        return await trpcVanilla.games.getGame.query({ gameId: id });
-      } catch (error) {
-        console.error('Failed to fetch game:', error);
-        return null;
+  const [game, setGame] = useState<Game | null>(null);
+  const [participants, setParticipants] = useState<any[]>([]);
+  const [requests, setRequests] = useState<GameRequest[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [requestMessage, setRequestMessage] = useState('');
+  const [showRequestInput, setShowRequestInput] = useState(false);
+  const [myRequestStatus, setMyRequestStatus] = useState<'none' | 'pending' | 'approved' | 'rejected'>('none');
+  const [showRequests, setShowRequests] = useState(true);
+
+  const fetchGame = useCallback(async () => {
+    if (!id) return;
+
+    try {
+      // Fetch game with creator name
+      const { data: gameData, error: gameError } = await supabase
+        .from('games')
+        .select('*, creator:users!games_creator_id_fkey(name)')
+        .eq('id', id)
+        .single();
+
+      if (gameError) throw gameError;
+
+      const gameWithCreator = {
+        ...gameData,
+        creator_name: gameData.creator?.name || 'Unknown',
+      };
+      setGame(gameWithCreator as Game);
+
+      // Fetch participants with user info
+      const { data: parts, error: partsError } = await supabase
+        .from('game_participants')
+        .select('*, user:users(name, primary_role, batting_position, bowling_type)')
+        .eq('game_id', id);
+
+      if (!partsError && parts) {
+        setParticipants(parts);
       }
-    },
-    enabled: !!id,
-  });
 
-  const data = gameQuery.data;
-  const game = data?.game;
-  const participants = data?.participants || [];
+      // Fetch join requests (with user info) - for host view
+      if (user?.id && gameData.creator_id === user.id) {
+        const { data: reqs, error: reqsError } = await supabase
+          .from('game_requests')
+          .select('*, user:users(name, primary_role, batting_position, bowling_type, reliability_score, games_played)')
+          .eq('game_id', id)
+          .order('created_at', { ascending: false });
 
-  if (gameQuery.isLoading || !game) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={Colors.light.primary} />
-          <Text style={styles.loadingText}>Loading game...</Text>
-        </View>
-      </SafeAreaView>
-    );
-  }
+        if (!reqsError && reqs) {
+          setRequests(reqs as GameRequest[]);
+        }
+      }
 
-  const joined = isGameJoined(game.id);
-  const isCreator = isGameCreator(game.id);
-  const spotsLeft = game.max_players - game.current_players;
-  const isFull = spotsLeft <= 0;
+      // Check my request status
+      if (user?.id && gameData.creator_id !== user.id) {
+        const { data: myReq } = await supabase
+          .from('game_requests')
+          .select('status')
+          .eq('game_id', id)
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .single();
 
-  const sportColor = getSportColor(game.sport);
-  const xpReward = getXpRewardForGame(game, user?.id);
+        if (myReq) {
+          setMyRequestStatus(myReq.status as any);
+        } else {
+          setMyRequestStatus('none');
+        }
+      }
+    } catch (error) {
+      console.error('Failed to fetch game:', error);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [id, user?.id]);
+
+  useEffect(() => {
+    fetchGame();
+  }, [fetchGame]);
+
+  const onRefresh = () => {
+    setRefreshing(true);
+    fetchGame();
+  };
 
   const formatDate = (dateStr: string) => {
     const today = toLocalDateString(new Date());
@@ -73,180 +148,311 @@ export default function GameDetailScreen() {
     if (dateStr === today) return 'Today';
     if (dateStr === tomorrow) return 'Tomorrow';
     const d = new Date(dateStr + 'T00:00:00');
-    return d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+    return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
   };
 
-  const handleAction = async () => {
+  const handleRequestToJoin = async () => {
     if (!isSignedIn) {
-      showAlert('Sign In Required', 'Please sign in to join games', [
+      showAlert('Sign In Required', 'Please sign in to request to join games', [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Sign In', onPress: () => router.push('/auth' as any) },
       ]);
       return;
     }
 
-    if (isCreator) {
-      showAlert('Cancel Game?', 'This will cancel the game for all players.', [
-        { text: 'Keep', style: 'cancel' },
-        {
-          text: 'Cancel Game',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await cancelGame.mutateAsync(game.id);
-              safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
-              router.back();
-            } catch (e: any) {
-              showAlert('Error', e.message || 'Failed to cancel');
-            }
-          },
-        },
-      ]);
-      return;
-    }
-
-    if (joined) {
-      showAlert('Leave Game?', 'Are you sure you want to leave?', [
-        { text: 'Stay', style: 'cancel' },
-        {
-          text: 'Leave',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await leaveGame.mutateAsync(game.id);
-              safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
-              gameQuery.refetch();
-            } catch (e: any) {
-              showAlert('Error', e.message || 'Failed to leave');
-            }
-          },
-        },
-      ]);
-      return;
-    }
-
-    if (isFull) {
-      showAlert('Game Full', 'No spots available');
-      return;
-    }
-
     try {
-      await joinGame.mutateAsync(game.id);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      showAlert('Joined!', 'You are now part of this game.');
-      gameQuery.refetch();
+      await requestToJoin.mutateAsync({ gameId: game!.id, message: requestMessage || undefined });
+      safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
+      setMyRequestStatus('pending');
+      setShowRequestInput(false);
+      setRequestMessage('');
+      showAlert('Request Sent', 'The host will review your request.');
     } catch (e: any) {
-      showAlert('Error', e.message || 'Failed to join');
+      showAlert('Error', e.message || 'Failed to send request');
     }
   };
 
+  const handleApproveReject = async (req: GameRequest, action: 'approved' | 'rejected') => {
+    try {
+      await handleRequest.mutateAsync({
+        requestId: req.id,
+        gameId: game!.id,
+        userId: req.user_id,
+        action,
+      });
+      safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
+      fetchGame(); // Refresh
+    } catch (e: any) {
+      showAlert('Error', e.message || `Failed to ${action === 'approved' ? 'approve' : 'reject'} request`);
+    }
+  };
+
+  const handleLeave = () => {
+    showAlert('Leave Game?', 'Are you sure you want to leave this match?', [
+      { text: 'Stay', style: 'cancel' },
+      {
+        text: 'Leave',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await leaveGame.mutateAsync(game!.id);
+            safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
+            fetchGame();
+            refreshGames();
+          } catch (e: any) {
+            showAlert('Error', e.message || 'Failed to leave');
+          }
+        },
+      },
+    ]);
+  };
+
+  const handleCancel = () => {
+    showAlert('Cancel Match?', 'This will cancel the match for all players.', [
+      { text: 'Keep', style: 'cancel' },
+      {
+        text: 'Cancel Match',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await cancelGame.mutateAsync(game!.id);
+            safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
+            router.back();
+          } catch (e: any) {
+            showAlert('Error', e.message || 'Failed to cancel');
+          }
+        },
+      },
+    ]);
+  };
+
+  if (loading || !game) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={DARK.green} />
+          <Text style={styles.loadingText}>Loading match...</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  const joined = isGameJoined(game.id);
+  const isCreator = isGameCreator(game.id);
+  const spotsLeft = (game.spots_total || game.max_players) - (game.spots_filled || game.current_players);
+  const isFull = spotsLeft <= 0;
+  const skillColor = SKILL_COLORS[game.skill_level] || DARK.secondaryText;
+  const pendingRequests = requests.filter(r => r.status === 'pending');
+
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
-      <ScrollView showsVerticalScrollIndicator={false}>
-        {/* Venue Image */}
-        {game.venue_image ? (
-          <Image source={{ uri: game.venue_image }} style={styles.heroImage} />
-        ) : (
-          <View style={[styles.heroImage, styles.heroPlaceholder, { backgroundColor: sportColor + '20' }]}>
-            <Text style={styles.heroEmoji}>
-              {getSportEmoji(game.sport)}
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+      {/* Header */}
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+          <ArrowLeft color={DARK.text} size={22} />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Match Details</Text>
+        <View style={{ width: 36 }} />
+      </View>
+
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={DARK.green} />}
+      >
+        {/* Cricket Hero Banner */}
+        <View style={styles.heroBanner}>
+          <Text style={styles.heroFormat}>{FORMAT_LABELS[game.format || ''] || game.format || 'Cricket'}</Text>
+          {game.custom_overs && <Text style={styles.heroOvers}>{game.custom_overs} Overs</Text>}
+          <View style={[styles.skillBadge, { borderColor: skillColor }]}>
+            <Text style={[styles.skillText, { color: skillColor }]}>
+              {(game.skill_level || 'All').charAt(0).toUpperCase() + (game.skill_level || 'all').slice(1)} Level
             </Text>
           </View>
-        )}
+        </View>
 
         <View style={styles.content}>
-          {/* XP Reward Banner */}
-          {!joined && game.status !== 'cancelled' && (
-            <View style={styles.xpBanner}>
-              <Text style={styles.xpBannerText}>Join to earn +{xpReward} XP</Text>
+          {/* Status Banner */}
+          {game.status === 'cancelled' && (
+            <View style={styles.cancelledBanner}>
+              <Text style={styles.cancelledText}>This match has been cancelled</Text>
             </View>
           )}
 
-          {/* Game Info Card */}
+          {/* Match Info Card */}
           <View style={styles.infoCard}>
-            <View style={styles.sportRow}>
-              <Text style={styles.sportTitle}>{game.sport}</Text>
-              <View style={[styles.levelBadge, { borderColor: getLevelColor(game.skill_level) }]}>
-                <TrendingUp color={getLevelColor(game.skill_level)} size={12} />
-                <Text style={[styles.levelText, { color: getLevelColor(game.skill_level) }]}>
-                  {game.skill_level.charAt(0).toUpperCase() + game.skill_level.slice(1)}
-                </Text>
+            <Text style={styles.sectionLabel}>MATCH INFO</Text>
+
+            <View style={styles.detailRow}>
+              <MapPin color={DARK.green} size={18} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.detailText}>{game.venue_name || 'TBD'}</Text>
+                {game.venue_address && <Text style={styles.detailSubtext}>{game.venue_address}</Text>}
               </View>
             </View>
 
-            {game.status === 'cancelled' && (
-              <View style={styles.cancelledBanner}>
-                <Text style={styles.cancelledText}>This game has been cancelled</Text>
-              </View>
-            )}
-
             <View style={styles.detailRow}>
-              <MapPin color={Colors.light.primary} size={18} />
-              <TouchableOpacity
-                onPress={() => {
-                  if (game.venue_id) router.push(`/venue/${game.venue_id}` as Href);
-                }}
-              >
-                <Text style={styles.detailTextLink}>{game.venue_name}</Text>
-                <Text style={styles.detailSubtext}>{game.venue_location}</Text>
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.detailRow}>
-              <Clock color={Colors.light.primary} size={18} />
+              <Clock color={DARK.green} size={18} />
               <View>
                 <Text style={styles.detailText}>{formatDate(game.date)}</Text>
-                <Text style={styles.detailSubtext}>{game.start_time} - {game.end_time}</Text>
+                <Text style={styles.detailSubtext}>{game.start_time} – {game.end_time}</Text>
               </View>
             </View>
 
             <View style={styles.detailRow}>
-              <Users color={Colors.light.primary} size={18} />
+              <Users color={DARK.green} size={18} />
               <View>
                 <Text style={styles.detailText}>
-                  {game.current_players} / {game.max_players} players
+                  {game.spots_filled || game.current_players} / {game.spots_total || game.max_players} players
                 </Text>
                 <Text style={styles.detailSubtext}>
-                  {isFull ? 'Game is full' : `${spotsLeft} spots remaining`}
+                  {game.players_per_side ? `${game.players_per_side}v${game.players_per_side}` : ''}
+                  {game.players_per_side && spotsLeft > 0 ? ' · ' : ''}
+                  {isFull ? 'Match is full' : `${spotsLeft} spots open`}
                 </Text>
               </View>
             </View>
 
-            {game.price_per_player ? (
-              <View style={styles.priceRow}>
-                <Text style={styles.priceLabel}>Price per player</Text>
-                <Text style={styles.priceValue}>${game.price_per_player}</Text>
+            {/* Hosted by */}
+            <View style={styles.detailRow}>
+              <Shield color={DARK.green} size={18} />
+              <Text style={styles.detailText}>Hosted by {(game as any).creator_name || 'Unknown'}</Text>
+            </View>
+          </View>
+
+          {/* Cricket Details Card */}
+          <View style={styles.infoCard}>
+            <Text style={styles.sectionLabel}>CRICKET DETAILS</Text>
+
+            <View style={styles.cricketGrid}>
+              <View style={styles.cricketItem}>
+                <Text style={styles.cricketItemLabel}>Format</Text>
+                <Text style={styles.cricketItemValue}>{FORMAT_LABELS[game.format || ''] || 'Standard'}</Text>
               </View>
-            ) : (
-              <View style={styles.priceRow}>
-                <Text style={styles.priceLabel}>Entry</Text>
-                <Text style={[styles.priceValue, { color: '#34C759' }]}>Free</Text>
+              {game.custom_overs && (
+                <View style={styles.cricketItem}>
+                  <Text style={styles.cricketItemLabel}>Overs</Text>
+                  <Text style={styles.cricketItemValue}>{game.custom_overs}</Text>
+                </View>
+              )}
+              {game.ball_type && (
+                <View style={styles.cricketItem}>
+                  <Text style={styles.cricketItemLabel}>Ball</Text>
+                  <Text style={styles.cricketItemValue}>
+                    {game.ball_type === 'leather' ? 'Leather' : game.ball_type === 'tennis' ? 'Tennis' : game.ball_type === 'tape' ? 'Tape' : game.ball_type === 'wind' ? 'Wind' : game.ball_type}
+                  </Text>
+                </View>
+              )}
+              {game.players_per_side && (
+                <View style={styles.cricketItem}>
+                  <Text style={styles.cricketItemLabel}>Per Side</Text>
+                  <Text style={styles.cricketItemValue}>{game.players_per_side}</Text>
+                </View>
+              )}
+            </View>
+
+            {game.equipment_provided && (
+              <View style={styles.equipmentBadge}>
+                <Text style={styles.equipmentText}>🏏 Equipment provided by host</Text>
               </View>
             )}
           </View>
 
           {/* Description */}
           {game.description && (
-            <View style={styles.descriptionCard}>
-              <Text style={styles.sectionTitle}>About this game</Text>
+            <View style={styles.infoCard}>
+              <Text style={styles.sectionLabel}>NOTES</Text>
               <Text style={styles.descriptionText}>{game.description}</Text>
             </View>
           )}
 
-          {/* Players */}
-          <View style={styles.playersCard}>
-            <Text style={styles.sectionTitle}>Players ({participants.length})</Text>
+          {/* Join Requests (Host Only) */}
+          {isCreator && requests.length > 0 && (
+            <View style={styles.infoCard}>
+              <TouchableOpacity
+                style={styles.requestsHeader}
+                onPress={() => setShowRequests(!showRequests)}
+              >
+                <Text style={styles.sectionLabel}>
+                  JOIN REQUESTS {pendingRequests.length > 0 && `(${pendingRequests.length} pending)`}
+                </Text>
+                {showRequests ? (
+                  <ChevronUp color={DARK.secondaryText} size={18} />
+                ) : (
+                  <ChevronDown color={DARK.secondaryText} size={18} />
+                )}
+              </TouchableOpacity>
+
+              {showRequests && requests.map((req) => (
+                <View key={req.id} style={styles.requestRow}>
+                  <View style={styles.requestInfo}>
+                    <View style={styles.requestAvatar}>
+                      <Text style={styles.requestAvatarText}>
+                        {((req as any).user?.name || 'P').charAt(0).toUpperCase()}
+                      </Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.requestName}>{(req as any).user?.name || 'Player'}</Text>
+                      <Text style={styles.requestDetail}>
+                        {(req as any).user?.primary_role || 'Player'}
+                        {(req as any).user?.games_played ? ` · ${(req as any).user.games_played} games` : ''}
+                      </Text>
+                      {req.message && <Text style={styles.requestMessage}>"{req.message}"</Text>}
+                    </View>
+                  </View>
+
+                  {req.status === 'pending' ? (
+                    <View style={styles.requestActions}>
+                      <TouchableOpacity
+                        style={styles.approveBtn}
+                        onPress={() => handleApproveReject(req, 'approved')}
+                      >
+                        <Text style={styles.approveBtnText}>Accept</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.rejectBtn}
+                        onPress={() => handleApproveReject(req, 'rejected')}
+                      >
+                        <Text style={styles.rejectBtnText}>Decline</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ) : (
+                    <View style={[
+                      styles.statusBadge,
+                      { backgroundColor: req.status === 'approved' ? DARK.green + '20' : DARK.red + '20' }
+                    ]}>
+                      <Text style={[
+                        styles.statusBadgeText,
+                        { color: req.status === 'approved' ? DARK.green : DARK.red }
+                      ]}>
+                        {req.status === 'approved' ? 'Accepted' : 'Declined'}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              ))}
+            </View>
+          )}
+
+          {/* Players List */}
+          <View style={styles.infoCard}>
+            <Text style={styles.sectionLabel}>PLAYERS ({participants.length})</Text>
             {participants.length === 0 ? (
-              <Text style={styles.noPlayers}>No players yet</Text>
+              <Text style={styles.noPlayers}>No players yet — be the first to join</Text>
             ) : (
               participants.map((p: any, index: number) => (
                 <View key={p.id || index} style={styles.playerRow}>
                   <View style={styles.playerAvatar}>
                     <Text style={styles.playerInitial}>
-                      {(p.user_name || 'P').charAt(0).toUpperCase()}
+                      {(p.user?.name || 'P').charAt(0).toUpperCase()}
                     </Text>
                   </View>
-                  <Text style={styles.playerName}>{p.user_name || 'Player'}</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.playerName}>{p.user?.name || 'Player'}</Text>
+                    <Text style={styles.playerRole}>
+                      {p.user?.primary_role || 'Player'}
+                      {p.user?.batting_position ? ` · ${p.user.batting_position}` : ''}
+                    </Text>
+                  </View>
                   {p.user_id === game.creator_id && (
                     <View style={styles.hostTag}>
                       <Text style={styles.hostTagText}>Host</Text>
@@ -257,53 +463,80 @@ export default function GameDetailScreen() {
             )}
           </View>
 
-          <View style={{ height: 100 }} />
+          {/* Request to Join Input */}
+          {showRequestInput && (
+            <View style={styles.infoCard}>
+              <Text style={styles.sectionLabel}>REQUEST TO JOIN</Text>
+              <TextInput
+                style={styles.messageInput}
+                placeholder="Add a message (optional)"
+                placeholderTextColor={DARK.secondaryText}
+                value={requestMessage}
+                onChangeText={setRequestMessage}
+                multiline
+                maxLength={200}
+              />
+              <View style={styles.requestInputActions}>
+                <TouchableOpacity
+                  style={styles.cancelRequestBtn}
+                  onPress={() => { setShowRequestInput(false); setRequestMessage(''); }}
+                >
+                  <Text style={styles.cancelRequestBtnText}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.sendRequestBtn}
+                  onPress={handleRequestToJoin}
+                  disabled={requestToJoin.isPending}
+                >
+                  {requestToJoin.isPending ? (
+                    <ActivityIndicator color="#FFF" size="small" />
+                  ) : (
+                    <Text style={styles.sendRequestBtnText}>Send Request</Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
+          <View style={{ height: 120 }} />
         </View>
       </ScrollView>
 
       {/* Bottom Action Bar */}
       {game.status !== 'cancelled' && (
         <View style={styles.bottomBar}>
-          <TouchableOpacity
-            style={[
-              styles.actionButton,
-              joined && styles.actionButtonLeave,
-              isFull && !joined && styles.actionButtonDisabled,
-            ]}
-            onPress={() => {
-              safeHaptics.impact(Haptics.ImpactFeedbackStyle.Medium);
-              handleAction();
-            }}
-            disabled={
-              (isFull && !joined) ||
-              joinGame.isPending ||
-              leaveGame.isPending ||
-              cancelGame.isPending
-            }
-          >
-            {(joinGame.isPending || leaveGame.isPending || cancelGame.isPending) ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <View style={styles.actionButtonContent}>
-                <Text style={styles.actionButtonText}>
-                  {isCreator
-                    ? 'Cancel Game'
-                    : joined
-                      ? 'Leave Game'
-                      : isFull
-                        ? 'Game Full'
-                        : game.price_per_player
-                          ? `Join \u2022 $${game.price_per_player}`
-                          : 'Join Game'}
-                </Text>
-                {!joined && !isFull && !isCreator && (
-                  <Text style={styles.actionXpText}>+{xpReward} XP</Text>
-                )}
-              </View>
-            )}
-          </TouchableOpacity>
+          {isCreator ? (
+            <TouchableOpacity style={styles.cancelButton} onPress={handleCancel}>
+              <Text style={styles.cancelButtonText}>Cancel Match</Text>
+            </TouchableOpacity>
+          ) : joined ? (
+            <TouchableOpacity style={styles.leaveButton} onPress={handleLeave}>
+              <Text style={styles.leaveButtonText}>Leave Match</Text>
+            </TouchableOpacity>
+          ) : myRequestStatus === 'pending' ? (
+            <View style={styles.pendingButton}>
+              <Circle color={DARK.orange} size={16} fill={DARK.orange} />
+              <Text style={styles.pendingButtonText}>Request Pending</Text>
+            </View>
+          ) : myRequestStatus === 'rejected' ? (
+            <View style={styles.rejectedButton}>
+              <Text style={styles.rejectedButtonText}>Request Declined</Text>
+            </View>
+          ) : isFull ? (
+            <View style={styles.fullButton}>
+              <Text style={styles.fullButtonText}>Match Full</Text>
+            </View>
+          ) : (
+            <TouchableOpacity
+              style={styles.joinButton}
+              onPress={() => setShowRequestInput(true)}
+            >
+              <Text style={styles.joinButtonText}>Request to Join</Text>
+            </TouchableOpacity>
+          )}
         </View>
       )}
+
       <AlertComponent />
     </SafeAreaView>
   );
@@ -312,7 +545,29 @@ export default function GameDetailScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.light.background,
+    backgroundColor: DARK.bg,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: DARK.cardBorder,
+  },
+  backBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: DARK.card,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  headerTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: DARK.text,
   },
   loadingContainer: {
     flex: 1,
@@ -322,150 +577,212 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     fontSize: 15,
-    color: Colors.light.secondaryText,
+    color: DARK.secondaryText,
   },
-  heroImage: {
-    width: '100%',
-    height: 220,
-    backgroundColor: '#E5E5EA',
-  },
-  heroPlaceholder: {
-    justifyContent: 'center',
+  heroBanner: {
+    backgroundColor: DARK.card,
+    paddingVertical: 32,
+    paddingHorizontal: 20,
     alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: DARK.cardBorder,
   },
-  heroEmoji: {
-    fontSize: 64,
+  heroFormat: {
+    fontSize: 28,
+    fontWeight: '800',
+    color: DARK.text,
+    marginBottom: 4,
   },
-  content: {
-    padding: 20,
+  heroOvers: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: DARK.green,
+    marginBottom: 12,
   },
-  xpBanner: {
-    backgroundColor: '#E8F9F3',
-    borderRadius: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    marginBottom: 16,
-    alignItems: 'center',
-  },
-  xpBannerText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.light.primary,
-  },
-  infoCard: {
-    backgroundColor: Colors.light.card,
-    borderRadius: 20,
-    padding: 20,
-    marginBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  sportRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  sportTitle: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: Colors.light.text,
-  },
-  levelBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
+  skillBadge: {
     borderWidth: 1,
     borderRadius: 8,
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 4,
   },
-  levelText: {
+  skillText: {
     fontSize: 13,
     fontWeight: '600',
   },
+  content: {
+    padding: 16,
+  },
   cancelledBanner: {
-    backgroundColor: '#FFEBEE',
-    borderRadius: 10,
+    backgroundColor: DARK.red + '20',
+    borderRadius: 12,
     padding: 12,
     marginBottom: 16,
   },
   cancelledText: {
-    color: '#FF3B30',
+    color: DARK.red,
     fontSize: 14,
     fontWeight: '600',
     textAlign: 'center',
+  },
+  infoCard: {
+    backgroundColor: DARK.card,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: DARK.cardBorder,
+  },
+  sectionLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: DARK.secondaryText,
+    letterSpacing: 0.8,
+    marginBottom: 14,
   },
   detailRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 14,
-    marginBottom: 16,
+    gap: 12,
+    marginBottom: 14,
   },
   detailText: {
     fontSize: 15,
     fontWeight: '600',
-    color: Colors.light.text,
-  },
-  detailTextLink: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: Colors.light.primary,
+    color: DARK.text,
   },
   detailSubtext: {
     fontSize: 13,
-    color: Colors.light.secondaryText,
+    color: DARK.secondaryText,
     marginTop: 2,
   },
-  priceRow: {
+  cricketGrid: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderTopWidth: 1,
-    borderTopColor: Colors.light.background,
-    paddingTop: 16,
-  },
-  priceLabel: {
-    fontSize: 15,
-    color: Colors.light.secondaryText,
-    fontWeight: '500',
-  },
-  priceValue: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: Colors.light.primary,
-  },
-  descriptionCard: {
-    backgroundColor: Colors.light.card,
-    borderRadius: 20,
-    padding: 20,
-    marginBottom: 16,
-  },
-  sectionTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: Colors.light.text,
+    flexWrap: 'wrap',
+    gap: 12,
     marginBottom: 12,
+  },
+  cricketItem: {
+    backgroundColor: DARK.bg,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    minWidth: '45%',
+    flex: 1,
+  },
+  cricketItemLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: DARK.secondaryText,
+    marginBottom: 4,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  cricketItemValue: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: DARK.text,
+  },
+  equipmentBadge: {
+    backgroundColor: DARK.green + '15',
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+  },
+  equipmentText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: DARK.green,
   },
   descriptionText: {
     fontSize: 15,
-    color: Colors.light.secondaryText,
+    color: DARK.secondaryText,
     lineHeight: 22,
   },
-  playersCard: {
-    backgroundColor: Colors.light.card,
-    borderRadius: 20,
-    padding: 20,
+  // Join requests (host)
+  requestsHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
-  noPlayers: {
-    fontSize: 14,
-    color: Colors.light.secondaryText,
-    textAlign: 'center',
+  requestRow: {
     paddingVertical: 12,
+    borderTopWidth: 1,
+    borderTopColor: DARK.cardBorder,
   },
+  requestInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 10,
+  },
+  requestAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: DARK.green + '30',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  requestAvatarText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: DARK.green,
+  },
+  requestName: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: DARK.text,
+  },
+  requestDetail: {
+    fontSize: 13,
+    color: DARK.secondaryText,
+    marginTop: 1,
+  },
+  requestMessage: {
+    fontSize: 13,
+    color: DARK.secondaryText,
+    fontStyle: 'italic',
+    marginTop: 4,
+  },
+  requestActions: {
+    flexDirection: 'row',
+    gap: 10,
+    marginLeft: 52,
+  },
+  approveBtn: {
+    backgroundColor: DARK.green,
+    borderRadius: 10,
+    paddingHorizontal: 20,
+    paddingVertical: 8,
+  },
+  approveBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#000',
+  },
+  rejectBtn: {
+    backgroundColor: DARK.red + '20',
+    borderRadius: 10,
+    paddingHorizontal: 20,
+    paddingVertical: 8,
+  },
+  rejectBtnText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: DARK.red,
+  },
+  statusBadge: {
+    marginLeft: 52,
+    alignSelf: 'flex-start',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+  },
+  statusBadgeText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  // Players
   playerRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -476,23 +793,33 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: Colors.light.primary,
+    backgroundColor: DARK.green + '30',
     justifyContent: 'center',
     alignItems: 'center',
   },
   playerInitial: {
-    color: '#FFFFFF',
+    color: DARK.green,
     fontSize: 15,
     fontWeight: '700',
   },
   playerName: {
     fontSize: 15,
     fontWeight: '600',
-    color: Colors.light.text,
-    flex: 1,
+    color: DARK.text,
+  },
+  playerRole: {
+    fontSize: 12,
+    color: DARK.secondaryText,
+    marginTop: 1,
+  },
+  noPlayers: {
+    fontSize: 14,
+    color: DARK.secondaryText,
+    textAlign: 'center',
+    paddingVertical: 12,
   },
   hostTag: {
-    backgroundColor: '#E8F9F3',
+    backgroundColor: DARK.green + '20',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
@@ -500,44 +827,134 @@ const styles = StyleSheet.create({
   hostTagText: {
     fontSize: 11,
     fontWeight: '700',
-    color: Colors.light.primary,
+    color: DARK.green,
   },
+  // Request input
+  messageInput: {
+    backgroundColor: DARK.bg,
+    borderRadius: 12,
+    padding: 14,
+    fontSize: 15,
+    color: DARK.text,
+    minHeight: 60,
+    textAlignVertical: 'top',
+    marginBottom: 12,
+  },
+  requestInputActions: {
+    flexDirection: 'row',
+    gap: 12,
+    justifyContent: 'flex-end',
+  },
+  cancelRequestBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  cancelRequestBtnText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: DARK.secondaryText,
+  },
+  sendRequestBtn: {
+    backgroundColor: DARK.green,
+    borderRadius: 10,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+  },
+  sendRequestBtnText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#000',
+  },
+  // Bottom bar
   bottomBar: {
     position: 'absolute',
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: Colors.light.card,
+    backgroundColor: DARK.card,
     padding: 16,
-    paddingBottom: 32,
+    paddingBottom: 36,
     borderTopWidth: 1,
-    borderTopColor: Colors.light.border,
+    borderTopColor: DARK.cardBorder,
   },
-  actionButton: {
-    backgroundColor: Colors.light.primary,
+  joinButton: {
+    backgroundColor: DARK.green,
     borderRadius: 14,
-    height: 56,
+    height: 52,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  actionButtonLeave: {
-    backgroundColor: '#FF3B30',
-  },
-  actionButtonDisabled: {
-    backgroundColor: Colors.light.border,
-  },
-  actionButtonContent: {
-    alignItems: 'center',
-  },
-  actionButtonText: {
-    color: '#FFFFFF',
+  joinButtonText: {
+    color: '#000',
     fontSize: 17,
     fontWeight: '700',
   },
-  actionXpText: {
-    color: 'rgba(255,255,255,0.75)',
-    fontSize: 12,
+  leaveButton: {
+    backgroundColor: DARK.red + '20',
+    borderRadius: 14,
+    height: 52,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: DARK.red,
+  },
+  leaveButtonText: {
+    color: DARK.red,
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  cancelButton: {
+    backgroundColor: DARK.red + '20',
+    borderRadius: 14,
+    height: 52,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: DARK.red,
+  },
+  cancelButtonText: {
+    color: DARK.red,
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  pendingButton: {
+    backgroundColor: DARK.orange + '20',
+    borderRadius: 14,
+    height: 52,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderColor: DARK.orange,
+  },
+  pendingButtonText: {
+    color: DARK.orange,
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  rejectedButton: {
+    backgroundColor: DARK.red + '10',
+    borderRadius: 14,
+    height: 52,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  rejectedButtonText: {
+    color: DARK.secondaryText,
+    fontSize: 17,
     fontWeight: '600',
-    marginTop: 2,
+  },
+  fullButton: {
+    backgroundColor: DARK.cardBorder,
+    borderRadius: 14,
+    height: 52,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  fullButtonText: {
+    color: DARK.secondaryText,
+    fontSize: 17,
+    fontWeight: '600',
   },
 });
