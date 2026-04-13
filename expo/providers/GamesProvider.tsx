@@ -77,10 +77,13 @@ export const [GamesProvider, useGames] = createContextHook(() => {
     queryKey: ['games'],
     queryFn: async () => {
       try {
+        // Only show future games (today or later)
+        const today = new Date().toISOString().split('T')[0];
         const { data, error } = await supabase
           .from('games')
           .select('*, venues(name, location, image), users!games_creator_id_fkey(name)')
           .in('status', ['open', 'full'])
+          .gte('date', today)
           .order('date', { ascending: true });
 
         if (error) {
