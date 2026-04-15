@@ -1,8 +1,9 @@
 // ============ CRICKET GAME ============
 
 export type CricketFormat = 
-  | 'Test' | 'One Day' | 'T40' | 'T20' | 'T10' 
-  | 'Box Cricket' | 'Friendly' | 'Net Practice' | 'Tournament';
+  | 'T20' | 'T10' | 'Box Cricket' | 'Tape Ball' | 'Net Session' | 'Custom'
+  // Legacy values kept for backward compatibility with existing DB records
+  | 'Test' | 'One Day' | 'T40' | 'Friendly' | 'Net Practice' | 'Tournament';
 
 export type BallType = 'Leather' | 'Tennis' | 'Tape' | 'Cork';
 

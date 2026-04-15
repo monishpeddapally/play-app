@@ -15,6 +15,7 @@ export const FORMAT_LABELS: Record<string, string> = {
   box_cricket: 'Box Cricket',
   tape_ball: 'Tape Ball',
   nets: 'Net Session',
+  net_session: 'Net Session',
   one_day: 'ODI',
   friendly: 'Friendly',
   tournament: 'Tournament',
@@ -25,6 +26,9 @@ export const FORMAT_LABELS: Record<string, string> = {
   'Test': 'Test',
   'One Day': 'ODI',
   'Box Cricket': 'Box Cricket',
+  'Tape Ball': 'Tape Ball',
+  'Net Session': 'Net Session',
+  'Custom': 'Custom',
   'Friendly': 'Friendly',
   'Net Practice': 'Net Session',
   'Tournament': 'Tournament',
@@ -36,9 +40,15 @@ export const FORMAT_LABELS_SHORT: Record<string, string> = {
   'Box Cricket': 'Box',
   box_cricket: 'Box',
   'Net Practice': 'Nets',
+  'Net Session': 'Nets',
   nets: 'Nets',
+  net_session: 'Nets',
+  'Tape Ball': 'Tape',
+  tape_ball: 'Tape',
   'Tournament': 'Tourney',
   tournament: 'Tourney',
+  'Custom': 'Custom',
+  custom: 'Custom',
 };
 
 /** Get the display label for a game format */

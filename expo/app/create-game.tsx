@@ -36,16 +36,19 @@ const DARK = {
   red: '#FF453A',
 };
 
-const CRICKET_FORMATS: { name: CricketFormat; overs: number | null; players: number }[] = [
-  { name: 'T10', overs: 10, players: 8 },
-  { name: 'T20', overs: 20, players: 11 },
-  { name: 'T40', overs: 40, players: 11 },
-  { name: 'One Day', overs: 50, players: 11 },
-  { name: 'Test', overs: null, players: 11 },
-  { name: 'Box Cricket', overs: 6, players: 6 },
-  { name: 'Friendly', overs: null, players: 11 },
-  { name: 'Net Practice', overs: null, players: 6 },
-  { name: 'Tournament', overs: null, players: 11 },
+const CRICKET_FORMATS: {
+  name: CricketFormat;
+  overs: number | null;
+  players: number;
+  subtitle: string;
+  ballDefault: BallType;
+}[] = [
+  { name: 'T20', overs: 20, players: 11, subtitle: '20 overs · 11-a-side', ballDefault: 'Tennis' },
+  { name: 'T10', overs: 10, players: 8, subtitle: '10 overs · 8-a-side', ballDefault: 'Tennis' },
+  { name: 'Box Cricket', overs: 6, players: 6, subtitle: '6 overs · 6-a-side', ballDefault: 'Tape' },
+  { name: 'Tape Ball', overs: 15, players: 8, subtitle: '15 overs · 8-a-side', ballDefault: 'Tape' },
+  { name: 'Net Session', overs: null, players: 6, subtitle: 'Practice · Open', ballDefault: 'Tennis' },
+  { name: 'Custom', overs: null, players: 11, subtitle: 'Set your own rules', ballDefault: 'Tennis' },
 ];
 
 const BALL_TYPES: BallType[] = ['Leather', 'Tennis', 'Tape', 'Cork'];
@@ -127,6 +130,7 @@ export default function CreateGameScreen() {
       if (fmt.overs) setCustomOvers(fmt.overs);
       setPlayersPerSide(fmt.players);
       setOpenSlots(fmt.players * 2 - 1); // minus the host
+      setBallType(fmt.ballDefault);
     }
     safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
   };
@@ -200,24 +204,31 @@ export default function CreateGameScreen() {
         </View>
 
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.form}>
-          {/* Format */}
+          {/* Format — 2 per row grid */}
           <Text style={styles.sectionLabel}>Format</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-            {CRICKET_FORMATS.map((f) => (
-              <TouchableOpacity
-                key={f.name}
-                style={[styles.chip, format === f.name && styles.chipActive]}
-                onPress={() => handleFormatChange(f.name)}
-              >
-                <Text style={[styles.chipText, format === f.name && styles.chipTextActive]}>
-                  {f.name}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
+          <View style={styles.formatGrid}>
+            {CRICKET_FORMATS.map((f) => {
+              const isActive = format === f.name;
+              return (
+                <TouchableOpacity
+                  key={f.name}
+                  style={[styles.formatCard, isActive && styles.formatCardActive]}
+                  onPress={() => handleFormatChange(f.name)}
+                  activeOpacity={0.7}
+                >
+                  <Text style={[styles.formatCardTitle, isActive && styles.formatCardTitleActive]}>
+                    {f.name}
+                  </Text>
+                  <Text style={[styles.formatCardSubtitle, isActive && styles.formatCardSubtitleActive]}>
+                    {f.subtitle}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
 
-          {/* Overs */}
-          {format !== 'Test' && format !== 'Net Practice' && (
+          {/* Overs — always show for Custom, hide for Net Session, show (editable) for others */}
+          {format !== 'Net Session' && (
             <>
               <Text style={styles.sectionLabel}>Overs</Text>
               <View style={styles.stepperRow}>
@@ -444,6 +455,27 @@ const styles = StyleSheet.create({
     fontSize: 11, fontWeight: '500', color: DARK.cardBorder,
     textTransform: 'lowercase', letterSpacing: 0,
   },
+  formatGrid: {
+    flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between',
+    rowGap: 10,
+  },
+  formatCard: {
+    width: '48%',
+    backgroundColor: DARK.card, borderRadius: 14,
+    paddingVertical: 14, paddingHorizontal: 14,
+    borderWidth: 1.5, borderColor: DARK.cardBorder,
+  },
+  formatCardActive: {
+    borderColor: DARK.green, backgroundColor: DARK.green + '12',
+  },
+  formatCardTitle: {
+    fontSize: 15, fontWeight: '700', color: DARK.text, marginBottom: 3,
+  },
+  formatCardTitleActive: { color: DARK.green },
+  formatCardSubtitle: {
+    fontSize: 12, fontWeight: '500', color: DARK.secondaryText,
+  },
+  formatCardSubtitleActive: { color: DARK.green + 'AA' },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10,
