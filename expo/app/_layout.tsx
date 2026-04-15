@@ -26,16 +26,17 @@ const queryClient = new QueryClient({
 
 function RootLayoutNav() {
   return (
-    <Stack screenOptions={{ headerBackTitle: "Back" }}>
+    <Stack
+      screenOptions={{
+        headerBackTitle: "Back",
+        headerStyle: { backgroundColor: '#0F1419' },
+        headerTintColor: '#FFFFFF',
+        headerTitleStyle: { color: '#FFFFFF' },
+        contentStyle: { backgroundColor: '#0F1419' },
+      }}
+    >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="+not-found" />
-      <Stack.Screen
-        name="venue/[id]"
-        options={{
-          title: "Venue Details",
-          presentation: "card",
-        }}
-      />
       <Stack.Screen
         name="auth"
         options={{
@@ -43,76 +44,23 @@ function RootLayoutNav() {
           presentation: "modal",
         }}
       />
-
-      <Stack.Screen
-        name="booking-confirmation"
-        options={{
-          headerShown: false,
-          presentation: "card",
-          gestureEnabled: false,
-        }}
-      />
-      <Stack.Screen
-        name="manage-venues"
-        options={{
-          headerShown: false,
-          presentation: "card",
-        }}
-      />
-      <Stack.Screen
-        name="admin-venues"
-        options={{
-          title: "Manage All Venues",
-          presentation: "card",
-        }}
-      />
-      <Stack.Screen
-        name="manage-slots"
-        options={{
-          title: "Manage Slots",
-          presentation: "card",
-        }}
-      />
       <Stack.Screen
         name="settings"
         options={{
-          title: "Settings",
-          presentation: "card",
-        }}
-      />
-      <Stack.Screen
-        name="admin-venue-slots/[id]"
-        options={{
-          title: "Manage Slots",
+          headerShown: false,
           presentation: "card",
         }}
       />
       <Stack.Screen
         name="create-game"
         options={{
-          title: "Create Game",
-          presentation: "modal",
           headerShown: false,
+          presentation: "modal",
         }}
       />
       <Stack.Screen
         name="game/[id]"
         options={{
-          title: "Game Details",
-          presentation: "card",
-        }}
-      />
-      <Stack.Screen
-        name="friends"
-        options={{
-          title: "Friends",
-          presentation: "card",
-        }}
-      />
-      <Stack.Screen
-        name="karma"
-        options={{
-          title: "Karma",
           headerShown: false,
           presentation: "card",
         }}
@@ -120,8 +68,23 @@ function RootLayoutNav() {
       <Stack.Screen
         name="player/[id]"
         options={{
-          title: "Player Profile",
+          headerShown: false,
           presentation: "card",
+        }}
+      />
+      <Stack.Screen
+        name="onboarding"
+        options={{
+          headerShown: false,
+          presentation: "modal",
+          gestureEnabled: false,
+        }}
+      />
+      <Stack.Screen
+        name="rate-players"
+        options={{
+          headerShown: false,
+          presentation: "modal",
         }}
       />
     </Stack>

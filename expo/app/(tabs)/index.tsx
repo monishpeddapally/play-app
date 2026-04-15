@@ -82,9 +82,21 @@ export default function HomeScreen() {
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         {/* Header */}
         <View style={styles.header}>
-          <View>
-            <Text style={styles.title}>Play</Text>
-            <Text style={styles.subtitle}>Cricket in the Pacific Northwest</Text>
+          <View style={styles.headerTop}>
+            <View>
+              <Text style={styles.title}>Play</Text>
+              <View style={styles.locationRow}>
+                <MapPin color={DARK.secondaryText} size={13} />
+                <Text style={styles.subtitle}>Pacific Northwest</Text>
+              </View>
+            </View>
+            {user && (
+              <View style={styles.avatarCircle}>
+                <Text style={styles.avatarText}>
+                  {(user.name || 'U').charAt(0).toUpperCase()}
+                </Text>
+              </View>
+            )}
           </View>
           <TouchableOpacity
             style={styles.hostButton}
@@ -100,6 +112,7 @@ export default function HomeScreen() {
               router.push('/create-game' as Href);
             }}
           >
+            <Text style={styles.hostButtonIcon}>+</Text>
             <Text style={styles.hostButtonText}>Host a Game</Text>
           </TouchableOpacity>
         </View>
@@ -168,34 +181,63 @@ const styles = StyleSheet.create({
     backgroundColor: DARK.bg,
   },
   header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
     paddingHorizontal: 20,
     paddingTop: 8,
     paddingBottom: 12,
   },
+  headerTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
   title: {
     fontSize: 32,
     fontWeight: '800',
-    color: DARK.text,
+    color: DARK.green,
     letterSpacing: -0.8,
+  },
+  locationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 2,
   },
   subtitle: {
     fontSize: 14,
     color: DARK.secondaryText,
     fontWeight: '500',
-    marginTop: 2,
+  },
+  avatarCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: DARK.green,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  avatarText: {
+    color: '#FFFFFF',
+    fontSize: 17,
+    fontWeight: '700',
   },
   hostButton: {
     backgroundColor: DARK.green,
-    paddingHorizontal: 18,
-    paddingVertical: 12,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 14,
     borderRadius: 14,
+    gap: 8,
+  },
+  hostButtonIcon: {
+    color: '#FFFFFF',
+    fontSize: 20,
+    fontWeight: '600',
   },
   hostButtonText: {
     color: '#FFFFFF',
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: '700',
   },
   filterRow: {

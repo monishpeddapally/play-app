@@ -1,5 +1,5 @@
 import { TouchableOpacity, View, Text, StyleSheet, ActivityIndicator } from 'react-native';
-import { MapPin, Clock, Users, TrendingUp } from 'lucide-react-native';
+import { MapPin, Clock, Users } from 'lucide-react-native';
 import { Game } from '@/types';
 import { toLocalDateString } from '@/lib/date-utils';
 
@@ -12,6 +12,7 @@ const DARK = {
   green: '#00D084',
   red: '#FF453A',
   orange: '#FF9F0A',
+  yellow: '#FFD60A',
 };
 
 const LEVEL_COLORS: Record<string, string> = {
@@ -21,15 +22,47 @@ const LEVEL_COLORS: Record<string, string> = {
 };
 
 const FORMAT_LABELS: Record<string, string> = {
-  'Test': 'Test Match',
-  'One Day': 'One Day',
+  'Test': 'Test',
+  'One Day': 'ODI',
   'T40': 'T40',
   'T20': 'T20',
   'T10': 'T10',
-  'Box Cricket': 'Box Cricket',
+  'Box Cricket': 'Box',
   'Friendly': 'Friendly',
-  'Net Practice': 'Net Practice',
-  'Tournament': 'Tournament',
+  'Net Practice': 'Nets',
+  'Tournament': 'Tourney',
+  // lowercase keys from DB
+  't20': 'T20',
+  't10': 'T10',
+  'odi': 'ODI',
+  'test': 'Test',
+  'custom': 'Custom',
+  'box_cricket': 'Box',
+  'tape_ball': 'Tape Ball',
+  'nets': 'Nets',
+};
+
+const BALL_COLORS: Record<string, string> = {
+  'Leather': DARK.red,
+  'leather': DARK.red,
+  'Tennis': DARK.yellow,
+  'tennis': DARK.yellow,
+  'Tape': '#A0A0A0',
+  'tape': '#A0A0A0',
+  'Cork': DARK.orange,
+  'cork': DARK.orange,
+};
+
+const BALL_LABELS: Record<string, string> = {
+  'Leather': 'Leather',
+  'leather': 'Leather',
+  'Tennis': 'Tennis',
+  'tennis': 'Tennis',
+  'Tape': 'Tape',
+  'tape': 'Tape',
+  'Cork': 'Cork',
+  'cork': 'Cork',
+  'wind': 'Wind',
 };
 
 interface Props {
@@ -63,42 +96,29 @@ export default function GameCard({
   };
 
   const formatLabel = game.format ? (FORMAT_LABELS[game.format] || game.format) : 'Cricket';
-  const oversLabel = game.custom_overs ? `${game.custom_overs} overs` : null;
-  const playersPerSideLabel = game.players_per_side ? `${game.players_per_side}v${game.players_per_side}` : null;
+  const ballColor = game.ball_type ? (BALL_COLORS[game.ball_type] || DARK.secondaryText) : null;
+  const ballLabel = game.ball_type ? (BALL_LABELS[game.ball_type] || game.ball_type) : null;
 
   return (
     <TouchableOpacity style={styles.card} activeOpacity={0.7} onPress={onPress}>
-      {/* Header: format + badges */}
+      {/* Header row: sport name + tag chips */}
       <View style={styles.cardHeader}>
-        <View style={styles.formatBadge}>
-          <Text style={styles.formatEmoji}>🏏</Text>
+        <View style={styles.sportLabel}>
+          <Text style={styles.sportEmoji}>🏏</Text>
+          <Text style={styles.sportName}>Cricket</Text>
         </View>
-        <View style={styles.cardHeaderText}>
-          <Text style={styles.formatName}>{formatLabel}</Text>
-          <View style={styles.metaRow}>
-            {oversLabel && <Text style={styles.metaText}>{oversLabel}</Text>}
-            {oversLabel && playersPerSideLabel && <Text style={styles.metaDot}>·</Text>}
-            {playersPerSideLabel && <Text style={styles.metaText}>{playersPerSideLabel}</Text>}
-            {game.ball_type && (
-              <>
-                <Text style={styles.metaDot}>·</Text>
-                <Text style={styles.metaText}>{game.ball_type}</Text>
-              </>
-            )}
-          </View>
-        </View>
-        <View style={styles.headerBadges}>
-          {isCreator && (
-            <View style={styles.creatorBadge}>
-              <Text style={styles.creatorBadgeText}>Host</Text>
+        <View style={styles.tagRow}>
+          {game.format && (
+            <View style={styles.formatTag}>
+              <Text style={styles.formatTagText}>{formatLabel}</Text>
             </View>
           )}
-          <View style={[styles.levelBadge, { borderColor: levelColor }]}>
-            <TrendingUp color={levelColor} size={10} />
-            <Text style={[styles.levelText, { color: levelColor }]}>
-              {game.skill_level.charAt(0).toUpperCase() + game.skill_level.slice(1)}
-            </Text>
-          </View>
+          {ballLabel && (
+            <View style={styles.ballTag}>
+              <View style={[styles.ballDot, { backgroundColor: ballColor || DARK.secondaryText }]} />
+              <Text style={styles.ballTagText}>{ballLabel}</Text>
+            </View>
+          )}
         </View>
       </View>
 
@@ -107,7 +127,6 @@ export default function GameCard({
         <MapPin color={DARK.secondaryText} size={14} />
         <Text style={styles.infoText} numberOfLines={1}>
           {game.venue_name || 'Venue TBD'}
-          {game.venue_address ? ` · ${game.venue_address}` : ''}
         </Text>
       </View>
 
@@ -115,24 +134,35 @@ export default function GameCard({
       <View style={styles.infoRow}>
         <Clock color={DARK.secondaryText} size={14} />
         <Text style={styles.infoText}>
-          {formatDate(game.date)} · {game.start_time} - {game.end_time}
+          {formatDate(game.date)} · {game.start_time}
         </Text>
       </View>
 
-      {/* Players */}
-      <View style={styles.infoRow}>
+      {/* Players progress row */}
+      <View style={styles.playersRow}>
         <Users color={DARK.green} size={14} />
-        <Text style={[styles.infoText, { color: DARK.green }]}>
-          {game.current_players}/{game.max_players} players
+        <Text style={styles.playersText}>
+          {game.current_players}/{game.max_players} joined
         </Text>
-        <View style={[styles.spotsBadge, isFull && styles.spotsBadgeFull]}>
-          <Text style={[styles.spotsText, isFull && styles.spotsTextFull]}>
-            {isFull ? 'Full' : `${spotsLeft} spots left`}
+        <View style={styles.progressBarBg}>
+          <View
+            style={[
+              styles.progressBarFill,
+              {
+                width: `${Math.min((game.current_players / game.max_players) * 100, 100)}%`,
+                backgroundColor: isFull ? DARK.orange : DARK.green,
+              },
+            ]}
+          />
+        </View>
+        <View style={[styles.levelBadge, { borderColor: levelColor }]}>
+          <Text style={[styles.levelText, { color: levelColor }]}>
+            {game.skill_level === 'all' ? 'All Levels' : game.skill_level.charAt(0).toUpperCase() + game.skill_level.slice(1)}
           </Text>
         </View>
       </View>
 
-      {/* Footer: host + action */}
+      {/* Footer: host + spots / price */}
       <View style={styles.cardFooter}>
         <View style={styles.hostInfo}>
           <View style={styles.hostAvatar}>
@@ -144,27 +174,12 @@ export default function GameCard({
             {game.creator_name || 'Unknown'}
           </Text>
         </View>
-        {onAction && (
-          <TouchableOpacity
-            style={[
-              styles.actionButton,
-              isJoined && styles.actionButtonJoined,
-              isFull && !isJoined && styles.actionButtonDisabled,
-            ]}
-            onPress={onAction}
-            disabled={(isFull && !isJoined) || isPending}
-          >
-            {isPending ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
-            ) : (
-              <Text style={styles.actionButtonText}>
-                {isJoined
-                  ? (isCreator ? 'Cancel' : 'Leave')
-                  : 'Request to Join'}
-              </Text>
-            )}
-          </TouchableOpacity>
-        )}
+        <View style={styles.footerRight}>
+          <Text style={styles.priceText}>Free</Text>
+          <Text style={[styles.spotsText, isFull && { color: DARK.red }]}>
+            {isFull ? 'Full' : `${spotsLeft} spots left`}
+          </Text>
+        </View>
       </View>
     </TouchableOpacity>
   );
@@ -182,71 +197,56 @@ const styles = StyleSheet.create({
   cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 14,
+    justifyContent: 'space-between',
+    marginBottom: 12,
   },
-  formatBadge: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    backgroundColor: DARK.green + '18',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  formatEmoji: {
-    fontSize: 22,
-  },
-  cardHeaderText: {
-    flex: 1,
-    marginLeft: 12,
-  },
-  formatName: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: DARK.text,
-  },
-  metaRow: {
+  sportLabel: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 2,
+    gap: 6,
   },
-  metaText: {
-    fontSize: 12,
-    color: DARK.secondaryText,
-    fontWeight: '500',
+  sportEmoji: {
+    fontSize: 18,
   },
-  metaDot: {
-    fontSize: 12,
-    color: DARK.secondaryText,
-    marginHorizontal: 4,
-  },
-  headerBadges: {
-    flexDirection: 'column',
-    alignItems: 'flex-end',
-    gap: 4,
-  },
-  creatorBadge: {
-    backgroundColor: DARK.green + '20',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  creatorBadgeText: {
-    fontSize: 11,
+  sportName: {
+    fontSize: 16,
     fontWeight: '700',
     color: DARK.green,
   },
-  levelBadge: {
+  tagRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    borderWidth: 1,
-    borderRadius: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    gap: 6,
   },
-  levelText: {
-    fontSize: 11,
+  formatTag: {
+    backgroundColor: DARK.green + '22',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  formatTagText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: DARK.green,
+  },
+  ballTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: DARK.bg,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  ballDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  ballTagText: {
+    fontSize: 12,
     fontWeight: '600',
+    color: DARK.text,
   },
   infoRow: {
     flexDirection: 'row',
@@ -260,22 +260,37 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     flex: 1,
   },
-  spotsBadge: {
-    backgroundColor: DARK.orange + '20',
+  playersRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 12,
+  },
+  playersText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: DARK.green,
+  },
+  progressBarBg: {
+    flex: 1,
+    height: 5,
+    backgroundColor: DARK.cardBorder,
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  progressBarFill: {
+    height: '100%',
+    borderRadius: 3,
+  },
+  levelBadge: {
+    borderWidth: 1,
+    borderRadius: 8,
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 6,
   },
-  spotsBadgeFull: {
-    backgroundColor: DARK.red + '20',
-  },
-  spotsText: {
+  levelText: {
     fontSize: 11,
-    fontWeight: '700',
-    color: DARK.orange,
-  },
-  spotsTextFull: {
-    color: DARK.red,
+    fontWeight: '600',
   },
   cardFooter: {
     flexDirection: 'row',
@@ -293,16 +308,16 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   hostAvatar: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     backgroundColor: DARK.green,
     justifyContent: 'center',
     alignItems: 'center',
   },
   hostInitial: {
     color: '#FFFFFF',
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
   },
   hostName: {
@@ -311,23 +326,19 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     flex: 1,
   },
-  actionButton: {
-    backgroundColor: DARK.green,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 12,
-    minWidth: 120,
+  footerRight: {
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 10,
   },
-  actionButtonJoined: {
-    backgroundColor: DARK.red,
-  },
-  actionButtonDisabled: {
-    backgroundColor: DARK.cardBorder,
-  },
-  actionButtonText: {
-    color: '#FFFFFF',
-    fontSize: 13,
+  priceText: {
+    fontSize: 14,
     fontWeight: '700',
+    color: DARK.green,
+  },
+  spotsText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: DARK.orange,
   },
 });
