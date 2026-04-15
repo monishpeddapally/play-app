@@ -2,6 +2,7 @@ import { TouchableOpacity, View, Text, StyleSheet, ActivityIndicator } from 'rea
 import { MapPin, Clock, Users } from 'lucide-react-native';
 import { Game } from '@/types';
 import { toLocalDateString } from '@/lib/date-utils';
+import { FORMAT_LABELS_SHORT, BALL_LABELS as SHARED_BALL_LABELS, BALL_COLORS as SHARED_BALL_COLORS } from '@/lib/format-labels';
 
 const DARK = {
   bg: '#0F1419',
@@ -19,50 +20,6 @@ const LEVEL_COLORS: Record<string, string> = {
   beginner: '#34C759',
   intermediate: '#FF9F0A',
   advanced: '#FF453A',
-};
-
-const FORMAT_LABELS: Record<string, string> = {
-  'Test': 'Test',
-  'One Day': 'ODI',
-  'T40': 'T40',
-  'T20': 'T20',
-  'T10': 'T10',
-  'Box Cricket': 'Box',
-  'Friendly': 'Friendly',
-  'Net Practice': 'Nets',
-  'Tournament': 'Tourney',
-  // lowercase keys from DB
-  't20': 'T20',
-  't10': 'T10',
-  'odi': 'ODI',
-  'test': 'Test',
-  'custom': 'Custom',
-  'box_cricket': 'Box',
-  'tape_ball': 'Tape Ball',
-  'nets': 'Nets',
-};
-
-const BALL_COLORS: Record<string, string> = {
-  'Leather': DARK.red,
-  'leather': DARK.red,
-  'Tennis': DARK.yellow,
-  'tennis': DARK.yellow,
-  'Tape': '#A0A0A0',
-  'tape': '#A0A0A0',
-  'Cork': DARK.orange,
-  'cork': DARK.orange,
-};
-
-const BALL_LABELS: Record<string, string> = {
-  'Leather': 'Leather',
-  'leather': 'Leather',
-  'Tennis': 'Tennis',
-  'tennis': 'Tennis',
-  'Tape': 'Tape',
-  'tape': 'Tape',
-  'Cork': 'Cork',
-  'cork': 'Cork',
-  'wind': 'Wind',
 };
 
 interface Props {
@@ -95,9 +52,9 @@ export default function GameCard({
     return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
   };
 
-  const formatLabel = game.format ? (FORMAT_LABELS[game.format] || game.format) : 'Cricket';
-  const ballColor = game.ball_type ? (BALL_COLORS[game.ball_type] || DARK.secondaryText) : null;
-  const ballLabel = game.ball_type ? (BALL_LABELS[game.ball_type] || game.ball_type) : null;
+  const formatLbl = game.format ? (FORMAT_LABELS_SHORT[game.format] || game.format) : 'Cricket';
+  const ballColor = game.ball_type ? (SHARED_BALL_COLORS[game.ball_type] || DARK.secondaryText) : null;
+  const ballLabel = game.ball_type ? (SHARED_BALL_LABELS[game.ball_type] || game.ball_type) : null;
 
   return (
     <TouchableOpacity style={styles.card} activeOpacity={0.7} onPress={onPress}>
@@ -110,7 +67,7 @@ export default function GameCard({
         <View style={styles.tagRow}>
           {game.format && (
             <View style={styles.formatTag}>
-              <Text style={styles.formatTagText}>{formatLabel}</Text>
+              <Text style={styles.formatTagText}>{formatLbl}</Text>
             </View>
           )}
           {ballLabel && (

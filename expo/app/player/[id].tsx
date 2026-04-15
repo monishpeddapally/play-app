@@ -15,6 +15,7 @@ import { useUser } from '@/providers/UserProvider';
 import { useFriends } from '@/providers/FriendsProvider';
 import { useCustomAlert } from '@/components/CustomAlert';
 import { supabase } from '@/lib/supabase-client';
+import { ROLE_LABELS, BATTING_LABELS, BOWLING_LABELS, FIELDING_LABELS, displayLabel } from '@/lib/format-labels';
 
 const DARK = {
   bg: '#0F1419',
@@ -27,15 +28,7 @@ const DARK = {
   orange: '#FF9F0A',
 };
 
-const ROLE_LABELS: Record<string, string> = {
-  batsman: 'Batsman',
-  batter: 'Batter',
-  bowler: 'Bowler',
-  all_rounder: 'All-Rounder',
-  allrounder: 'All-Rounder',
-  wicketkeeper: 'Wicketkeeper',
-  keeper: 'Wicketkeeper',
-};
+
 
 export default function PlayerProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -148,19 +141,19 @@ export default function PlayerProfileScreen() {
             {profile.batting_position && (
               <View style={styles.cricketItem}>
                 <Text style={styles.cricketItemLabel}>Batting</Text>
-                <Text style={styles.cricketItemValue}>{profile.batting_position}</Text>
+                <Text style={styles.cricketItemValue}>{displayLabel(profile.batting_position, BATTING_LABELS)}</Text>
               </View>
             )}
             {profile.bowling_type && (
               <View style={styles.cricketItem}>
                 <Text style={styles.cricketItemLabel}>Bowling</Text>
-                <Text style={styles.cricketItemValue}>{profile.bowling_type}</Text>
+                <Text style={styles.cricketItemValue}>{displayLabel(profile.bowling_type, BOWLING_LABELS)}</Text>
               </View>
             )}
             {profile.fielding_position && (
               <View style={styles.cricketItem}>
                 <Text style={styles.cricketItemLabel}>Fielding</Text>
-                <Text style={styles.cricketItemValue}>{profile.fielding_position}</Text>
+                <Text style={styles.cricketItemValue}>{displayLabel(profile.fielding_position, FIELDING_LABELS)}</Text>
               </View>
             )}
             {profile.primary_role && (

@@ -27,6 +27,7 @@ import { useGames } from '@/providers/GamesProvider';
 import { useFriends } from '@/providers/FriendsProvider';
 import { useCustomAlert } from '@/components/CustomAlert';
 import { validateEmail } from '@/utils/emailValidation';
+import { ROLE_LABELS, BATTING_LABELS, BOWLING_LABELS, FIELDING_LABELS, displayLabel } from '@/lib/format-labels';
 import CricketAvatar from '@/components/CricketAvatar';
 import AvatarPicker from '@/components/AvatarPicker';
 import { AvatarId } from '@/types';
@@ -42,15 +43,7 @@ const DARK = {
   orange: '#FF9F0A',
 };
 
-const ROLE_LABELS: Record<string, string> = {
-  batsman: 'Batsman',
-  batter: 'Batter',
-  bowler: 'Bowler',
-  all_rounder: 'All-Rounder',
-  allrounder: 'All-Rounder',
-  wicketkeeper: 'Wicketkeeper',
-  keeper: 'Wicketkeeper',
-};
+
 
 export default function ProfileScreen() {
   const { user, isGuest, signOut, updateProfile } = useUser();
@@ -220,19 +213,19 @@ export default function ProfileScreen() {
               {(user as any)?.batting_position && (
                 <View style={styles.cricketItem}>
                   <Text style={styles.cricketItemLabel}>Batting</Text>
-                  <Text style={styles.cricketItemValue}>{(user as any).batting_position}</Text>
+                  <Text style={styles.cricketItemValue}>{displayLabel((user as any).batting_position, BATTING_LABELS)}</Text>
                 </View>
               )}
               {(user as any)?.bowling_type && (
                 <View style={styles.cricketItem}>
                   <Text style={styles.cricketItemLabel}>Bowling</Text>
-                  <Text style={styles.cricketItemValue}>{(user as any).bowling_type}</Text>
+                  <Text style={styles.cricketItemValue}>{displayLabel((user as any).bowling_type, BOWLING_LABELS)}</Text>
                 </View>
               )}
               {(user as any)?.fielding_position && (
                 <View style={styles.cricketItem}>
                   <Text style={styles.cricketItemLabel}>Fielding</Text>
-                  <Text style={styles.cricketItemValue}>{(user as any).fielding_position}</Text>
+                  <Text style={styles.cricketItemValue}>{displayLabel((user as any).fielding_position, FIELDING_LABELS)}</Text>
                 </View>
               )}
               {(user as any)?.primary_role && (

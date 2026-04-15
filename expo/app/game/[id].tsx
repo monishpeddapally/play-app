@@ -14,6 +14,7 @@ import { MapPin, Clock, Users, ArrowLeft, Shield, Circle, ChevronDown, ChevronUp
 import { router, useLocalSearchParams } from 'expo-router';
 import { safeHaptics, Haptics } from '@/lib/haptics';
 import { toLocalDateString } from '@/lib/date-utils';
+import { formatLabel, SKILL_COLORS as SKILL_COLORS_MAP, BALL_LABELS, displayLabel } from '@/lib/format-labels';
 
 import { useGames } from '@/providers/GamesProvider';
 import { useUser } from '@/providers/UserProvider';
@@ -30,17 +31,6 @@ const DARK = {
   green: '#00D084',
   red: '#FF453A',
   orange: '#FF9F0A',
-};
-
-const FORMAT_LABELS: Record<string, string> = {
-  t20: 'T20',
-  t10: 'T10',
-  odi: 'ODI',
-  test: 'Test',
-  custom: 'Custom',
-  box_cricket: 'Box Cricket',
-  tape_ball: 'Tape Ball',
-  nets: 'Net Session',
 };
 
 const SKILL_COLORS: Record<string, string> = {
@@ -270,7 +260,7 @@ export default function GameDetailScreen() {
       >
         {/* Cricket Hero Banner */}
         <View style={styles.heroBanner}>
-          <Text style={styles.heroFormat}>{FORMAT_LABELS[game.format || ''] || game.format || 'Cricket'}</Text>
+          <Text style={styles.heroFormat}>{formatLabel(game.format)}</Text>
           {game.custom_overs && <Text style={styles.heroOvers}>{game.custom_overs} Overs</Text>}
           <View style={[styles.skillBadge, { borderColor: skillColor }]}>
             <Text style={[styles.skillText, { color: skillColor }]}>
@@ -335,7 +325,7 @@ export default function GameDetailScreen() {
             <View style={styles.cricketGrid}>
               <View style={styles.cricketItem}>
                 <Text style={styles.cricketItemLabel}>Format</Text>
-                <Text style={styles.cricketItemValue}>{FORMAT_LABELS[game.format || ''] || 'Standard'}</Text>
+                <Text style={styles.cricketItemValue}>{formatLabel(game.format)}</Text>
               </View>
               {game.custom_overs && (
                 <View style={styles.cricketItem}>
@@ -347,7 +337,7 @@ export default function GameDetailScreen() {
                 <View style={styles.cricketItem}>
                   <Text style={styles.cricketItemLabel}>Ball</Text>
                   <Text style={styles.cricketItemValue}>
-                    {game.ball_type === 'leather' ? 'Leather' : game.ball_type === 'tennis' ? 'Tennis' : game.ball_type === 'tape' ? 'Tape' : game.ball_type === 'wind' ? 'Wind' : game.ball_type}
+                    {displayLabel(game.ball_type, BALL_LABELS)}
                   </Text>
                 </View>
               )}

@@ -18,6 +18,7 @@ import { useUser } from '@/providers/UserProvider';
 import { useCustomAlert } from '@/components/CustomAlert';
 import { UserProfile } from '@/types';
 import { safeHaptics, Haptics } from '@/lib/haptics';
+import { ROLE_LABELS, displayLabel } from '@/lib/format-labels';
 
 const DARK = {
   bg: '#0F1419',
@@ -146,7 +147,7 @@ export default function FriendsScreen() {
       <View style={styles.friendInfo}>
         <Text style={styles.friendName}>{item.user.name || 'Unknown'}</Text>
         <Text style={styles.friendRole}>
-          {item.user.primary_role || 'Player'}
+          {displayLabel(item.user.primary_role, ROLE_LABELS) || 'Player'}
         </Text>
       </View>
       <Pressable
@@ -167,7 +168,7 @@ export default function FriendsScreen() {
       </View>
       <View style={styles.friendInfo}>
         <Text style={styles.friendName}>{item.user.name || 'Unknown'}</Text>
-        <Text style={styles.friendRole}>{item.user.primary_role || 'Player'}</Text>
+        <Text style={styles.friendRole}>{displayLabel(item.user.primary_role, ROLE_LABELS) || 'Player'}</Text>
       </View>
       <View style={styles.requestActions}>
         <TouchableOpacity style={styles.acceptButton} onPress={() => handleAcceptRequest(item.id)}>

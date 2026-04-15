@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
-  Alert,
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -15,9 +14,19 @@ import { router } from 'expo-router';
 import { safeHaptics, Haptics } from '@/lib/haptics';
 import { Smartphone, X } from 'lucide-react-native';
 
-import Colors from '@/constants/colors';
 import { useUser } from '@/providers/UserProvider';
 import { useCustomAlert } from '@/components/CustomAlert';
+
+const DARK = {
+  bg: '#0F1419',
+  card: '#1A2028',
+  cardBorder: '#2A3038',
+  text: '#FFFFFF',
+  secondaryText: '#8E8E93',
+  green: '#00D084',
+  red: '#FF453A',
+  orange: '#FF9F0A',
+};
 
 export default function AuthScreen() {
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
@@ -97,13 +106,13 @@ export default function AuthScreen() {
               router.back();
             }}
           >
-            <X color={Colors.light.text} size={24} />
+            <X color={DARK.text} size={24} />
           </TouchableOpacity>
         </View>
 
         <View style={styles.content}>
           <View style={styles.iconContainer}>
-            <Smartphone color={Colors.light.primary} size={48} />
+            <Smartphone color={DARK.green} size={48} />
           </View>
 
           <Text style={styles.title}>
@@ -135,7 +144,7 @@ export default function AuthScreen() {
                         }
                       }}
                       placeholder="(555) 123-4567"
-                      placeholderTextColor={Colors.light.secondaryText}
+                      placeholderTextColor={DARK.secondaryText}
                       keyboardType="phone-pad"
                       autoComplete="tel"
                     />
@@ -148,7 +157,7 @@ export default function AuthScreen() {
                   disabled={isAuthenticating}
                 >
                   {isAuthenticating ? (
-                    <ActivityIndicator color="#FFFFFF" />
+                    <ActivityIndicator color="#000" />
                   ) : (
                     <Text style={styles.authButtonText}>Send Code</Text>
                   )}
@@ -163,7 +172,7 @@ export default function AuthScreen() {
                     value={otp}
                     onChangeText={(text) => setOtp(text.replace(/\D/g, ''))}
                     placeholder="000000"
-                    placeholderTextColor={Colors.light.secondaryText}
+                    placeholderTextColor={DARK.secondaryText}
                     keyboardType="number-pad"
                     maxLength={6}
                     autoFocus
@@ -176,7 +185,7 @@ export default function AuthScreen() {
                   disabled={isAuthenticating}
                 >
                   {isAuthenticating ? (
-                    <ActivityIndicator color="#FFFFFF" />
+                    <ActivityIndicator color="#000" />
                   ) : (
                     <Text style={styles.authButtonText}>Verify & Continue</Text>
                   )}
@@ -219,7 +228,7 @@ export default function AuthScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.light.background,
+    backgroundColor: DARK.bg,
   },
   keyboardView: {
     flex: 1,
@@ -233,14 +242,9 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: Colors.light.card,
+    backgroundColor: DARK.card,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    elevation: 2,
   },
   content: {
     flex: 1,
@@ -251,27 +255,24 @@ const styles = StyleSheet.create({
     width: 96,
     height: 96,
     borderRadius: 48,
-    backgroundColor: Colors.light.card,
+    backgroundColor: DARK.card,
     justifyContent: 'center',
     alignItems: 'center',
     alignSelf: 'center',
     marginBottom: 24,
-    shadowColor: Colors.light.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 12,
-    elevation: 4,
+    borderWidth: 1,
+    borderColor: DARK.cardBorder,
   },
   title: {
     fontSize: 32,
     fontWeight: '700',
-    color: Colors.light.text,
+    color: DARK.text,
     textAlign: 'center',
     marginBottom: 8,
   },
   subtitle: {
     fontSize: 16,
-    color: Colors.light.secondaryText,
+    color: DARK.secondaryText,
     textAlign: 'center',
     marginBottom: 40,
   },
@@ -284,58 +285,43 @@ const styles = StyleSheet.create({
   inputLabel: {
     fontSize: 14,
     fontWeight: '600',
-    color: Colors.light.text,
+    color: DARK.text,
   },
   input: {
-    backgroundColor: Colors.light.card,
+    backgroundColor: DARK.card,
     borderRadius: 16,
     padding: 16,
     fontSize: 16,
-    color: Colors.light.text,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    elevation: 2,
-    borderWidth: 2,
-    borderColor: 'transparent',
+    color: DARK.text,
+    borderWidth: 1,
+    borderColor: DARK.cardBorder,
   },
   phoneInputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.light.card,
+    backgroundColor: DARK.card,
     borderRadius: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    elevation: 2,
-    borderWidth: 2,
-    borderColor: 'transparent',
+    borderWidth: 1,
+    borderColor: DARK.cardBorder,
     paddingLeft: 16,
   },
   countryCodeContainer: {
     paddingRight: 12,
     borderRightWidth: 1,
-    borderRightColor: Colors.light.border,
+    borderRightColor: DARK.cardBorder,
     marginRight: 12,
   },
   countryCodeText: {
     fontSize: 16,
     fontWeight: '600',
-    color: Colors.light.text,
+    color: DARK.text,
   },
   phoneInput: {
     flex: 1,
     paddingVertical: 16,
     paddingRight: 16,
     fontSize: 16,
-    color: Colors.light.text,
-  },
-  helperText: {
-    fontSize: 13,
-    color: Colors.light.secondaryText,
-    marginTop: 6,
+    color: DARK.text,
   },
   otpInput: {
     fontSize: 24,
@@ -344,15 +330,10 @@ const styles = StyleSheet.create({
     letterSpacing: 8,
   },
   authButton: {
-    backgroundColor: Colors.light.primary,
+    backgroundColor: DARK.green,
     paddingVertical: 18,
     borderRadius: 16,
     alignItems: 'center',
-    shadowColor: Colors.light.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
-    elevation: 4,
     marginTop: 12,
   },
   authButtonDisabled: {
@@ -361,7 +342,7 @@ const styles = StyleSheet.create({
   authButtonText: {
     fontSize: 17,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: '#000',
   },
   switchContainer: {
     flexDirection: 'row',
@@ -372,11 +353,11 @@ const styles = StyleSheet.create({
   },
   switchText: {
     fontSize: 15,
-    color: Colors.light.secondaryText,
+    color: DARK.secondaryText,
   },
   switchLink: {
     fontSize: 15,
     fontWeight: '600',
-    color: Colors.light.primary,
+    color: DARK.green,
   },
 });

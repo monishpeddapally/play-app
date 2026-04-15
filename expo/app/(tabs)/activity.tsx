@@ -13,6 +13,7 @@ import { Calendar, Clock, MapPin, Users, ChevronRight } from 'lucide-react-nativ
 import { Haptics } from '@/lib/haptics';
 import { router } from 'expo-router';
 import { toLocalDateString } from '@/lib/date-utils';
+import { formatLabel } from '@/lib/format-labels';
 
 import { useGames } from '@/providers/GamesProvider';
 import { useCustomAlert } from '@/components/CustomAlert';
@@ -143,7 +144,7 @@ export default function MyMatchesScreen() {
             {game.format && (
               <View style={styles.formatTag}>
                 <Text style={styles.formatTagText}>
-                  {game.format === 'Net Practice' ? 'Nets' : game.format}
+                  {formatLabel(game.format)}
                 </Text>
               </View>
             )}

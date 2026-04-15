@@ -1,20 +1,32 @@
-import { StyleSheet, Text, View, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import { StyleSheet, Text, View, ScrollView, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { Trash2 } from 'lucide-react-native';
+import { ArrowLeft, Trash2 } from 'lucide-react-native';
 import { safeHaptics, Haptics } from '@/lib/haptics';
 
-import Colors from '@/constants/colors';
 import { useUser } from '@/providers/UserProvider';
+import { useCustomAlert } from '@/components/CustomAlert';
 import { supabase } from '@/lib/supabase-client';
+
+const DARK = {
+  bg: '#0F1419',
+  card: '#1A2028',
+  cardBorder: '#2A3038',
+  text: '#FFFFFF',
+  secondaryText: '#8E8E93',
+  green: '#00D084',
+  red: '#FF453A',
+  orange: '#FF9F0A',
+};
 
 export default function SettingsScreen() {
   const { user, signOut } = useUser();
+  const { showAlert, AlertComponent } = useCustomAlert();
 
   const handleDeleteAccount = async () => {
-    Alert.alert(
+    showAlert(
       'Delete Account',
-      'Are you sure you want to delete your account? This will permanently delete:\n\n• Your profile and stats\n• All your bookings\n• Your venue data (if venue owner)\n\nThis action cannot be undone.',
+      'Are you sure? This will permanently delete:\n\n• Your profile and stats\n• All your match history\n• Your game data\n\nThis action cannot be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -24,33 +36,21 @@ export default function SettingsScreen() {
             try {
               if (!user?.id) return;
 
-              // Delete user's bookings
-              await supabase.from('bookings').delete().eq('user_id', user.id);
-
-              // If venue owner, delete their venues and slots
-              if (user.role === 'venue_owner') {
-                const { data: venues } = await supabase
-                  .from('venues')
-                  .select('id')
-                  .eq('owner_id', user.id);
-
-                if (venues) {
-                  for (const venue of venues) {
-                    await supabase.from('venue_slots').delete().eq('venue_id', venue.id);
-                  }
-                  await supabase.from('venues').delete().eq('owner_id', user.id);
-                }
-              }
-
+              // Delete user's game participations
+              await supabase.from('game_participants').delete().eq('user_id', user.id);
+              // Delete user's game requests
+              await supabase.from('game_requests').delete().eq('user_id', user.id);
+              // Delete games created by user
+              await supabase.from('games').delete().eq('creator_id', user.id);
               // Delete user account
               await supabase.from('users').delete().eq('id', user.id);
 
               safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
-              Alert.alert('Account Deleted', 'Your account has been permanently deleted.');
+              showAlert('Account Deleted', 'Your account has been permanently deleted.');
               signOut();
             } catch (error: any) {
               console.error('Delete account error:', error);
-              Alert.alert('Error', 'Failed to delete account. Please contact support.');
+              showAlert('Error', 'Failed to delete account. Please contact support.');
             }
           },
         },
@@ -59,10 +59,19 @@ export default function SettingsScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+      {/* Header */}
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+          <ArrowLeft color={DARK.text} size={22} />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Settings</Text>
+        <View style={{ width: 36 }} />
+      </View>
+
       <ScrollView showsVerticalScrollIndicator={false}>
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Danger Zone</Text>
+          <Text style={styles.sectionLabel}>DANGER ZONE</Text>
           <Text style={styles.sectionDescription}>
             These actions are permanent and cannot be undone.
           </Text>
@@ -75,7 +84,7 @@ export default function SettingsScreen() {
             }}
           >
             <View style={styles.deleteIconContainer}>
-              <Trash2 size={20} color="#EF4444" />
+              <Trash2 size={20} color={DARK.red} />
             </View>
             <View style={styles.deleteTextContainer}>
               <Text style={styles.deleteAccountLabel}>Delete Account</Text>
@@ -86,8 +95,10 @@ export default function SettingsScreen() {
           </TouchableOpacity>
         </View>
 
-        <View style={styles.bottomSpacing} />
+        <View style={{ height: 120 }} />
       </ScrollView>
+
+      <AlertComponent />
     </SafeAreaView>
   );
 }
@@ -95,44 +106,61 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.light.background,
+    backgroundColor: DARK.bg,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: DARK.cardBorder,
+  },
+  backBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: DARK.card,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  headerTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: DARK.text,
   },
   section: {
     paddingHorizontal: 20,
-    paddingTop: 20,
-    marginBottom: 32,
+    paddingTop: 24,
   },
-  sectionTitle: {
-    fontSize: 20,
+  sectionLabel: {
+    fontSize: 12,
     fontWeight: '700',
-    color: Colors.light.text,
+    color: DARK.secondaryText,
+    letterSpacing: 0.8,
     marginBottom: 8,
   },
   sectionDescription: {
     fontSize: 14,
-    color: Colors.light.secondaryText,
+    color: DARK.secondaryText,
     marginBottom: 16,
     lineHeight: 20,
   },
   deleteAccountButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FEE2E2',
+    backgroundColor: DARK.red + '15',
     padding: 16,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#EF4444',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 2,
+    borderColor: DARK.red + '30',
   },
   deleteIconContainer: {
     width: 44,
     height: 44,
     borderRadius: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: DARK.red + '20',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -143,14 +171,11 @@ const styles = StyleSheet.create({
   deleteAccountLabel: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#EF4444',
+    color: DARK.red,
     marginBottom: 2,
   },
   deleteAccountSubtitle: {
     fontSize: 13,
-    color: '#DC2626',
-  },
-  bottomSpacing: {
-    height: 120,
+    color: DARK.secondaryText,
   },
 });
