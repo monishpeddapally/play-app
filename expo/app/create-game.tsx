@@ -52,6 +52,32 @@ const CRICKET_FORMATS: {
   { name: 'Custom', overs: null, players: 11, subtitle: 'Set your own rules', ballDefault: 'Tennis', emoji: '⚙️' },
 ];
 
+// Popular PNW cricket venues — shown as autocomplete suggestions
+const PNW_VENUES: { name: string; address: string; city: string }[] = [
+  // Seattle / Eastside
+  { name: 'Marymoor Park', address: '6046 W Lake Sammamish Pkwy NE, Redmond, WA 98052', city: 'Redmond' },
+  { name: 'Robinswood Park', address: '14829 SE 18th Pl, Bellevue, WA 98007', city: 'Bellevue' },
+  { name: 'Klahanie Park', address: '25000 SE Klahanie Blvd, Issaquah, WA 98027', city: 'Issaquah' },
+  { name: 'Perrigo Park', address: '9011 196th Ave NE, Redmond, WA 98053', city: 'Redmond' },
+  { name: 'Grass Lawn Park', address: '7031 148th Ave NE, Redmond, WA 98052', city: 'Redmond' },
+  { name: 'Sammamish State Park', address: '20606 SE 56th St, Issaquah, WA 98027', city: 'Issaquah' },
+  { name: 'Forsgren Park', address: '23709 Carter Rd, Bothell, WA 98021', city: 'Bothell' },
+  { name: 'Ingraham High School', address: '1819 N 135th St, Seattle, WA 98133', city: 'Seattle' },
+  { name: 'Eastlake High School', address: '400 228th Ave NE, Sammamish, WA 98074', city: 'Sammamish' },
+  { name: 'Tollgate Farm Park', address: '8712 312th Ave NE, Carnation, WA 98014', city: 'Carnation' },
+  { name: 'Bellevue Redmond Indoor Cricket', address: '5100 192nd Pl NE, Redmond, WA 98074', city: 'Redmond' },
+  { name: 'Woodinville High School', address: '19819 136th Ave NE, Woodinville, WA 98072', city: 'Woodinville' },
+  { name: 'Kentwood High School', address: '25800 164th Ave SE, Covington, WA 98042', city: 'Covington' },
+  { name: 'Monroe High School', address: '17001 Tester Rd, Monroe, WA 98272', city: 'Monroe' },
+  { name: 'Mt. Si High School', address: '8651 Meadowbrook Way SE, Snoqualmie, WA 98065', city: 'Snoqualmie' },
+  { name: 'Cougar Mountain Middle School', address: '929 NW Talus Dr, Issaquah, WA 98027', city: 'Issaquah' },
+  // Portland / Oregon
+  { name: 'PCC Rock Creek', address: '17705 NW Springville Rd, Portland, OR 97229', city: 'Portland' },
+  { name: 'Wingham Farms', address: 'Banks, OR 97106', city: 'Banks' },
+  { name: 'THPRD Cricket Ground', address: 'Beaverton, OR 97005', city: 'Beaverton' },
+  { name: 'Delta Park', address: '10940 N Denver Ave, Portland, OR 97217', city: 'Portland' },
+];
+
 const BALL_TYPE_OPTIONS: { name: BallType; emoji: string }[] = [
   { name: 'Leather', emoji: '🔴' },
   { name: 'Tennis', emoji: '🟡' },
@@ -117,6 +143,15 @@ export default function CreateGameScreen() {
   const [ballType, setBallType] = useState<BallType>('Tennis');
   const [venueName, setVenueName] = useState('');
   const [venueAddress, setVenueAddress] = useState('');
+  const [showVenueSuggestions, setShowVenueSuggestions] = useState(false);
+
+  // Filter venues based on typed text
+  const venueSuggestions = venueName.trim().length >= 2
+    ? PNW_VENUES.filter((v) =>
+        v.name.toLowerCase().includes(venueName.toLowerCase()) ||
+        v.city.toLowerCase().includes(venueName.toLowerCase())
+      ).slice(0, 5)
+    : [];
   const [date, setDate] = useState(toLocalDateString(new Date()));
   const [startTime, setStartTime] = useState('09:00 AM');
   const [endTime, setEndTime] = useState('12:00 PM');
@@ -290,13 +325,41 @@ export default function CreateGameScreen() {
 
           {/* Venue */}
           <Text style={styles.sectionLabel}>Venue</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Venue name"
-            placeholderTextColor={DARK.secondaryText}
-            value={venueName}
-            onChangeText={setVenueName}
-          />
+          <View style={{ zIndex: 10 }}>
+            <TextInput
+              style={styles.input}
+              placeholder="Search or type a venue..."
+              placeholderTextColor={DARK.secondaryText}
+              value={venueName}
+              onChangeText={(text) => {
+                setVenueName(text);
+                setShowVenueSuggestions(true);
+              }}
+              onFocus={() => setShowVenueSuggestions(true)}
+            />
+            {showVenueSuggestions && venueSuggestions.length > 0 && (
+              <View style={styles.suggestionsContainer}>
+                {venueSuggestions.map((v) => (
+                  <TouchableOpacity
+                    key={v.name}
+                    style={styles.suggestionRow}
+                    onPress={() => {
+                      setVenueName(v.name);
+                      setVenueAddress(v.address);
+                      setShowVenueSuggestions(false);
+                      safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
+                    }}
+                  >
+                    <MapPin color={DARK.green} size={16} />
+                    <View style={styles.suggestionText}>
+                      <Text style={styles.suggestionName}>{v.name}</Text>
+                      <Text style={styles.suggestionAddress} numberOfLines={1}>{v.city} · {v.address}</Text>
+                    </View>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+          </View>
           <TextInput
             style={[styles.input, { marginTop: 8 }]}
             placeholder="Address (optional)"
@@ -505,6 +568,17 @@ const styles = StyleSheet.create({
     fontSize: 15, fontWeight: '500', color: DARK.text, borderWidth: 1, borderColor: DARK.cardBorder,
   },
   textArea: { minHeight: 72, textAlignVertical: 'top' },
+  suggestionsContainer: {
+    backgroundColor: DARK.card, borderRadius: 12, marginTop: 6,
+    borderWidth: 1, borderColor: DARK.cardBorder, overflow: 'hidden',
+  },
+  suggestionRow: {
+    flexDirection: 'row', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 14,
+    borderBottomWidth: 1, borderBottomColor: DARK.cardBorder,
+  },
+  suggestionText: { marginLeft: 10, flex: 1 },
+  suggestionName: { fontSize: 15, fontWeight: '600', color: DARK.text },
+  suggestionAddress: { fontSize: 12, color: DARK.secondaryText, marginTop: 2 },
   dateCard: {
     alignItems: 'center', backgroundColor: DARK.card, borderRadius: 14,
     paddingVertical: 10, paddingHorizontal: 14, minWidth: 62,
