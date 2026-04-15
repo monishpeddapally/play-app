@@ -9,15 +9,13 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
-  Modal,
-  FlatList,
   Switch,
   Keyboard,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   X, ChevronDown, MapPin, Minus, Plus,
-  Clock, Calendar, Users, Check,
+  Clock, Calendar, Users,
 } from 'lucide-react-native';
 import { router } from 'expo-router';
 import { safeHaptics, Haptics } from '@/lib/haptics';
@@ -108,17 +106,6 @@ const TIME_OPTIONS = [
   '10:00 PM',
 ];
 
-const timeToMinutes = (t: string): number => {
-  const match = t.match(/(\d+):(\d+)\s*(AM|PM)/i);
-  if (!match) return 0;
-  let hours = parseInt(match[1]);
-  const minutes = parseInt(match[2]);
-  const meridiem = match[3].toUpperCase();
-  if (meridiem === 'PM' && hours !== 12) hours += 12;
-  if (meridiem === 'AM' && hours === 12) hours = 0;
-  return hours * 60 + minutes;
-};
-
 const generateDateOptions = () => {
   const dates = [];
   for (let i = 0; i < 14; i++) {
@@ -155,14 +142,11 @@ export default function CreateGameScreen() {
     : [];
   const [date, setDate] = useState(toLocalDateString(new Date()));
   const [startTime, setStartTime] = useState('09:00 AM');
-  const [endTime, setEndTime] = useState('12:00 PM');
   const [skillLevel, setSkillLevel] = useState<'beginner' | 'intermediate' | 'advanced'>('intermediate');
   const [description, setDescription] = useState('');
   const [equipmentAvailable, setEquipmentAvailable] = useState(false);
-  const [showTimePicker, setShowTimePicker] = useState<'start' | 'end' | null>(null);
 
   const dateOptions = generateDateOptions();
-  const validEndTimes = TIME_OPTIONS.filter((t) => timeToMinutes(t) > timeToMinutes(startTime));
 
   // When format changes, update defaults
   const handleFormatChange = (f: CricketFormat) => {
@@ -177,27 +161,11 @@ export default function CreateGameScreen() {
     safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
   };
 
-  const handleStartTimeSelect = (t: string) => {
-    setStartTime(t);
-    const startMin = timeToMinutes(t);
-    if (timeToMinutes(endTime) <= startMin) {
-      const nextEnd = TIME_OPTIONS.find((opt) => timeToMinutes(opt) > startMin);
-      if (nextEnd) setEndTime(nextEnd);
-    }
-    setShowTimePicker(null);
-    safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
-  };
-
   const handleCreate = async () => {
     if (!venueName.trim()) {
       showAlert('Venue Required', 'Please enter a venue name');
       return;
     }
-    if (timeToMinutes(endTime) <= timeToMinutes(startTime)) {
-      showAlert('Invalid Time', 'End time must be after start time');
-      return;
-    }
-
     try {
       const totalPlayers = playersPerSide * 2;
       await createGame.mutateAsync({
@@ -210,7 +178,7 @@ export default function CreateGameScreen() {
         ball_type: ballType,
         date,
         start_time: startTime,
-        end_time: endTime,
+        end_time: startTime, // end time determined by format/overs
         max_players: totalPlayers,
         spots_total: openSlots + 1, // +1 for host
         skill_level: skillLevel,
@@ -227,11 +195,6 @@ export default function CreateGameScreen() {
       showAlert('Error', error.message || 'Failed to create game');
     }
   };
-
-  const durationMinutes = timeToMinutes(endTime) - timeToMinutes(startTime);
-  const durationLabel = durationMinutes >= 60
-    ? `${Math.floor(durationMinutes / 60)}h${durationMinutes % 60 > 0 ? ` ${durationMinutes % 60}m` : ''}`
-    : `${durationMinutes}m`;
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -386,24 +349,19 @@ export default function CreateGameScreen() {
             ))}
           </ScrollView>
 
-          {/* Time */}
-          <Text style={styles.sectionLabel}>Time</Text>
-          <View style={styles.timeCard}>
-            <TouchableOpacity style={styles.timeField} onPress={() => setShowTimePicker('start')}>
-              <Text style={styles.timeFieldLabel}>Start</Text>
-              <Text style={styles.timeFieldValue}>{startTime}</Text>
-            </TouchableOpacity>
-            <View style={styles.timeDivider}>
-              <View style={styles.timeDot} />
-              <View style={styles.timeLine} />
-              <View style={styles.timeDot} />
-              <Text style={styles.durationBadge}>{durationLabel}</Text>
-            </View>
-            <TouchableOpacity style={styles.timeField} onPress={() => setShowTimePicker('end')}>
-              <Text style={styles.timeFieldLabel}>End</Text>
-              <Text style={styles.timeFieldValue}>{endTime}</Text>
-            </TouchableOpacity>
-          </View>
+          {/* Time — horizontal scroll like date picker */}
+          <Text style={styles.sectionLabel}>Start Time</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+            {TIME_OPTIONS.map((t) => (
+              <TouchableOpacity
+                key={t}
+                style={[styles.timeChip, startTime === t && styles.timeChipActive]}
+                onPress={() => { setStartTime(t); safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light); }}
+              >
+                <Text style={[styles.timeChipText, startTime === t && styles.timeChipTextActive]}>{t}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
 
           {/* Skill Level */}
           <Text style={styles.sectionLabel}>Skill Level</Text>
@@ -464,42 +422,6 @@ export default function CreateGameScreen() {
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
-
-      {/* Time Picker Modal */}
-      <Modal visible={showTimePicker !== null} animationType="slide" presentationStyle="pageSheet">
-        <SafeAreaView style={styles.modalContainer}>
-          <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>
-              {showTimePicker === 'start' ? 'Start Time' : 'End Time'}
-            </Text>
-            <TouchableOpacity style={styles.modalClose} onPress={() => setShowTimePicker(null)}>
-              <X color={DARK.text} size={20} />
-            </TouchableOpacity>
-          </View>
-          <FlatList
-            data={showTimePicker === 'start' ? TIME_OPTIONS : validEndTimes}
-            keyExtractor={(item) => item}
-            contentContainerStyle={{ padding: 20 }}
-            renderItem={({ item }) => {
-              const isSelected = showTimePicker === 'start' ? item === startTime : item === endTime;
-              return (
-                <TouchableOpacity
-                  style={[styles.timeOption, isSelected && styles.timeOptionActive]}
-                  onPress={() => {
-                    if (showTimePicker === 'start') handleStartTimeSelect(item);
-                    else { setEndTime(item); setShowTimePicker(null); safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light); }
-                  }}
-                >
-                  <Text style={[styles.timeOptionText, isSelected && styles.timeOptionTextActive]}>{item}</Text>
-                  {isSelected && (
-                    <View style={styles.checkCircle}><Check color="#FFFFFF" size={14} /></View>
-                  )}
-                </TouchableOpacity>
-              );
-            }}
-          />
-        </SafeAreaView>
-      </Modal>
 
       <AlertComponent />
     </SafeAreaView>
@@ -591,20 +513,14 @@ const styles = StyleSheet.create({
   dateDayNum: { fontSize: 20, fontWeight: '700', color: DARK.text },
   dateMonth: { fontSize: 11, fontWeight: '500', color: DARK.secondaryText, marginTop: 1 },
   dateTextActive: { color: DARK.green },
-  timeCard: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: DARK.card,
-    borderRadius: 16, padding: 16, borderWidth: 1, borderColor: DARK.cardBorder,
+  timeChip: {
+    paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10,
+    backgroundColor: DARK.card, borderWidth: 1.5, borderColor: DARK.cardBorder,
+    minWidth: 80, alignItems: 'center',
   },
-  timeField: { flex: 1, alignItems: 'center' },
-  timeFieldLabel: {
-    fontSize: 11, fontWeight: '600', color: DARK.secondaryText,
-    textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4,
-  },
-  timeFieldValue: { fontSize: 18, fontWeight: '700', color: DARK.text },
-  timeDivider: { alignItems: 'center', paddingHorizontal: 8 },
-  timeDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: DARK.green },
-  timeLine: { width: 1.5, height: 16, backgroundColor: DARK.cardBorder },
-  durationBadge: { fontSize: 10, fontWeight: '700', color: DARK.green, marginTop: 4 },
+  timeChipActive: { backgroundColor: DARK.green + '20', borderColor: DARK.green },
+  timeChipText: { fontSize: 13, fontWeight: '600', color: DARK.secondaryText },
+  timeChipTextActive: { color: DARK.green },
   toggleRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     backgroundColor: DARK.card, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: DARK.cardBorder,
@@ -621,26 +537,5 @@ const styles = StyleSheet.create({
   },
   ctaDisabled: { opacity: 0.6 },
   ctaText: { color: '#FFFFFF', fontSize: 17, fontWeight: '700' },
-  modalContainer: { flex: 1, backgroundColor: DARK.bg },
-  modalHeader: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: DARK.cardBorder,
-  },
-  modalTitle: { fontSize: 18, fontWeight: '700', color: DARK.text },
-  modalClose: {
-    width: 36, height: 36, borderRadius: 18, backgroundColor: DARK.card,
-    justifyContent: 'center', alignItems: 'center',
-  },
-  timeOption: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    backgroundColor: DARK.card, borderRadius: 12, padding: 16, marginBottom: 6,
-    borderWidth: 1.5, borderColor: 'transparent',
-  },
-  timeOptionActive: { borderColor: DARK.green, backgroundColor: DARK.green + '15' },
-  timeOptionText: { fontSize: 16, fontWeight: '600', color: DARK.text },
-  timeOptionTextActive: { color: DARK.green },
-  checkCircle: {
-    width: 26, height: 26, borderRadius: 13, backgroundColor: DARK.green,
-    justifyContent: 'center', alignItems: 'center',
-  },
+
 });
