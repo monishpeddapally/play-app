@@ -194,15 +194,15 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        {/* Cricket tags */}
+        {/* Cricket Profile card */}
         {cricketTags.length > 0 && (
-          <View style={styles.tagsSection}>
+          <View style={styles.cricketCard}>
             <Text style={styles.sectionLabel}>CRICKET PROFILE</Text>
-            <View style={styles.tagsRow}>
+            <View style={styles.cricketGrid}>
               {cricketTags.map((tag, i) => (
-                <View key={i} style={styles.tag}>
-                  <Text style={styles.tagLabel}>{tag.label}</Text>
-                  <Text style={styles.tagValue}>{tag.value}</Text>
+                <View key={i} style={styles.cricketGridItem}>
+                  <Text style={styles.cricketGridLabel}>{tag.label}</Text>
+                  <Text style={styles.cricketGridValue}>{tag.value}</Text>
                 </View>
               ))}
             </View>
@@ -220,8 +220,8 @@ export default function ProfileScreen() {
           </TouchableOpacity>
         )}
 
-        {/* Menu items */}
-        <View style={styles.menuSection}>
+        {/* Menu card */}
+        <View style={styles.menuCard}>
           <TouchableOpacity
             style={styles.menuItem}
             onPress={() => {
@@ -229,37 +229,34 @@ export default function ProfileScreen() {
               showAlert('Help & Support', 'Need help? Contact us at:\n\nsupport@playapp.com\n\nWe typically respond within 24 hours.');
             }}
           >
-            <View style={styles.menuIcon}>
-              <HelpCircle color={DARK.text} size={20} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.menuLabel}>Help & Support</Text>
-              <Text style={styles.menuSubtitle}>support@playapp.com</Text>
-            </View>
-            <ChevronRight color={DARK.secondaryText} size={18} />
+            <HelpCircle color={DARK.secondaryText} size={20} />
+            <Text style={styles.menuLabel}>Help & Support</Text>
+            <View style={{ flex: 1 }} />
+            <ChevronRight color={DARK.secondaryText} size={16} />
+          </TouchableOpacity>
+
+          <View style={styles.menuDivider} />
+
+          <TouchableOpacity
+            style={styles.menuItem}
+            onPress={() => {
+              showAlert('Sign Out', 'Are you sure you want to sign out?', [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                  text: 'Sign Out',
+                  style: 'destructive',
+                  onPress: async () => {
+                    await signOut();
+                    safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
+                  },
+                },
+              ]);
+            }}
+          >
+            <LogOut color={DARK.red} size={20} />
+            <Text style={[styles.menuLabel, { color: DARK.red }]}>Sign Out</Text>
           </TouchableOpacity>
         </View>
-
-        {/* Sign Out */}
-        <TouchableOpacity
-          style={styles.signOutBtn}
-          onPress={() => {
-            showAlert('Sign Out', 'Are you sure you want to sign out?', [
-              { text: 'Cancel', style: 'cancel' },
-              {
-                text: 'Sign Out',
-                style: 'destructive',
-                onPress: async () => {
-                  await signOut();
-                  safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
-                },
-              },
-            ]);
-          }}
-        >
-          <LogOut color={DARK.red} size={18} />
-          <Text style={styles.signOutText}>Sign Out</Text>
-        </TouchableOpacity>
 
         <View style={{ height: 120 }} />
       </ScrollView>
@@ -482,41 +479,45 @@ const styles = StyleSheet.create({
     gap: 4,
   },
 
-  // Cricket tags
-  tagsSection: {
-    paddingHorizontal: 16,
-    marginTop: 20,
+  // Cricket profile card
+  cricketCard: {
+    backgroundColor: DARK.card,
+    marginHorizontal: 16,
+    marginTop: 16,
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: DARK.cardBorder,
   },
   sectionLabel: {
     fontSize: 12,
     fontWeight: '700',
     color: DARK.secondaryText,
     letterSpacing: 0.8,
-    marginBottom: 10,
+    marginBottom: 12,
   },
-  tagsRow: {
+  cricketGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 12,
   },
-  tag: {
-    backgroundColor: DARK.card,
+  cricketGridItem: {
+    width: '47%' as any,
+    backgroundColor: DARK.bg,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    borderWidth: 1,
-    borderColor: DARK.cardBorder,
   },
-  tagLabel: {
+  cricketGridLabel: {
     fontSize: 10,
     fontWeight: '600',
     color: DARK.secondaryText,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
-    marginBottom: 3,
+    marginBottom: 4,
   },
-  tagValue: {
-    fontSize: 14,
+  cricketGridValue: {
+    fontSize: 15,
     fontWeight: '700',
     color: DARK.text,
   },
@@ -539,57 +540,31 @@ const styles = StyleSheet.create({
     color: DARK.green,
   },
 
-  // Menu
-  menuSection: {
-    paddingHorizontal: 16,
-    marginTop: 20,
-    gap: 8,
+  // Menu card
+  menuCard: {
+    backgroundColor: DARK.card,
+    marginHorizontal: 16,
+    marginTop: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: DARK.cardBorder,
+    overflow: 'hidden',
   },
   menuItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: DARK.card,
     paddingVertical: 14,
-    paddingHorizontal: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: DARK.cardBorder,
+    paddingHorizontal: 16,
     gap: 12,
-  },
-  menuIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: DARK.bg,
-    justifyContent: 'center',
-    alignItems: 'center',
   },
   menuLabel: {
     fontSize: 15,
     fontWeight: '600',
     color: DARK.text,
   },
-  menuSubtitle: {
-    fontSize: 12,
-    color: DARK.secondaryText,
-    marginTop: 1,
-  },
-
-  // Sign out
-  signOutBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+  menuDivider: {
+    height: 1,
+    backgroundColor: DARK.cardBorder,
     marginHorizontal: 16,
-    marginTop: 24,
-    paddingVertical: 14,
-    borderRadius: 14,
-    backgroundColor: DARK.red + '10',
-    gap: 8,
-  },
-  signOutText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: DARK.red,
   },
 });
