@@ -12,6 +12,7 @@ import {
   Modal,
   FlatList,
   Switch,
+  Keyboard,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -244,7 +245,7 @@ export default function CreateGameScreen() {
           <View style={{ width: 40 }} />
         </View>
 
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.form}>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
           {/* Format — 2 per row grid */}
           <Text style={styles.sectionLabel}>Format</Text>
           <View style={styles.formatGrid}>
@@ -347,6 +348,7 @@ export default function CreateGameScreen() {
                       setVenueName(v.name);
                       setVenueAddress(v.address);
                       setShowVenueSuggestions(false);
+                      Keyboard.dismiss();
                       safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
                     }}
                   >
