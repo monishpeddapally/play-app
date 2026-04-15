@@ -128,13 +128,7 @@ export default function TabLayout() {
           title: "Profile",
         }}
       />
-      {/* Hide bookings tab */}
-      <Tabs.Screen
-        name="bookings"
-        options={{
-          href: null,
-        }}
-      />
+
     </Tabs>
   );
 }
