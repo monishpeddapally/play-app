@@ -1,88 +1,34 @@
+import { ImageSourcePropType } from 'react-native';
 import { AvatarId } from '@/types';
 
 export interface AvatarOption {
   id: AvatarId;
   name: string;
-  number: string;
-  bgColor: string;       // primary jersey color
-  accentColor: string;    // secondary color
-  emoji: string;          // cricket action emoji
-  role: string;           // playing role
+  role: string;
+  image: ImageSourcePropType;
 }
 
+// Static requires for Metro bundler (cannot be dynamic)
+const AVATAR_IMAGES: Record<AvatarId, ImageSourcePropType> = {
+  rohit: require('@/assets/avatars/rohit.png'),
+  kohli: require('@/assets/avatars/kohli.png'),
+  dhoni: require('@/assets/avatars/dhoni.png'),
+  pant: require('@/assets/avatars/pant.png'),
+  bumrah: require('@/assets/avatars/bumrah.png'),
+  jadeja: require('@/assets/avatars/jadeja.png'),
+  surya: require('@/assets/avatars/surya.png'),
+  hardik: require('@/assets/avatars/hardik.png'),
+};
+
 export const AVATARS: AvatarOption[] = [
-  {
-    id: 'rohit',
-    name: 'Rohit',
-    number: '45',
-    bgColor: '#1A3A8F',    // Mumbai Indians blue
-    accentColor: '#D4AF37', // gold
-    emoji: '🏏',
-    role: 'Opener',
-  },
-  {
-    id: 'kohli',
-    name: 'Kohli',
-    number: '18',
-    bgColor: '#D32F2F',    // RCB red
-    accentColor: '#FFD700',
-    emoji: '💪',
-    role: 'Chase Master',
-  },
-  {
-    id: 'dhoni',
-    name: 'Dhoni',
-    number: '7',
-    bgColor: '#F9A825',    // CSK yellow
-    accentColor: '#1565C0',
-    emoji: '🧤',
-    role: 'Captain',
-  },
-  {
-    id: 'pant',
-    name: 'Pant',
-    number: '17',
-    bgColor: '#1565C0',    // DC blue
-    accentColor: '#E53935',
-    emoji: '⚡',
-    role: 'Wicket Keeper',
-  },
-  {
-    id: 'bumrah',
-    name: 'Bumrah',
-    number: '93',
-    bgColor: '#1A3A8F',    // MI blue
-    accentColor: '#64B5F6',
-    emoji: '🔥',
-    role: 'Fast Bowler',
-  },
-  {
-    id: 'jadeja',
-    name: 'Jadeja',
-    number: '8',
-    bgColor: '#F9A825',    // CSK yellow
-    accentColor: '#388E3C',
-    emoji: '⚔️',
-    role: 'All-Rounder',
-  },
-  {
-    id: 'surya',
-    name: 'Surya',
-    number: '63',
-    bgColor: '#1A3A8F',    // MI blue
-    accentColor: '#FF6F00',
-    emoji: '🌟',
-    role: '360° Player',
-  },
-  {
-    id: 'hardik',
-    name: 'Hardik',
-    number: '33',
-    bgColor: '#004D40',    // GT teal
-    accentColor: '#FFB300',
-    emoji: '💎',
-    role: 'All-Rounder',
-  },
+  { id: 'rohit', name: 'Rohit', role: 'Hitman', image: AVATAR_IMAGES.rohit },
+  { id: 'kohli', name: 'Kohli', role: 'King', image: AVATAR_IMAGES.kohli },
+  { id: 'dhoni', name: 'Dhoni', role: 'Captain', image: AVATAR_IMAGES.dhoni },
+  { id: 'pant', name: 'Pant', role: 'Rishabh', image: AVATAR_IMAGES.pant },
+  { id: 'bumrah', name: 'Bumrah', role: 'Boom', image: AVATAR_IMAGES.bumrah },
+  { id: 'jadeja', name: 'Jadeja', role: 'Sir', image: AVATAR_IMAGES.jadeja },
+  { id: 'surya', name: 'Surya', role: 'Mr. 360', image: AVATAR_IMAGES.surya },
+  { id: 'hardik', name: 'Hardik', role: 'HP', image: AVATAR_IMAGES.hardik },
 ];
 
 export const AVATAR_MAP: Record<AvatarId, AvatarOption> = Object.fromEntries(

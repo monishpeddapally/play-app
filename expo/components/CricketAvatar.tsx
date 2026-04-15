@@ -1,11 +1,9 @@
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, Image, StyleSheet } from 'react-native';
 import { AvatarId } from '@/types';
 import { getAvatar } from '@/constants/avatars';
 
 const DARK = {
   green: '#00D084',
-  card: '#1A2028',
-  secondaryText: '#8E8E93',
 };
 
 interface Props {
@@ -18,7 +16,7 @@ export default function CricketAvatar({ avatarId, fallbackName, size = 40 }: Pro
   const avatar = getAvatar(avatarId);
 
   if (!avatar) {
-    // Fallback: initial circle (old behavior)
+    // Fallback: initial circle
     return (
       <View style={[styles.fallback, { width: size, height: size, borderRadius: size / 2 }]}>
         <Text style={[styles.fallbackText, { fontSize: size * 0.42 }]}>
@@ -28,60 +26,20 @@ export default function CricketAvatar({ avatarId, fallbackName, size = 40 }: Pro
     );
   }
 
-  const numberSize = size * 0.36;
-  const emojiSize = size * 0.28;
-  const nameSize = size >= 60 ? 10 : 0; // only show name on larger sizes
-
   return (
-    <View
-      style={[
-        styles.container,
-        {
-          width: size,
-          height: size,
-          borderRadius: size / 2,
-          backgroundColor: avatar.bgColor,
-        },
-      ]}
-    >
-      {/* Jersey number */}
-      <Text
-        style={[
-          styles.number,
-          {
-            fontSize: numberSize,
-            color: avatar.accentColor,
-          },
-        ]}
-      >
-        {avatar.number}
-      </Text>
-
-      {/* Action emoji in corner */}
-      <View style={[styles.emojiBadge, { bottom: -1, right: -1, width: size * 0.38, height: size * 0.38, borderRadius: size * 0.19 }]}>
-        <Text style={{ fontSize: emojiSize }}>{avatar.emoji}</Text>
-      </View>
+    <View style={[styles.container, { width: size, height: size, borderRadius: size / 2 }]}>
+      <Image
+        source={avatar.image}
+        style={{ width: size, height: size, borderRadius: size / 2 }}
+        resizeMode="cover"
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    justifyContent: 'center',
-    alignItems: 'center',
-    overflow: 'visible',
-  },
-  number: {
-    fontWeight: '900',
-    letterSpacing: -1,
-  },
-  emojiBadge: {
-    position: 'absolute',
-    backgroundColor: '#0F1419',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 2,
-    borderColor: '#0F1419',
+    overflow: 'hidden',
   },
   fallback: {
     backgroundColor: DARK.green,

@@ -1,7 +1,6 @@
-import { Modal, View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
+import { Modal, View, Text, TouchableOpacity, Image, StyleSheet, ScrollView } from 'react-native';
 import { AvatarId } from '@/types';
-import { AVATARS, AvatarOption } from '@/constants/avatars';
-import CricketAvatar from './CricketAvatar';
+import { AVATARS } from '@/constants/avatars';
 
 const DARK = {
   bg: '#0F1419',
@@ -31,26 +30,34 @@ export default function AvatarPicker({ visible, currentAvatar, onSelect, onClose
           <Text style={styles.subtitle}>Pick your cricket legend</Text>
 
           <ScrollView contentContainerStyle={styles.grid} showsVerticalScrollIndicator={false}>
-            {AVATARS.map((avatar) => (
-              <TouchableOpacity
-                key={avatar.id}
-                style={[
-                  styles.avatarCard,
-                  currentAvatar === avatar.id && styles.avatarCardSelected,
-                ]}
-                activeOpacity={0.7}
-                onPress={() => onSelect(avatar.id)}
-              >
-                <CricketAvatar avatarId={avatar.id} size={56} />
-                <Text style={styles.avatarName}>{avatar.name}</Text>
-                <Text style={styles.avatarRole}>{avatar.role}</Text>
-                {currentAvatar === avatar.id && (
-                  <View style={styles.checkBadge}>
-                    <Text style={styles.checkText}>✓</Text>
+            {AVATARS.map((avatar) => {
+              const isSelected = currentAvatar === avatar.id;
+              return (
+                <TouchableOpacity
+                  key={avatar.id}
+                  style={[styles.avatarCard, isSelected && styles.avatarCardSelected]}
+                  activeOpacity={0.7}
+                  onPress={() => onSelect(avatar.id)}
+                >
+                  <View style={[styles.imageWrapper, isSelected && styles.imageWrapperSelected]}>
+                    <Image
+                      source={avatar.image}
+                      style={styles.avatarImage}
+                      resizeMode="cover"
+                    />
                   </View>
-                )}
-              </TouchableOpacity>
-            ))}
+                  <Text style={[styles.avatarName, isSelected && styles.avatarNameSelected]}>
+                    {avatar.name}
+                  </Text>
+                  <Text style={styles.avatarRole}>{avatar.role}</Text>
+                  {isSelected && (
+                    <View style={styles.checkBadge}>
+                      <Text style={styles.checkText}>✓</Text>
+                    </View>
+                  )}
+                </TouchableOpacity>
+              );
+            })}
           </ScrollView>
 
           <TouchableOpacity style={styles.closeButton} onPress={onClose}>
@@ -72,7 +79,7 @@ const styles = StyleSheet.create({
     backgroundColor: DARK.bg,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingBottom: 40,
     maxHeight: '80%',
   },
@@ -109,7 +116,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: DARK.card,
     borderRadius: 16,
-    paddingVertical: 14,
+    paddingTop: 10,
+    paddingBottom: 10,
     paddingHorizontal: 4,
     marginBottom: 12,
     borderWidth: 2,
@@ -119,11 +127,29 @@ const styles = StyleSheet.create({
     borderColor: DARK.green,
     backgroundColor: DARK.green + '12',
   },
+  imageWrapper: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    overflow: 'hidden',
+    borderWidth: 2,
+    borderColor: DARK.cardBorder,
+  },
+  imageWrapperSelected: {
+    borderColor: DARK.green,
+  },
+  avatarImage: {
+    width: '100%',
+    height: '100%',
+  },
   avatarName: {
     fontSize: 12,
     fontWeight: '700',
     color: DARK.text,
     marginTop: 8,
+  },
+  avatarNameSelected: {
+    color: DARK.green,
   },
   avatarRole: {
     fontSize: 9,
