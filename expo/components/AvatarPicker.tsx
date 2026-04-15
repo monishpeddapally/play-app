@@ -1,4 +1,5 @@
-import { Modal, View, Text, TouchableOpacity, Image, StyleSheet, ScrollView } from 'react-native';
+import { useRef } from 'react';
+import { Modal, View, Text, TouchableOpacity, TouchableWithoutFeedback, Image, StyleSheet, ScrollView, Animated, PanResponder, Dimensions } from 'react-native';
 import { AvatarId } from '@/types';
 import { AVATARS } from '@/constants/avatars';
 
@@ -11,6 +12,9 @@ const DARK = {
   green: '#00D084',
 };
 
+const SCREEN_HEIGHT = Dimensions.get('window').height;
+const DISMISS_THRESHOLD = 100;
+
 interface Props {
   visible: boolean;
   currentAvatar?: AvatarId | null;
@@ -19,10 +23,48 @@ interface Props {
 }
 
 export default function AvatarPicker({ visible, currentAvatar, onSelect, onClose }: Props) {
+  const translateY = useRef(new Animated.Value(0)).current;
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => false,
+      onMoveShouldSetPanResponder: (_, g) => g.dy > 8,
+      onPanResponderMove: (_, g) => {
+        if (g.dy > 0) translateY.setValue(g.dy);
+      },
+      onPanResponderRelease: (_, g) => {
+        if (g.dy > DISMISS_THRESHOLD || g.vy > 0.5) {
+          Animated.timing(translateY, {
+            toValue: SCREEN_HEIGHT,
+            duration: 250,
+            useNativeDriver: true,
+          }).start(() => {
+            onClose();
+            translateY.setValue(0);
+          });
+        } else {
+          Animated.spring(translateY, {
+            toValue: 0,
+            useNativeDriver: true,
+            bounciness: 8,
+          }).start();
+        }
+      },
+    })
+  ).current;
+
   return (
-    <Modal visible={visible} transparent animationType="slide">
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.overlay}>
-        <View style={styles.sheet}>
+        {/* Tap overlay to dismiss */}
+        <TouchableWithoutFeedback onPress={onClose}>
+          <View style={styles.overlayTouch} />
+        </TouchableWithoutFeedback>
+
+        <Animated.View
+          style={[styles.sheet, { transform: [{ translateY }] }]}
+          {...panResponder.panHandlers}
+        >
           {/* Handle */}
           <View style={styles.handle} />
 
@@ -59,7 +101,7 @@ export default function AvatarPicker({ visible, currentAvatar, onSelect, onClose
           <TouchableOpacity style={styles.closeButton} onPress={onClose}>
             <Text style={styles.closeText}>Done</Text>
           </TouchableOpacity>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );
@@ -70,6 +112,9 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.6)',
     justifyContent: 'flex-end',
+  },
+  overlayTouch: {
+    flex: 1,
   },
   sheet: {
     backgroundColor: DARK.bg,
