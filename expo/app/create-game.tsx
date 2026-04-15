@@ -670,6 +670,7 @@ const styles = StyleSheet.create({
   input: {
     backgroundColor: DARK.card, borderRadius: 14, padding: 14,
     fontSize: 15, fontWeight: '500', color: DARK.text, borderWidth: 1, borderColor: DARK.cardBorder,
+    letterSpacing: 0,
   },
   textArea: { minHeight: 72, textAlignVertical: 'top' },
   suggestionsContainer: {

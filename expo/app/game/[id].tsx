@@ -923,6 +923,7 @@ const styles = StyleSheet.create({
     color: DARK.text,
     minHeight: 60,
     textAlignVertical: 'top',
+    letterSpacing: 0,
     marginBottom: 12,
   },
   requestInputActions: {

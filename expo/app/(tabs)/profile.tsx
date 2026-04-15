@@ -406,6 +406,7 @@ const styles = StyleSheet.create({
     color: DARK.text,
     borderWidth: 1,
     borderColor: DARK.cardBorder,
+    letterSpacing: 0,
   },
   editActions: {
     flexDirection: 'row',
