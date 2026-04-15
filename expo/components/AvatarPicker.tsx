@@ -1,5 +1,6 @@
-import { useRef } from 'react';
-import { Modal, View, Text, TouchableOpacity, TouchableWithoutFeedback, Image, StyleSheet, Animated, PanResponder, Dimensions } from 'react-native';
+import { useRef, useEffect } from 'react';
+import { View, Text, TouchableOpacity, Image, StyleSheet, Animated, Dimensions, BackHandler } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { AvatarId } from '@/types';
 import { AVATARS } from '@/constants/avatars';
 
@@ -23,49 +24,74 @@ interface Props {
 }
 
 export default function AvatarPicker({ visible, currentAvatar, onSelect, onClose }: Props) {
-  const translateY = useRef(new Animated.Value(0)).current;
+  const translateY = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
+  const offset = useRef(0);
 
-  const panResponder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => false,
-      onMoveShouldSetPanResponder: (_, g) => g.dy > 10 && Math.abs(g.dy) > Math.abs(g.dx),
-      onMoveShouldSetPanResponderCapture: (_, g) => g.dy > 15 && Math.abs(g.dy) > Math.abs(g.dx),
-      onPanResponderMove: (_, g) => {
-        if (g.dy > 0) translateY.setValue(g.dy);
-      },
-      onPanResponderRelease: (_, g) => {
-        if (g.dy > DISMISS_THRESHOLD || g.vy > 0.5) {
-          Animated.timing(translateY, {
-            toValue: SCREEN_HEIGHT,
-            duration: 250,
-            useNativeDriver: true,
-          }).start(() => {
-            onClose();
-            translateY.setValue(0);
-          });
-        } else {
-          Animated.spring(translateY, {
-            toValue: 0,
-            useNativeDriver: true,
-            bounciness: 8,
-          }).start();
-        }
-      },
+  useEffect(() => {
+    if (visible) {
+      Animated.spring(translateY, {
+        toValue: 0,
+        useNativeDriver: true,
+        bounciness: 4,
+      }).start();
+    } else {
+      translateY.setValue(SCREEN_HEIGHT);
+    }
+  }, [visible]);
+
+  // Android back button
+  useEffect(() => {
+    if (!visible) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      dismiss();
+      return true;
+    });
+    return () => sub.remove();
+  }, [visible]);
+
+  const dismiss = () => {
+    Animated.timing(translateY, {
+      toValue: SCREEN_HEIGHT,
+      duration: 250,
+      useNativeDriver: true,
+    }).start(() => {
+      onClose();
+    });
+  };
+
+  const pan = Gesture.Pan()
+    .onUpdate((e) => {
+      if (e.translationY > 0) {
+        translateY.setValue(e.translationY);
+      }
     })
-  ).current;
+    .onEnd((e) => {
+      if (e.translationY > DISMISS_THRESHOLD || e.velocityY > 500) {
+        Animated.timing(translateY, {
+          toValue: SCREEN_HEIGHT,
+          duration: 250,
+          useNativeDriver: true,
+        }).start(() => {
+          onClose();
+        });
+      } else {
+        Animated.spring(translateY, {
+          toValue: 0,
+          useNativeDriver: true,
+          bounciness: 8,
+        }).start();
+      }
+    });
+
+  if (!visible) return null;
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        {/* Tap overlay to dismiss */}
-        <TouchableWithoutFeedback onPress={onClose}>
-          <View style={styles.overlayTouch} />
-        </TouchableWithoutFeedback>
+    <View style={styles.fullScreen}>
+      {/* Overlay — tap to dismiss */}
+      <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={dismiss} />
 
-        <Animated.View
-          style={[styles.sheet, { transform: [{ translateY }] }]}
-          {...panResponder.panHandlers}
-        >
+      <GestureDetector gesture={pan}>
+        <Animated.View style={[styles.sheet, { transform: [{ translateY }] }]}>
           <View style={styles.handle} />
           <Text style={styles.title}>Choose Your Avatar</Text>
           <Text style={styles.subtitle}>Pick your cricket legend</Text>
@@ -97,31 +123,35 @@ export default function AvatarPicker({ visible, currentAvatar, onSelect, onClose
             })}
           </View>
 
-          <TouchableOpacity style={styles.closeButton} onPress={onClose}>
+          <TouchableOpacity style={styles.closeButton} onPress={dismiss}>
             <Text style={styles.closeText}>Done</Text>
           </TouchableOpacity>
         </Animated.View>
-      </View>
-    </Modal>
+      </GestureDetector>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    justifyContent: 'flex-end',
+  fullScreen: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 999,
+    elevation: 999,
   },
-  overlayTouch: {
-    flex: 1,
+  overlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.6)',
   },
   sheet: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
     backgroundColor: DARK.bg,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingHorizontal: 16,
     paddingBottom: 40,
-    maxHeight: '80%',
   },
   handle: {
     width: 36,
