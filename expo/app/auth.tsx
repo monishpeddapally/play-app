@@ -8,6 +8,9 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
+  ScrollView,
+  Keyboard,
+  TouchableWithoutFeedback,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -98,6 +101,8 @@ export default function AuthScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.keyboardView}
       >
+        <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
+        <View style={{ flex: 1 }}>
         <View style={styles.header}>
           <TouchableOpacity
             style={styles.closeButton}
@@ -110,7 +115,12 @@ export default function AuthScreen() {
           </TouchableOpacity>
         </View>
 
-        <View style={styles.content}>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          bounces={false}
+        >
           <View style={styles.iconContainer}>
             <Smartphone color={DARK.green} size={48} />
           </View>
@@ -218,7 +228,9 @@ export default function AuthScreen() {
               </>
             )}
           </View>
+        </ScrollView>
         </View>
+        </TouchableWithoutFeedback>
       </KeyboardAvoidingView>
       <AlertComponent />
     </SafeAreaView>
@@ -247,9 +259,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   content: {
-    flex: 1,
+    flexGrow: 1,
     paddingHorizontal: 20,
     paddingTop: 20,
+    paddingBottom: 40,
   },
   iconContainer: {
     width: 96,
