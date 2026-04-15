@@ -129,10 +129,16 @@ export default function HomeScreen() {
               }}
             >
               <Text style={[styles.filterText, dateFilter === f && styles.filterTextActive]}>
-                {f === 'all' ? 'All Games' : f.charAt(0).toUpperCase() + f.slice(1)}
+                {f === 'all' ? 'All' : f === 'weekend' ? 'This Weekend' : f.charAt(0).toUpperCase() + f.slice(1)}
               </Text>
             </TouchableOpacity>
           ))}
+        </View>
+
+        {/* Open Games Header */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Open Games</Text>
+          {!isLoading && <Text style={styles.sectionCount}>{filteredGames.length} games</Text>}
         </View>
 
         {/* Games List */}
@@ -266,6 +272,23 @@ const styles = StyleSheet.create({
   },
   filterTextActive: {
     color: DARK.green,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    marginBottom: 10,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: DARK.text,
+  },
+  sectionCount: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: DARK.secondaryText,
   },
   scrollContent: {
     paddingHorizontal: 20,
