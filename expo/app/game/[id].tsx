@@ -19,6 +19,7 @@ import { formatLabel, SKILL_COLORS as SKILL_COLORS_MAP, BALL_LABELS, displayLabe
 import { useGames } from '@/providers/GamesProvider';
 import { useUser } from '@/providers/UserProvider';
 import { useCustomAlert } from '@/components/CustomAlert';
+import CricketAvatar from '@/components/CricketAvatar';
 import { supabase } from '@/lib/supabase-client';
 import { Game, GameRequest } from '@/types';
 
@@ -63,7 +64,7 @@ export default function GameDetailScreen() {
       // Fetch game with creator name
       const { data: gameData, error: gameError } = await supabase
         .from('games')
-        .select('*, creator:users!games_creator_id_fkey(name)')
+        .select('*, creator:users!games_creator_id_fkey(name, avatar_id)')
         .eq('id', id)
         .single();
 
@@ -78,7 +79,7 @@ export default function GameDetailScreen() {
       // Fetch participants with user info
       const { data: parts, error: partsError } = await supabase
         .from('game_participants')
-        .select('*, user:users(name, primary_role, batting_position, bowling_type)')
+        .select('*, user:users(name, avatar_id, primary_role, batting_position, bowling_type)')
         .eq('game_id', id);
 
       if (!partsError && parts) {
@@ -89,7 +90,7 @@ export default function GameDetailScreen() {
       if (user?.id && gameData.creator_id === user.id) {
         const { data: reqs, error: reqsError } = await supabase
           .from('game_requests')
-          .select('*, user:users(name, primary_role, batting_position, bowling_type, reliability_score, games_played)')
+          .select('*, user:users(name, avatar_id, primary_role, batting_position, bowling_type, reliability_score, games_played)')
           .eq('game_id', id)
           .order('created_at', { ascending: false });
 
@@ -243,6 +244,9 @@ export default function GameDetailScreen() {
   const skillColor = SKILL_COLORS[game.skill_level] || DARK.secondaryText;
   const pendingRequests = requests.filter(r => r.status === 'pending');
 
+  // Determine if the game is in the past (completed or date has passed)
+  const isPastGame = game.status === 'completed' || game.date < toLocalDateString(new Date());
+
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       {/* Header */}
@@ -274,6 +278,11 @@ export default function GameDetailScreen() {
           {game.status === 'cancelled' && (
             <View style={styles.cancelledBanner}>
               <Text style={styles.cancelledText}>This match has been cancelled</Text>
+            </View>
+          )}
+          {isPastGame && game.status !== 'cancelled' && (
+            <View style={styles.completedBanner}>
+              <Text style={styles.completedText}>Match Completed</Text>
             </View>
           )}
 
@@ -349,9 +358,11 @@ export default function GameDetailScreen() {
               )}
             </View>
 
-            {game.equipment_provided && (
+            {game.equipment_provided && game.equipment_provided.length > 0 && (
               <View style={styles.equipmentBadge}>
-                <Text style={styles.equipmentText}>🏏 Equipment provided by host</Text>
+                <Text style={styles.equipmentText}>
+                  🏏 Host sharing: {game.equipment_provided.join(', ')}
+                </Text>
               </View>
             )}
           </View>
@@ -384,11 +395,7 @@ export default function GameDetailScreen() {
               {showRequests && requests.map((req) => (
                 <View key={req.id} style={styles.requestRow}>
                   <View style={styles.requestInfo}>
-                    <View style={styles.requestAvatar}>
-                      <Text style={styles.requestAvatarText}>
-                        {((req as any).user?.name || 'P').charAt(0).toUpperCase()}
-                      </Text>
-                    </View>
+                    <CricketAvatar avatarId={(req as any).user?.avatar_id} fallbackName={(req as any).user?.name} size={40} />
                     <View style={{ flex: 1 }}>
                       <Text style={styles.requestName}>{(req as any).user?.name || 'Player'}</Text>
                       <Text style={styles.requestDetail}>
@@ -440,11 +447,7 @@ export default function GameDetailScreen() {
             ) : (
               participants.map((p: any, index: number) => (
                 <View key={p.id || index} style={styles.playerRow}>
-                  <View style={styles.playerAvatar}>
-                    <Text style={styles.playerInitial}>
-                      {(p.user?.name || 'P').charAt(0).toUpperCase()}
-                    </Text>
-                  </View>
+                  <CricketAvatar avatarId={p.user?.avatar_id} fallbackName={p.user?.name} size={36} />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.playerName}>{p.user?.name || 'Player'}</Text>
                     <Text style={styles.playerRole}>
@@ -502,7 +505,7 @@ export default function GameDetailScreen() {
       </ScrollView>
 
       {/* Bottom Action Bar */}
-      {game.status !== 'cancelled' && (
+      {game.status !== 'cancelled' && !isPastGame && (
         <View style={styles.bottomBar}>
           {isCreator ? (
             <TouchableOpacity style={styles.cancelButton} onPress={handleCancel}>
@@ -623,6 +626,18 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     textAlign: 'center',
   },
+  completedBanner: {
+    backgroundColor: DARK.green + '20',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 16,
+  },
+  completedText: {
+    color: DARK.green,
+    fontSize: 14,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
   infoCard: {
     backgroundColor: DARK.card,
     borderRadius: 16,
@@ -714,19 +729,7 @@ const styles = StyleSheet.create({
     gap: 12,
     marginBottom: 10,
   },
-  requestAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: DARK.green + '30',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  requestAvatarText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: DARK.green,
-  },
+
   requestName: {
     fontSize: 15,
     fontWeight: '600',
@@ -788,19 +791,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     gap: 12,
   },
-  playerAvatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: DARK.green + '30',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  playerInitial: {
-    color: DARK.green,
-    fontSize: 15,
-    fontWeight: '700',
-  },
+
   playerName: {
     fontSize: 15,
     fontWeight: '600',
