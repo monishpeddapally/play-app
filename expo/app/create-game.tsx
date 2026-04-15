@@ -96,6 +96,15 @@ const SKILL_COLORS: Record<string, string> = {
   advanced: '#FF453A',
 };
 
+const EQUIPMENT_OPTIONS: { name: string; emoji: string }[] = [
+  { name: 'Bats', emoji: '🏏' },
+  { name: 'Pads', emoji: '🦵' },
+  { name: 'Gloves', emoji: '🧤' },
+  { name: 'Helmet', emoji: '⛑️' },
+  { name: 'Stumps', emoji: '🪵' },
+  { name: 'Balls', emoji: '🟢' },
+];
+
 const HOURS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
 const MINUTES = ['00', '30'];
 const MERIDIEMS = ['AM', 'PM'];
@@ -210,6 +219,14 @@ export default function CreateGameScreen() {
   const [skillLevel, setSkillLevel] = useState<'beginner' | 'intermediate' | 'advanced'>('intermediate');
   const [description, setDescription] = useState('');
   const [equipmentAvailable, setEquipmentAvailable] = useState(false);
+  const [selectedEquipment, setSelectedEquipment] = useState<string[]>([]);
+
+  const toggleEquipment = (name: string) => {
+    setSelectedEquipment((prev) =>
+      prev.includes(name) ? prev.filter((e) => e !== name) : [...prev, name]
+    );
+    safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
+  };
 
   const dateOptions = generateDateOptions();
 
@@ -248,7 +265,7 @@ export default function CreateGameScreen() {
         spots_total: openSlots + 1, // +1 for host
         skill_level: skillLevel,
         description: description || null,
-        equipment_provided: equipmentAvailable ? ['Bats', 'Pads', 'Gloves'] : undefined,
+        equipment_provided: equipmentAvailable && selectedEquipment.length > 0 ? selectedEquipment : undefined,
         equipment_required: !equipmentAvailable,
       });
 
@@ -451,18 +468,39 @@ export default function CreateGameScreen() {
             ))}
           </View>
 
-          {/* Equipment Toggle */}
+          {/* Equipment Toggle + Selection */}
           <Text style={styles.sectionLabel}>Equipment</Text>
           <View style={styles.toggleRow}>
             <Text style={styles.toggleLabel}>Equipment available to share</Text>
             <Switch
               value={equipmentAvailable}
-              onValueChange={setEquipmentAvailable}
+              onValueChange={(val) => {
+                setEquipmentAvailable(val);
+                if (!val) setSelectedEquipment([]);
+              }}
               trackColor={{ false: DARK.cardBorder, true: DARK.green + '60' }}
               thumbColor={equipmentAvailable ? DARK.green : '#666'}
               ios_backgroundColor={DARK.cardBorder}
             />
           </View>
+          {equipmentAvailable && (
+            <View style={styles.equipmentGrid}>
+              {EQUIPMENT_OPTIONS.map((eq) => {
+                const isSelected = selectedEquipment.includes(eq.name);
+                return (
+                  <TouchableOpacity
+                    key={eq.name}
+                    style={[styles.equipmentChip, isSelected && styles.equipmentChipActive]}
+                    onPress={() => toggleEquipment(eq.name)}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.equipmentEmoji}>{eq.emoji}</Text>
+                    <Text style={[styles.equipmentText, isSelected && styles.equipmentTextActive]}>{eq.name}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
 
           {/* Notes */}
           <Text style={styles.sectionLabel}>Notes <Text style={styles.optionalTag}>optional</Text></Text>
@@ -622,6 +660,20 @@ const styles = StyleSheet.create({
     backgroundColor: DARK.card, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: DARK.cardBorder,
   },
   toggleLabel: { fontSize: 15, fontWeight: '500', color: DARK.text },
+  equipmentGrid: {
+    flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10,
+  },
+  equipmentChip: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10,
+    backgroundColor: DARK.card, borderWidth: 1.5, borderColor: DARK.cardBorder,
+  },
+  equipmentChipActive: {
+    backgroundColor: DARK.green + '18', borderColor: DARK.green,
+  },
+  equipmentEmoji: { fontSize: 16 },
+  equipmentText: { fontSize: 13, fontWeight: '600', color: DARK.secondaryText },
+  equipmentTextActive: { color: DARK.green },
   ctaContainer: {
     position: 'absolute', bottom: 0, left: 0, right: 0,
     paddingHorizontal: 20, paddingBottom: Platform.OS === 'ios' ? 30 : 20, paddingTop: 12,
