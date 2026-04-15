@@ -137,44 +137,58 @@ export const [GamesProvider, useGames] = createContextHook(() => {
     }) => {
       if (!user?.id) throw new Error('Must be signed in to create a game');
 
+      console.log('[createGame] Starting insert for user:', user.id);
+      const insertPayload = {
+        creator_id: user.id,
+        venue_id: input.venue_id || null,
+        venue_name: input.venue_name || null,
+        venue_address: input.venue_address || null,
+        sport: input.sport || 'Cricket',
+        format: input.format || null,
+        custom_overs: input.custom_overs || null,
+        players_per_side: input.players_per_side || null,
+        ball_type: input.ball_type || null,
+        date: input.date,
+        start_time: input.start_time,
+        end_time: input.end_time,
+        max_players: input.max_players,
+        spots_total: input.spots_total || input.max_players,
+        current_players: 1,
+        spots_filled: 1,
+        skill_level: input.skill_level,
+        price_per_player: input.price_per_player ?? null,
+        description: input.description ?? null,
+        notes: input.notes ?? null,
+        equipment_provided: input.equipment_provided || null,
+        equipment_required: input.equipment_required ?? false,
+        status: 'open',
+      };
+      console.log('[createGame] Insert payload:', JSON.stringify(insertPayload));
+
       const { data: game, error } = await supabase
         .from('games')
-        .insert({
-          creator_id: user.id,
-          venue_id: input.venue_id || null,
-          venue_name: input.venue_name || null,
-          venue_address: input.venue_address || null,
-          sport: input.sport || 'Cricket',
-          format: input.format || null,
-          custom_overs: input.custom_overs || null,
-          players_per_side: input.players_per_side || null,
-          ball_type: input.ball_type || null,
-          date: input.date,
-          start_time: input.start_time,
-          end_time: input.end_time,
-          max_players: input.max_players,
-          spots_total: input.spots_total || input.max_players,
-          current_players: 1,
-          spots_filled: 1,
-          skill_level: input.skill_level,
-          price_per_player: input.price_per_player ?? null,
-          description: input.description ?? null,
-          notes: input.notes ?? null,
-          equipment_provided: input.equipment_provided || null,
-          equipment_required: input.equipment_required ?? false,
-          status: 'open',
-        })
+        .insert(insertPayload)
         .select()
         .single();
 
-      if (error) throw error;
+      if (error) {
+        console.error('[createGame] Insert error:', JSON.stringify(error));
+        throw error;
+      }
+      console.log('[createGame] Game created:', game.id);
 
       // Auto-join creator as participant
-      await supabase.from('game_participants').insert({
+      const { error: participantError } = await supabase.from('game_participants').insert({
         game_id: game.id,
         user_id: user.id,
         status: 'joined',
       });
+      if (participantError) {
+        console.error('[createGame] Participant insert error:', JSON.stringify(participantError));
+        // Don't throw here — the game was created successfully
+      } else {
+        console.log('[createGame] Creator auto-joined as participant');
+      }
 
       return game;
     },

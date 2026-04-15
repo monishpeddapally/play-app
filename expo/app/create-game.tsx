@@ -292,14 +292,18 @@ export default function CreateGameScreen() {
     safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
   };
 
+  const [isCreating, setIsCreating] = useState(false);
+
   const handleCreate = async () => {
     if (!venueName.trim()) {
       showAlert('Venue Required', 'Please enter a venue name');
       return;
     }
+    if (isCreating) return;
+    setIsCreating(true);
     try {
       const totalPlayers = playersPerSide * 2;
-      await createGame.mutateAsync({
+      const payload = {
         venue_name: venueName.trim(),
         venue_address: venueAddress.trim() || undefined,
         sport: 'Cricket',
@@ -316,14 +320,28 @@ export default function CreateGameScreen() {
         description: description || null,
         equipment_provided: equipmentAvailable && selectedEquipment.length > 0 ? selectedEquipment : undefined,
         equipment_required: !equipmentAvailable,
-      });
+      };
+      console.log('[CreateGame] Submitting:', JSON.stringify(payload));
+      const result = await createGame.mutateAsync(payload);
+      console.log('[CreateGame] Success! Game ID:', result?.id);
 
-      safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
-      showAlert('Game Created!', 'Players can now request to join your game.', [
-        { text: 'OK', onPress: () => router.back() },
+      try {
+        safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
+      } catch (_) { /* ignore haptics failures */ }
+
+      setIsCreating(false);
+      showAlert('Game Created', 'Players can now request to join your match.', [
+        {
+          text: 'View Matches',
+          onPress: () => {
+            router.back();
+          },
+        },
       ]);
     } catch (error: any) {
-      showAlert('Error', error.message || 'Failed to create game');
+      console.error('[CreateGame] Error:', error);
+      setIsCreating(false);
+      showAlert('Error', error?.message || 'Failed to create game. Please try again.');
     }
   };
 
@@ -571,11 +589,11 @@ export default function CreateGameScreen() {
         {/* Sticky CTA */}
         <View style={styles.ctaContainer}>
           <TouchableOpacity
-            style={[styles.ctaButton, createGame.isPending && styles.ctaDisabled]}
+            style={[styles.ctaButton, (isCreating || createGame.isPending) && styles.ctaDisabled]}
             onPress={handleCreate}
-            disabled={createGame.isPending}
+            disabled={isCreating || createGame.isPending}
           >
-            {createGame.isPending ? (
+            {(isCreating || createGame.isPending) ? (
               <ActivityIndicator color="#FFFFFF" />
             ) : (
               <Text style={styles.ctaText}>Create Game</Text>
