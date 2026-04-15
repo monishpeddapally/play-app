@@ -52,7 +52,12 @@ const CRICKET_FORMATS: {
   { name: 'Custom', overs: null, players: 11, subtitle: 'Set your own rules', ballDefault: 'Tennis', emoji: '⚙️' },
 ];
 
-const BALL_TYPES: BallType[] = ['Leather', 'Tennis', 'Tape', 'Cork'];
+const BALL_TYPE_OPTIONS: { name: BallType; emoji: string }[] = [
+  { name: 'Leather', emoji: '🔴' },
+  { name: 'Tennis', emoji: '🟡' },
+  { name: 'Tape', emoji: '⚪' },
+  { name: 'Cork', emoji: '🟠' },
+];
 
 const SKILL_LEVELS: Array<'beginner' | 'intermediate' | 'advanced'> = [
   'beginner', 'intermediate', 'advanced',
@@ -272,13 +277,13 @@ export default function CreateGameScreen() {
           {/* Ball Type */}
           <Text style={styles.sectionLabel}>Ball Type</Text>
           <View style={styles.chipRow}>
-            {BALL_TYPES.map((b) => (
+            {BALL_TYPE_OPTIONS.map((b) => (
               <TouchableOpacity
-                key={b}
-                style={[styles.chip, ballType === b && styles.chipActive]}
-                onPress={() => { setBallType(b); safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light); }}
+                key={b.name}
+                style={[styles.chip, ballType === b.name && styles.chipActive]}
+                onPress={() => { setBallType(b.name); safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light); }}
               >
-                <Text style={[styles.chipText, ballType === b && styles.chipTextActive]}>{b}</Text>
+                <Text style={[styles.chipText, ballType === b.name && styles.chipTextActive]}>{b.emoji} {b.name}</Text>
               </TouchableOpacity>
             ))}
           </View>
