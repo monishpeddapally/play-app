@@ -10,6 +10,7 @@ export interface UserProfile {
   id: string;
   name: string;
   email: string;
+  phone?: string;
   role?: string;
   avatar_id?: string;
   stats: {
@@ -67,12 +68,13 @@ export const [UserProvider, useUser] = createContextHook(() => {
                 id: freshUser.id,
                 name: freshUser.name,
                 email: freshUser.email,
+                phone: freshUser.phone || userData.phone,
                 role: freshUser.role,
                 avatar_id: freshUser.avatar_id,
                 stats: freshUser.stats || { games: 0, hours: 0, level: 'Beginner' },
               };
               // Only update if there are actual changes (especially role)
-              if (userData.role !== freshUser.role || userData.name !== freshUser.name || userData.email !== freshUser.email || userData.avatar_id !== freshUser.avatar_id) {
+              if (userData.role !== freshUser.role || userData.name !== freshUser.name || userData.email !== freshUser.email || userData.avatar_id !== freshUser.avatar_id || userData.phone !== (freshUser.phone || userData.phone)) {
                 console.log('User data changed, updating local state. Old role:', userData.role, 'New role:', freshUser.role);
                 setUser(profile);
                 await AsyncStorage.setItem('user', JSON.stringify(profile));
@@ -272,6 +274,7 @@ export const [UserProvider, useUser] = createContextHook(() => {
         id: authUser.id,
         name: authUser.name,
         email: authUser.email,
+        phone: phoneNumber,
         role: authUser.role,
         stats: authUser.stats,
       };

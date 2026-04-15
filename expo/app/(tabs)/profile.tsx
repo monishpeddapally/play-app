@@ -17,6 +17,7 @@ import {
   HelpCircle,
   ChevronRight,
   LogOut,
+  Phone,
 } from 'lucide-react-native';
 import { safeHaptics, Haptics } from '@/lib/haptics';
 import { router, Href } from 'expo-router';
@@ -130,7 +131,12 @@ export default function ProfileScreen() {
                 textAlign="center"
                 autoFocus
               />
-              <Text style={styles.heroEmail}>{user?.email}</Text>
+              {user?.phone ? (
+                <View style={styles.phoneRow}>
+                  <Phone color={DARK.secondaryText} size={13} />
+                  <Text style={styles.heroPhone}>{user.phone}</Text>
+                </View>
+              ) : null}
               <View style={styles.editActions}>
                 <TouchableOpacity style={styles.cancelBtn} onPress={handleCancel}>
                   <X color={DARK.secondaryText} size={18} />
@@ -145,7 +151,12 @@ export default function ProfileScreen() {
           ) : (
             <TouchableOpacity onPress={() => setIsEditing(true)} activeOpacity={0.7}>
               <Text style={styles.heroName}>{user?.name || 'Player'}</Text>
-              <Text style={styles.heroEmail}>{user?.email}</Text>
+              {user?.phone ? (
+                <View style={styles.phoneRow}>
+                  <Phone color={DARK.secondaryText} size={13} />
+                  <Text style={styles.heroPhone}>{user.phone}</Text>
+                </View>
+              ) : null}
               {(user as any)?.primary_role && (
                 <View style={styles.roleBadge}>
                   <Text style={styles.roleBadgeText}>
@@ -357,11 +368,16 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 14,
   },
-  heroEmail: {
+  phoneRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    marginTop: 6,
+  },
+  heroPhone: {
     fontSize: 14,
     color: DARK.secondaryText,
-    textAlign: 'center',
-    marginTop: 4,
   },
   roleBadge: {
     alignSelf: 'center',
