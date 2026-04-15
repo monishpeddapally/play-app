@@ -1,6 +1,6 @@
-import { useRef, useEffect } from 'react';
-import { View, Text, TouchableOpacity, Image, StyleSheet, Animated, Dimensions, BackHandler } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { useRef, useCallback, useEffect } from 'react';
+import { View, Text, TouchableOpacity, Image, StyleSheet } from 'react-native';
+import BottomSheet, { BottomSheetBackdrop, BottomSheetView } from '@gorhom/bottom-sheet';
 import { AvatarId } from '@/types';
 import { AVATARS } from '@/constants/avatars';
 
@@ -13,9 +13,6 @@ const DARK = {
   green: '#00D084',
 };
 
-const SCREEN_HEIGHT = Dimensions.get('window').height;
-const DISMISS_THRESHOLD = 80;
-
 interface Props {
   visible: boolean;
   currentAvatar?: AvatarId | null;
@@ -24,143 +21,99 @@ interface Props {
 }
 
 export default function AvatarPicker({ visible, currentAvatar, onSelect, onClose }: Props) {
-  const translateY = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
-  const offset = useRef(0);
+  const bottomSheetRef = useRef<BottomSheet>(null);
 
   useEffect(() => {
     if (visible) {
-      Animated.spring(translateY, {
-        toValue: 0,
-        useNativeDriver: true,
-        bounciness: 4,
-      }).start();
+      bottomSheetRef.current?.expand();
     } else {
-      translateY.setValue(SCREEN_HEIGHT);
+      bottomSheetRef.current?.close();
     }
   }, [visible]);
 
-  // Android back button
-  useEffect(() => {
-    if (!visible) return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      dismiss();
-      return true;
-    });
-    return () => sub.remove();
-  }, [visible]);
+  const renderBackdrop = useCallback(
+    (props: any) => (
+      <BottomSheetBackdrop
+        {...props}
+        disappearsOnIndex={-1}
+        appearsOnIndex={0}
+        opacity={0.6}
+        pressBehavior="close"
+      />
+    ),
+    []
+  );
 
-  const dismiss = () => {
-    Animated.timing(translateY, {
-      toValue: SCREEN_HEIGHT,
-      duration: 250,
-      useNativeDriver: true,
-    }).start(() => {
+  const handleSheetChanges = useCallback((index: number) => {
+    if (index === -1) {
       onClose();
-    });
-  };
-
-  const pan = Gesture.Pan()
-    .onUpdate((e) => {
-      if (e.translationY > 0) {
-        translateY.setValue(e.translationY);
-      }
-    })
-    .onEnd((e) => {
-      if (e.translationY > DISMISS_THRESHOLD || e.velocityY > 500) {
-        Animated.timing(translateY, {
-          toValue: SCREEN_HEIGHT,
-          duration: 250,
-          useNativeDriver: true,
-        }).start(() => {
-          onClose();
-        });
-      } else {
-        Animated.spring(translateY, {
-          toValue: 0,
-          useNativeDriver: true,
-          bounciness: 8,
-        }).start();
-      }
-    });
-
-  if (!visible) return null;
+    }
+  }, [onClose]);
 
   return (
-    <View style={styles.fullScreen}>
-      {/* Overlay — tap to dismiss */}
-      <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={dismiss} />
+    <BottomSheet
+      ref={bottomSheetRef}
+      index={-1}
+      enablePanDownToClose
+      enableDynamicSizing
+      backdropComponent={renderBackdrop}
+      onChange={handleSheetChanges}
+      handleIndicatorStyle={styles.handleIndicator}
+      backgroundStyle={styles.sheetBackground}
+    >
+      <BottomSheetView style={styles.content}>
+        <Text style={styles.title}>Choose Your Avatar</Text>
+        <Text style={styles.subtitle}>Pick your cricket legend</Text>
 
-      <GestureDetector gesture={pan}>
-        <Animated.View style={[styles.sheet, { transform: [{ translateY }] }]}>
-          <View style={styles.handle} />
-          <Text style={styles.title}>Choose Your Avatar</Text>
-          <Text style={styles.subtitle}>Pick your cricket legend</Text>
-
-          <View style={styles.grid}>
-            {AVATARS.map((avatar) => {
-              const isSelected = currentAvatar === avatar.id;
-              return (
-                <TouchableOpacity
-                  key={avatar.id}
-                  style={[styles.avatarCard, isSelected && styles.avatarCardSelected]}
-                  activeOpacity={0.7}
-                  onPress={() => onSelect(avatar.id)}
-                >
-                  <View style={[styles.imageWrapper, isSelected && styles.imageWrapperSelected]}>
-                    <Image
-                      source={avatar.image}
-                      style={styles.avatarImage}
-                      resizeMode="cover"
-                    />
+        <View style={styles.grid}>
+          {AVATARS.map((avatar) => {
+            const isSelected = currentAvatar === avatar.id;
+            return (
+              <TouchableOpacity
+                key={avatar.id}
+                style={[styles.avatarCard, isSelected && styles.avatarCardSelected]}
+                activeOpacity={0.7}
+                onPress={() => onSelect(avatar.id)}
+              >
+                <View style={[styles.imageWrapper, isSelected && styles.imageWrapperSelected]}>
+                  <Image
+                    source={avatar.image}
+                    style={styles.avatarImage}
+                    resizeMode="cover"
+                  />
+                </View>
+                {isSelected && (
+                  <View style={styles.checkBadge}>
+                    <Text style={styles.checkText}>✓</Text>
                   </View>
-                  {isSelected && (
-                    <View style={styles.checkBadge}>
-                      <Text style={styles.checkText}>✓</Text>
-                    </View>
-                  )}
-                </TouchableOpacity>
-              );
-            })}
-          </View>
+                )}
+              </TouchableOpacity>
+            );
+          })}
+        </View>
 
-          <TouchableOpacity style={styles.closeButton} onPress={dismiss}>
-            <Text style={styles.closeText}>Done</Text>
-          </TouchableOpacity>
-        </Animated.View>
-      </GestureDetector>
-    </View>
+        <TouchableOpacity style={styles.closeButton} onPress={onClose}>
+          <Text style={styles.closeText}>Done</Text>
+        </TouchableOpacity>
+      </BottomSheetView>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  fullScreen: {
-    ...StyleSheet.absoluteFillObject,
-    zIndex: 999,
-    elevation: 999,
-  },
-  overlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-  },
-  sheet: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
+  sheetBackground: {
     backgroundColor: DARK.bg,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    paddingHorizontal: 16,
-    paddingBottom: 40,
   },
-  handle: {
+  handleIndicator: {
+    backgroundColor: DARK.cardBorder,
     width: 36,
     height: 4,
-    borderRadius: 2,
-    backgroundColor: DARK.cardBorder,
-    alignSelf: 'center',
-    marginTop: 12,
-    marginBottom: 16,
+  },
+  content: {
+    paddingHorizontal: 16,
+    paddingBottom: 40,
   },
   title: {
     fontSize: 22,
