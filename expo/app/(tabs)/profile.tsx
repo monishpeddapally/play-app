@@ -17,7 +17,6 @@ import {
   HelpCircle,
   ChevronRight,
   LogOut,
-  Phone,
 } from 'lucide-react-native';
 import { safeHaptics, Haptics } from '@/lib/haptics';
 import { router, Href } from 'expo-router';
@@ -49,6 +48,18 @@ export default function ProfileScreen() {
   const [isEditing, setIsEditing] = useState(false);
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
   const [name, setName] = useState(user?.name || '');
+
+  // Format phone for display: +14582727080 → (458) 272-7080
+  const formatPhone = (phone?: string) => {
+    if (!phone) return null;
+    let digits = phone.replace(/\D/g, '');
+    // Strip country code
+    if (digits.startsWith('1') && digits.length === 11) digits = digits.slice(1);
+    if (digits.length === 10) {
+      return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
+    }
+    return phone; // Fallback to raw
+  };
 
   const totalGames = (myCreatedGames?.length || 0) + (myJoinedGames?.length || 0);
   const gamesPlayed = (user as any)?.games_played || totalGames;
@@ -132,10 +143,7 @@ export default function ProfileScreen() {
                 autoFocus
               />
               {user?.phone ? (
-                <View style={styles.phoneRow}>
-                  <Phone color={DARK.secondaryText} size={13} />
-                  <Text style={styles.heroPhone}>{user.phone}</Text>
-                </View>
+                <Text style={styles.heroPhone}>{formatPhone(user.phone)}</Text>
               ) : null}
               <View style={styles.editActions}>
                 <TouchableOpacity style={styles.cancelBtn} onPress={handleCancel}>
@@ -152,10 +160,7 @@ export default function ProfileScreen() {
             <TouchableOpacity onPress={() => setIsEditing(true)} activeOpacity={0.7}>
               <Text style={styles.heroName}>{user?.name || 'Player'}</Text>
               {user?.phone ? (
-                <View style={styles.phoneRow}>
-                  <Phone color={DARK.secondaryText} size={13} />
-                  <Text style={styles.heroPhone}>{user.phone}</Text>
-                </View>
+                <Text style={styles.heroPhone}>{formatPhone(user.phone)}</Text>
               ) : null}
               {(user as any)?.primary_role && (
                 <View style={styles.roleBadge}>
@@ -368,16 +373,12 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 14,
   },
-  phoneRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-    marginTop: 6,
-  },
   heroPhone: {
-    fontSize: 14,
+    fontSize: 15,
     color: DARK.secondaryText,
+    textAlign: 'center',
+    marginTop: 6,
+    letterSpacing: 0.3,
   },
   roleBadge: {
     alignSelf: 'center',
