@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import {
   StyleSheet,
   Text,
@@ -11,6 +11,7 @@ import {
   ActivityIndicator,
   Switch,
   Keyboard,
+  Animated,
   NativeSyntheticEvent,
   NativeScrollEvent,
 } from 'react-native';
@@ -108,7 +109,9 @@ const EQUIPMENT_OPTIONS: { name: string; emoji: string }[] = [
 const HOURS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
 const MINUTES = ['00', '30'];
 const MERIDIEMS = ['AM', 'PM'];
-const WHEEL_ITEM_HEIGHT = 44;
+const WHEEL_ITEM_HEIGHT = 48;
+const VISIBLE_ITEMS = 5; // Apple shows 5 rows
+const WHEEL_HEIGHT = WHEEL_ITEM_HEIGHT * VISIBLE_ITEMS;
 
 const generateDateOptions = () => {
   const dates = [];
@@ -124,21 +127,26 @@ const generateDateOptions = () => {
   return dates;
 };
 
-// Scroll-wheel column component
-function WheelColumn({ items, selected, onSelect }: {
+// Apple-style scroll wheel column
+function WheelColumn({ items, selected, onSelect, width = 64 }: {
   items: string[];
   selected: string;
   onSelect: (value: string) => void;
+  width?: number;
 }) {
+  const scrollY = useRef(new Animated.Value(0)).current;
   const scrollRef = useRef<ScrollView>(null);
-  const selectedIndex = items.indexOf(selected);
+  const paddingRows = Math.floor(VISIBLE_ITEMS / 2); // rows above/below center
 
-  // Scroll to selected item on mount
-  const handleLayout = useCallback(() => {
-    if (selectedIndex >= 0 && scrollRef.current) {
-      scrollRef.current.scrollTo({ y: selectedIndex * WHEEL_ITEM_HEIGHT, animated: false });
+  // Scroll to selected on mount
+  useEffect(() => {
+    const idx = items.indexOf(selected);
+    if (idx >= 0) {
+      setTimeout(() => {
+        scrollRef.current?.scrollTo({ y: idx * WHEEL_ITEM_HEIGHT, animated: false });
+      }, 50);
     }
-  }, [selectedIndex]);
+  }, []);
 
   const handleScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const y = e.nativeEvent.contentOffset.y;
@@ -147,45 +155,74 @@ function WheelColumn({ items, selected, onSelect }: {
     if (items[clamped] !== selected) {
       onSelect(items[clamped]);
     }
-    // Snap to exact position
     scrollRef.current?.scrollTo({ y: clamped * WHEEL_ITEM_HEIGHT, animated: true });
   };
 
   return (
-    <View style={styles.wheelColumn}>
-      {/* Top/bottom fade overlays are achieved with the container mask */}
-      <ScrollView
+    <View style={[styles.wheelColumn, { width }]}>
+      <Animated.ScrollView
         ref={scrollRef}
         showsVerticalScrollIndicator={false}
         snapToInterval={WHEEL_ITEM_HEIGHT}
         decelerationRate="fast"
-        onLayout={handleLayout}
+        bounces={true}
+        onScroll={Animated.event(
+          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+          { useNativeDriver: true }
+        )}
+        scrollEventThrottle={16}
         onMomentumScrollEnd={handleScrollEnd}
+        onScrollEndDrag={(e: NativeSyntheticEvent<NativeScrollEvent>) => {
+          // Handle case where user lifts finger without momentum
+          if (e.nativeEvent.velocity?.y === 0) handleScrollEnd(e);
+        }}
         contentContainerStyle={{
-          paddingVertical: WHEEL_ITEM_HEIGHT, // 1 item padding top/bottom
+          paddingVertical: paddingRows * WHEEL_ITEM_HEIGHT,
         }}
       >
-        {items.map((item) => {
-          const isSelected = item === selected;
+        {items.map((item, index) => {
+          // Calculate distance from center for opacity/scale
+          const inputRange = [
+            (index - 2) * WHEEL_ITEM_HEIGHT,
+            (index - 1) * WHEEL_ITEM_HEIGHT,
+            index * WHEEL_ITEM_HEIGHT,
+            (index + 1) * WHEEL_ITEM_HEIGHT,
+            (index + 2) * WHEEL_ITEM_HEIGHT,
+          ];
+
+          const scale = scrollY.interpolate({
+            inputRange,
+            outputRange: [0.75, 0.88, 1.0, 0.88, 0.75],
+            extrapolate: 'clamp',
+          });
+
+          const opacity = scrollY.interpolate({
+            inputRange,
+            outputRange: [0.25, 0.45, 1.0, 0.45, 0.25],
+            extrapolate: 'clamp',
+          });
+
           return (
             <TouchableOpacity
               key={item}
-              style={styles.wheelItem}
+              activeOpacity={0.7}
               onPress={() => {
                 const idx = items.indexOf(item);
                 scrollRef.current?.scrollTo({ y: idx * WHEEL_ITEM_HEIGHT, animated: true });
                 onSelect(item);
               }}
-              activeOpacity={0.7}
             >
-              <Text style={[styles.wheelItemText, isSelected && styles.wheelItemTextActive]}>
-                {item}
-              </Text>
+              <Animated.View
+                style={[styles.wheelItem, { transform: [{ scale }], opacity }]}
+              >
+                <Text style={styles.wheelItemText}>{item}</Text>
+              </Animated.View>
             </TouchableOpacity>
           );
         })}
-      </ScrollView>
-      {/* Selection highlight bar */}
+      </Animated.ScrollView>
+
+      {/* Selection highlight — centered row */}
       <View style={styles.wheelHighlight} pointerEvents="none" />
     </View>
   );
@@ -626,13 +663,13 @@ const styles = StyleSheet.create({
   wheelContainer: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     backgroundColor: DARK.card, borderRadius: 16, borderWidth: 1, borderColor: DARK.cardBorder,
-    paddingHorizontal: 8, height: WHEEL_ITEM_HEIGHT * 3, // show 3 rows
+    paddingHorizontal: 12, height: WHEEL_HEIGHT,
     overflow: 'hidden',
   },
   wheelColumn: {
-    height: WHEEL_ITEM_HEIGHT * 3,
-    width: 60,
+    height: WHEEL_HEIGHT,
     position: 'relative',
+    overflow: 'hidden',
   },
   wheelItem: {
     height: WHEEL_ITEM_HEIGHT,
@@ -640,20 +677,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   wheelItemText: {
-    fontSize: 20, fontWeight: '600', color: DARK.secondaryText + '60',
-  },
-  wheelItemTextActive: {
-    fontSize: 22, fontWeight: '700', color: DARK.text,
+    fontSize: 21, fontWeight: '600', color: DARK.text,
   },
   wheelHighlight: {
-    position: 'absolute', top: WHEEL_ITEM_HEIGHT, left: 0, right: 0,
+    position: 'absolute',
+    top: Math.floor(VISIBLE_ITEMS / 2) * WHEEL_ITEM_HEIGHT,
+    left: 0, right: 0,
     height: WHEEL_ITEM_HEIGHT,
-    borderTopWidth: 1, borderBottomWidth: 1, borderColor: DARK.green + '40',
-    borderRadius: 8, backgroundColor: DARK.green + '08',
-    pointerEvents: 'none',
+    backgroundColor: DARK.green + '14',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: DARK.green + '30',
   },
   wheelColon: {
-    fontSize: 22, fontWeight: '700', color: DARK.text, marginHorizontal: 2,
+    fontSize: 24, fontWeight: '700', color: DARK.text, marginHorizontal: 4,
+    marginTop: -2,
   },
   toggleRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
