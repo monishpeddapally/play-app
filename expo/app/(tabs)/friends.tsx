@@ -27,9 +27,7 @@ export default function FriendsScreen() {
         <Text style={styles.comingText}>
           Add friends, build your cricket crew, and get notified when they host or join games.
         </Text>
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>In Development</Text>
-        </View>
+
       </View>
     </SafeAreaView>
   );
@@ -85,17 +83,5 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     marginBottom: 24,
   },
-  badge: {
-    backgroundColor: DARK.green + '20',
-    borderRadius: 20,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderWidth: 1,
-    borderColor: DARK.green + '40',
-  },
-  badgeText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: DARK.green,
-  },
+
 });
