@@ -46,10 +46,6 @@ export default function AvatarPicker({ visible, currentAvatar, onSelect, onClose
                       resizeMode="cover"
                     />
                   </View>
-                  <Text style={[styles.avatarName, isSelected && styles.avatarNameSelected]}>
-                    {avatar.name}
-                  </Text>
-                  <Text style={styles.avatarRole}>{avatar.role}</Text>
                   {isSelected && (
                     <View style={styles.checkBadge}>
                       <Text style={styles.checkText}>✓</Text>
@@ -116,9 +112,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: DARK.card,
     borderRadius: 16,
-    paddingTop: 10,
-    paddingBottom: 10,
-    paddingHorizontal: 4,
+    padding: 8,
     marginBottom: 12,
     borderWidth: 2,
     borderColor: DARK.cardBorder,
@@ -128,9 +122,9 @@ const styles = StyleSheet.create({
     backgroundColor: DARK.green + '12',
   },
   imageWrapper: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     overflow: 'hidden',
     borderWidth: 2,
     borderColor: DARK.cardBorder,
@@ -142,21 +136,7 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-  avatarName: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: DARK.text,
-    marginTop: 8,
-  },
-  avatarNameSelected: {
-    color: DARK.green,
-  },
-  avatarRole: {
-    fontSize: 9,
-    fontWeight: '500',
-    color: DARK.secondaryText,
-    marginTop: 2,
-  },
+
   checkBadge: {
     position: 'absolute',
     top: 6,
