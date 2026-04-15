@@ -17,6 +17,7 @@ import { useGames } from '@/providers/GamesProvider';
 import { useUser } from '@/providers/UserProvider';
 import { Game } from '@/types';
 import GameCard from '@/components/GameCard';
+import CricketAvatar from '@/components/CricketAvatar';
 import { useCustomAlert } from '@/components/CustomAlert';
 import { toLocalDateString } from '@/lib/date-utils';
 
@@ -92,12 +93,9 @@ export default function HomeScreen() {
             </View>
             {user && (
               <TouchableOpacity
-                style={styles.avatarCircle}
                 onPress={() => router.push('/(tabs)/profile' as Href)}
               >
-                <Text style={styles.avatarText}>
-                  {(user.name || 'U').charAt(0).toUpperCase()}
-                </Text>
+                <CricketAvatar avatarId={user.avatar_id} fallbackName={user.name} size={40} />
               </TouchableOpacity>
             )}
           </View>
@@ -217,19 +215,7 @@ const styles = StyleSheet.create({
     color: DARK.secondaryText,
     fontWeight: '500',
   },
-  avatarCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: DARK.green,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  avatarText: {
-    color: '#FFFFFF',
-    fontSize: 17,
-    fontWeight: '700',
-  },
+
   hostButton: {
     backgroundColor: DARK.green,
     flexDirection: 'row',

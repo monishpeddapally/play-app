@@ -11,6 +11,7 @@ export interface UserProfile {
   name: string;
   email: string;
   role?: string;
+  avatar_id?: string;
   stats: {
     games: number;
     hours: number;
@@ -67,10 +68,11 @@ export const [UserProvider, useUser] = createContextHook(() => {
                 name: freshUser.name,
                 email: freshUser.email,
                 role: freshUser.role,
+                avatar_id: freshUser.avatar_id,
                 stats: freshUser.stats || { games: 0, hours: 0, level: 'Beginner' },
               };
               // Only update if there are actual changes (especially role)
-              if (userData.role !== freshUser.role || userData.name !== freshUser.name || userData.email !== freshUser.email) {
+              if (userData.role !== freshUser.role || userData.name !== freshUser.name || userData.email !== freshUser.email || userData.avatar_id !== freshUser.avatar_id) {
                 console.log('User data changed, updating local state. Old role:', userData.role, 'New role:', freshUser.role);
                 setUser(profile);
                 await AsyncStorage.setItem('user', JSON.stringify(profile));
@@ -308,6 +310,7 @@ export const [UserProvider, useUser] = createContextHook(() => {
       if ((updates as any).primary_role !== undefined) dbPayload.primary_role = (updates as any).primary_role;
       if ((updates as any).skill_level !== undefined) dbPayload.skill_level = (updates as any).skill_level;
       if ((updates as any).onboarding_completed !== undefined) dbPayload.onboarding_completed = (updates as any).onboarding_completed;
+      if ((updates as any).avatar_id !== undefined) dbPayload.avatar_id = (updates as any).avatar_id;
       
       await dbUpdateUser(user.id, dbPayload);
       

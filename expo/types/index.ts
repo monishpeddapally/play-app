@@ -73,12 +73,15 @@ export type FieldingPosition = 'Wicket Keeper' | 'Slip' | 'Close Catching' | 'In
 export type PrimaryRole = 'Batsman' | 'Bowler' | 'All-Rounder' | 'Wicket Keeper';
 export type SkillLevel = 'Beginner' | 'Intermediate' | 'Advanced' | 'Professional';
 
+export type AvatarId = 'rohit' | 'kohli' | 'dhoni' | 'pant' | 'bumrah' | 'jadeja' | 'surya' | 'hardik';
+
 export interface UserProfile {
   id: string;
   name: string;
   email?: string;
   phone?: string;
   bio?: string;
+  avatar_id?: AvatarId;
   primary_role?: PrimaryRole;
   batting_position?: BattingPosition;
   bowling_type?: BowlingType;

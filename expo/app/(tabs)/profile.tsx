@@ -27,6 +27,9 @@ import { useGames } from '@/providers/GamesProvider';
 import { useFriends } from '@/providers/FriendsProvider';
 import { useCustomAlert } from '@/components/CustomAlert';
 import { validateEmail } from '@/utils/emailValidation';
+import CricketAvatar from '@/components/CricketAvatar';
+import AvatarPicker from '@/components/AvatarPicker';
+import { AvatarId } from '@/types';
 
 const DARK = {
   bg: '#0F1419',
@@ -56,6 +59,7 @@ export default function ProfileScreen() {
   const { showAlert, AlertComponent } = useCustomAlert();
 
   const [isEditing, setIsEditing] = useState(false);
+  const [showAvatarPicker, setShowAvatarPicker] = useState(false);
   const [name, setName] = useState(user?.name || '');
   const [email, setEmail] = useState(user?.email || '');
 
@@ -123,9 +127,12 @@ export default function ProfileScreen() {
         {/* Profile Card */}
         <View style={styles.profileCard}>
           <View style={styles.avatarRow}>
-            <View style={styles.avatar}>
-              <User color="#000" size={32} />
-            </View>
+            <TouchableOpacity onPress={() => setShowAvatarPicker(true)} activeOpacity={0.7}>
+              <CricketAvatar avatarId={user?.avatar_id} fallbackName={user?.name} size={64} />
+              <View style={styles.editAvatarBadge}>
+                <Edit3 color={DARK.text} size={10} />
+              </View>
+            </TouchableOpacity>
             <View style={{ flex: 1 }}>
               {isEditing ? (
                 <View style={styles.editForm}>
@@ -300,6 +307,20 @@ export default function ProfileScreen() {
 
         <View style={{ height: 120 }} />
       </ScrollView>
+      <AvatarPicker
+        visible={showAvatarPicker}
+        currentAvatar={user?.avatar_id as AvatarId}
+        onSelect={async (avatarId) => {
+          try {
+            await updateProfile({ avatar_id: avatarId } as any);
+            safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
+            setShowAvatarPicker(false);
+          } catch {
+            showAlert('Error', 'Failed to update avatar');
+          }
+        }}
+        onClose={() => setShowAvatarPicker(false)}
+      />
       <AlertComponent />
     </SafeAreaView>
   );
@@ -333,6 +354,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
+  },
+  editAvatarBadge: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: DARK.cardBorder,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: DARK.card,
   },
   avatar: {
     width: 64,
