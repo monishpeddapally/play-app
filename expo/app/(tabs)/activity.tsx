@@ -143,11 +143,7 @@ export default function GamesScreen() {
 
       {/* Level Filters (browse tab only) */}
       {selectedTab === 'browse' && (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filtersRow}
-        >
+        <View style={styles.filtersRow}>
           {LEVEL_FILTERS.map((level) => (
             <TouchableOpacity
               key={level}
@@ -159,7 +155,7 @@ export default function GamesScreen() {
               </Text>
             </TouchableOpacity>
           ))}
-        </ScrollView>
+        </View>
       )}
 
       {/* My Games stat bar */}
@@ -314,6 +310,7 @@ const styles = StyleSheet.create({
     color: '#000',
   },
   filtersRow: {
+    flexDirection: 'row',
     paddingHorizontal: 20,
     paddingVertical: 10,
     gap: 8,
@@ -325,7 +322,6 @@ const styles = StyleSheet.create({
     backgroundColor: DARK.card,
     borderWidth: 1,
     borderColor: DARK.cardBorder,
-    marginRight: 8,
   },
   filterChipActive: {
     backgroundColor: DARK.green + '20',
