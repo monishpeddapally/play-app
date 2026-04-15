@@ -42,13 +42,14 @@ const CRICKET_FORMATS: {
   players: number;
   subtitle: string;
   ballDefault: BallType;
+  emoji: string;
 }[] = [
-  { name: 'T20', overs: 20, players: 11, subtitle: '20 overs · 11-a-side', ballDefault: 'Tennis' },
-  { name: 'T10', overs: 10, players: 8, subtitle: '10 overs · 8-a-side', ballDefault: 'Tennis' },
-  { name: 'Box Cricket', overs: 6, players: 6, subtitle: '6 overs · 6-a-side', ballDefault: 'Tape' },
-  { name: 'Tape Ball', overs: 15, players: 8, subtitle: '15 overs · 8-a-side', ballDefault: 'Tape' },
-  { name: 'Net Session', overs: null, players: 6, subtitle: 'Practice · Open', ballDefault: 'Tennis' },
-  { name: 'Custom', overs: null, players: 11, subtitle: 'Set your own rules', ballDefault: 'Tennis' },
+  { name: 'T20', overs: 20, players: 11, subtitle: '20 overs · 11-a-side', ballDefault: 'Tennis', emoji: '🏏' },
+  { name: 'T10', overs: 10, players: 8, subtitle: '10 overs · 8-a-side', ballDefault: 'Tennis', emoji: '⚡' },
+  { name: 'Box Cricket', overs: 6, players: 6, subtitle: '6 overs · 6-a-side', ballDefault: 'Tape', emoji: '📦' },
+  { name: 'Tape Ball', overs: 15, players: 8, subtitle: '15 overs · 8-a-side', ballDefault: 'Tape', emoji: '🎾' },
+  { name: 'Net Session', overs: null, players: 6, subtitle: 'Practice · Open', ballDefault: 'Tennis', emoji: '🥅' },
+  { name: 'Custom', overs: null, players: 11, subtitle: 'Set your own rules', ballDefault: 'Tennis', emoji: '⚙️' },
 ];
 
 const BALL_TYPES: BallType[] = ['Leather', 'Tennis', 'Tape', 'Cork'];
@@ -217,7 +218,7 @@ export default function CreateGameScreen() {
                   activeOpacity={0.7}
                 >
                   <Text style={[styles.formatCardTitle, isActive && styles.formatCardTitleActive]}>
-                    {f.name}
+                    {f.emoji}  {f.name}
                   </Text>
                   <Text style={[styles.formatCardSubtitle, isActive && styles.formatCardSubtitleActive]}>
                     {f.subtitle}
