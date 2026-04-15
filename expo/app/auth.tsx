@@ -322,6 +322,7 @@ const styles = StyleSheet.create({
     paddingRight: 16,
     fontSize: 16,
     color: DARK.text,
+    letterSpacing: 0,
   },
   otpInput: {
     fontSize: 24,
