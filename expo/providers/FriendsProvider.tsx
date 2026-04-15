@@ -55,7 +55,7 @@ export const [FriendsProvider, useFriends] = createContextHook(() => {
         .or(`requester_id.eq.${user.id},addressee_id.eq.${user.id}`);
 
       if (error) {
-        console.error('Failed to fetch friends:', error);
+        console.warn('Failed to fetch friends:', error);
         return [];
       }
 
@@ -79,7 +79,7 @@ export const [FriendsProvider, useFriends] = createContextHook(() => {
         .order('created_at', { ascending: false });
 
       if (error) {
-        console.error('Failed to fetch incoming requests:', error);
+        console.warn('Failed to fetch incoming requests:', error);
         return [];
       }
 

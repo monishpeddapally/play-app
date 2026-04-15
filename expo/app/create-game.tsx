@@ -334,7 +334,7 @@ export default function CreateGameScreen() {
       setIsCreating(false);
       router.back();
     } catch (error: any) {
-      console.error('[CreateGame] Error:', error);
+      console.warn('[CreateGame] Error:', error);
       setIsCreating(false);
       showAlert('Error', error?.message || 'Failed to create game. Please try again.');
     }

@@ -119,7 +119,7 @@ export async function signInWithGoogle(): Promise<AuthUser> {
   });
   
   if (error) {
-    console.error('Google OAuth error:', error);
+    console.warn('Google OAuth error:', error);
     throw new Error(error.message);
   }
   
@@ -149,7 +149,7 @@ export async function signInWithGoogle(): Promise<AuthUser> {
   });
   
   if (sessionError) {
-    console.error('Session error:', sessionError);
+    console.warn('Session error:', sessionError);
     throw new Error(sessionError.message);
   }
   
@@ -185,7 +185,7 @@ export async function signInWithApple(): Promise<AuthUser> {
   });
   
   if (error) {
-    console.error('Apple OAuth error:', error);
+    console.warn('Apple OAuth error:', error);
     throw new Error(error.message);
   }
   
@@ -215,7 +215,7 @@ export async function signInWithApple(): Promise<AuthUser> {
   });
   
   if (sessionError) {
-    console.error('Session error:', sessionError);
+    console.warn('Session error:', sessionError);
     throw new Error(sessionError.message);
   }
   
@@ -248,7 +248,7 @@ export async function signInWithPhoneNumber(phoneNumber: string): Promise<void> 
   });
 
   if (error) {
-    console.error('OTP send error:', error);
+    console.warn('OTP send error:', error);
     throw new Error(error.message);
   }
 
@@ -287,7 +287,12 @@ export async function verifyPhoneOtp(phoneNumber: string, token: string): Promis
   });
 
   if (error) {
-    console.error('OTP verification error:', error);
+    console.warn('OTP verification error:', error);
+    // Map raw Supabase messages to user-friendly text
+    const msg = error.message?.toLowerCase() || '';
+    if (msg.includes('expired') || msg.includes('invalid')) {
+      throw new Error('Incorrect or expired code. Please try again or request a new one.');
+    }
     throw new Error(error.message);
   }
 

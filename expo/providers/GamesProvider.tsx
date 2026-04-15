@@ -56,13 +56,13 @@ export const [GamesProvider, useGames] = createContextHook(() => {
           .order('date', { ascending: true });
 
         if (error) {
-          console.error('Failed to fetch games:', error);
+          console.warn('Failed to fetch games:', error);
           return [];
         }
 
         return (data || []).map(mapGame);
       } catch (error) {
-        console.error('Failed to fetch games:', error);
+        console.warn('Failed to fetch games:', error);
         return [];
       }
     },
@@ -83,7 +83,7 @@ export const [GamesProvider, useGames] = createContextHook(() => {
           .eq('creator_id', user.id)
           .order('date', { ascending: false });
 
-        if (createdError) console.error('Failed to fetch created games:', createdError);
+        if (createdError) console.warn('Failed to fetch created games:', createdError);
 
         const { data: participations, error: joinedError } = await supabase
           .from('game_participants')
@@ -91,7 +91,7 @@ export const [GamesProvider, useGames] = createContextHook(() => {
           .eq('user_id', user.id)
           .eq('status', 'joined');
 
-        if (joinedError) console.error('Failed to fetch joined games:', joinedError);
+        if (joinedError) console.warn('Failed to fetch joined games:', joinedError);
 
         const createdGames = (created || []).map(mapGame);
         const joinedGames = (participations || [])
@@ -100,7 +100,7 @@ export const [GamesProvider, useGames] = createContextHook(() => {
 
         return { created: createdGames, joined: joinedGames };
       } catch (error) {
-        console.error('Failed to fetch my games:', error);
+        console.warn('Failed to fetch my games:', error);
         return { created: [], joined: [] };
       }
     },
@@ -175,7 +175,7 @@ export const [GamesProvider, useGames] = createContextHook(() => {
         .single();
 
       if (error) {
-        console.error('[createGame] Insert error:', JSON.stringify(error));
+        console.warn('[createGame] Insert error:', JSON.stringify(error));
         throw error;
       }
       console.log('[createGame] Game created:', game.id);
@@ -187,7 +187,7 @@ export const [GamesProvider, useGames] = createContextHook(() => {
         status: 'joined',
       });
       if (participantError) {
-        console.error('[createGame] Participant insert error:', JSON.stringify(participantError));
+        console.warn('[createGame] Participant insert error:', JSON.stringify(participantError));
         // Don't throw here — the game was created successfully
       } else {
         console.log('[createGame] Creator auto-joined as participant');

@@ -50,7 +50,7 @@ export default function PlayerProfileScreen() {
           .maybeSingle();
         setProfile(data);
       } catch (e) {
-        console.error('Failed to fetch player:', e);
+        console.warn('Failed to fetch player:', e);
       } finally {
         setLoading(false);
       }

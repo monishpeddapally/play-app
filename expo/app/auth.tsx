@@ -66,7 +66,7 @@ export default function AuthScreen() {
       safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
       setStep('otp');
     } catch (error: any) {
-      console.error('Send OTP error:', error);
+      console.warn('Send OTP error:', error);
       safeHaptics.notification(Haptics.NotificationFeedbackType.Error);
       showAlert('Error', error?.message || 'Failed to send OTP');
     }
@@ -86,7 +86,7 @@ export default function AuthScreen() {
       safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
       router.back();
     } catch (error: any) {
-      console.error('Verify OTP error:', error);
+      console.warn('Verify OTP error:', error);
       safeHaptics.notification(Haptics.NotificationFeedbackType.Error);
       showAlert('Error', error?.message || 'Invalid or expired code');
     }

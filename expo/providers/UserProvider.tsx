@@ -45,7 +45,7 @@ export const [UserProvider, useUser] = createContextHook(() => {
         try {
           userData = JSON.parse(storedUser);
         } catch (parseError) {
-          console.error('Failed to parse stored user, clearing auth state:', parseError);
+          console.warn('Failed to parse stored user, clearing auth state:', parseError);
           await AsyncStorage.removeItem('user');
           await AsyncStorage.removeItem('isAuthenticated');
           await AsyncStorage.removeItem('authToken');
@@ -104,7 +104,7 @@ export const [UserProvider, useUser] = createContextHook(() => {
         setIsGuest(true);
       }
     } catch (error) {
-      console.error('Error loading user:', error);
+      console.warn('Error loading user:', error);
       setIsGuest(true);
     } finally {
       setIsLoading(false);
@@ -140,7 +140,7 @@ export const [UserProvider, useUser] = createContextHook(() => {
       setIsGuest(false);
       console.log('Sign in complete, user state updated');
     } catch (error: any) {
-      console.error('Sign in error:', error.message);
+      console.warn('Sign in error:', error.message);
       throw error;
     } finally {
       setIsAuthenticating(false);
@@ -177,7 +177,7 @@ export const [UserProvider, useUser] = createContextHook(() => {
       setIsGuest(false);
       console.log('User profile saved successfully!');
     } catch (error: any) {
-      console.error('Sign up error:', error.message);
+      console.warn('Sign up error:', error.message);
       throw error;
     } finally {
       setIsAuthenticating(false);
@@ -205,7 +205,7 @@ export const [UserProvider, useUser] = createContextHook(() => {
       setIsGuest(true);
       console.log('Sign out successful');
     } catch (error) {
-      console.error('Error signing out:', error);
+      console.warn('Error signing out:', error);
       throw error;
     }
   };
@@ -242,7 +242,7 @@ export const [UserProvider, useUser] = createContextHook(() => {
         await AsyncStorage.setItem('authToken', tokenResult.token);
       }
     } catch (error: any) {
-      console.error(`${provider} sign in error:`, error.message);
+      console.warn(`${provider} sign in error:`, error.message);
       throw error;
     } finally {
       setIsAuthenticating(false);
@@ -256,7 +256,7 @@ export const [UserProvider, useUser] = createContextHook(() => {
       await signInWithPhoneNumber(phoneNumber);
       console.log('OTP sent successfully');
     } catch (error: any) {
-      console.error('Send OTP error:', error.message);
+      console.warn('Send OTP error:', error.message);
       throw error;
     } finally {
       setIsAuthenticating(false);
@@ -284,7 +284,7 @@ export const [UserProvider, useUser] = createContextHook(() => {
       await AsyncStorage.setItem('user', JSON.stringify(userProfile));
       await AsyncStorage.setItem('isAuthenticated', 'true');
     } catch (error: any) {
-      console.error('Verify OTP error:', error.message);
+      console.warn('Verify OTP error:', error.message);
       throw error;
     } finally {
       setIsAuthenticating(false);
@@ -321,7 +321,7 @@ export const [UserProvider, useUser] = createContextHook(() => {
       setUser(updatedUser);
       console.log('Profile updated successfully');
     } catch (error) {
-      console.error('Error updating profile:', error);
+      console.warn('Error updating profile:', error);
       throw error;
     }
   };

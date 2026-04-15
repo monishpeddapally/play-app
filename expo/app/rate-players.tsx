@@ -78,7 +78,7 @@ export default function RatePlayersScreen() {
 
       setPlayers(playerList);
     } catch (err) {
-      console.error('Failed to fetch players:', err);
+      console.warn('Failed to fetch players:', err);
     } finally {
       setLoading(false);
     }

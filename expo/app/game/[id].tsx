@@ -123,7 +123,7 @@ export default function GameDetailScreen() {
         }
       }
     } catch (error) {
-      console.error('Failed to fetch game:', error);
+      console.warn('Failed to fetch game:', error);
     } finally {
       setLoading(false);
       setRefreshing(false);

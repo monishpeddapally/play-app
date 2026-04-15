@@ -50,7 +50,7 @@ export default function SettingsScreen() {
               showAlert('Account Deleted', 'Your account has been permanently deleted.');
               signOut();
             } catch (error: any) {
-              console.error('Delete account error:', error);
+              console.warn('Delete account error:', error);
               showAlert('Error', 'Failed to delete account. Please contact support.');
             }
           },
