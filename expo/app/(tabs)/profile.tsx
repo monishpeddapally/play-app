@@ -24,7 +24,6 @@ import { router, Href } from 'expo-router';
 import { useUser } from '@/providers/UserProvider';
 import { useGames } from '@/providers/GamesProvider';
 import { useCustomAlert } from '@/components/CustomAlert';
-import { validateEmail } from '@/utils/emailValidation';
 import { ROLE_LABELS, BATTING_LABELS, BOWLING_LABELS, FIELDING_LABELS, displayLabel } from '@/lib/format-labels';
 import CricketAvatar from '@/components/CricketAvatar';
 import AvatarPicker from '@/components/AvatarPicker';
@@ -49,7 +48,6 @@ export default function ProfileScreen() {
   const [isEditing, setIsEditing] = useState(false);
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
   const [name, setName] = useState(user?.name || '');
-  const [email, setEmail] = useState(user?.email || '');
 
   const totalGames = (myCreatedGames?.length || 0) + (myJoinedGames?.length || 0);
   const gamesPlayed = (user as any)?.games_played || totalGames;
@@ -57,20 +55,14 @@ export default function ProfileScreen() {
   const reliabilityColor = reliabilityScore >= 80 ? DARK.green : reliabilityScore >= 50 ? DARK.orange : DARK.red;
 
   const handleSave = async () => {
-    if (!name.trim() || !email.trim()) {
-      showAlert('Error', 'Please fill in all fields');
-      return;
-    }
-    const validation = validateEmail(email.trim());
-    if (!validation.isValid) {
-      showAlert('Invalid Email', validation.error || 'Please enter a valid email address');
+    if (!name.trim()) {
+      showAlert('Error', 'Please enter your name');
       return;
     }
     try {
-      await updateProfile({ name: name.trim(), email: email.trim() });
+      await updateProfile({ name: name.trim() });
       safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
       setIsEditing(false);
-      showAlert('Updated', 'Profile saved successfully');
     } catch {
       showAlert('Error', 'Failed to update profile');
     }
@@ -78,7 +70,6 @@ export default function ProfileScreen() {
 
   const handleCancel = () => {
     setName(user?.name || '');
-    setEmail(user?.email || '');
     setIsEditing(false);
   };
 
@@ -137,17 +128,9 @@ export default function ProfileScreen() {
                 placeholder="Your name"
                 placeholderTextColor={DARK.secondaryText}
                 textAlign="center"
+                autoFocus
               />
-              <TextInput
-                style={styles.editInput}
-                value={email}
-                onChangeText={setEmail}
-                placeholder="Email"
-                placeholderTextColor={DARK.secondaryText}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                textAlign="center"
-              />
+              <Text style={styles.heroEmail}>{user?.email}</Text>
               <View style={styles.editActions}>
                 <TouchableOpacity style={styles.cancelBtn} onPress={handleCancel}>
                   <X color={DARK.secondaryText} size={18} />
