@@ -179,19 +179,40 @@ export default function GameDetailScreen() {
   };
 
   const handleLeave = () => {
-    // Check if within 24 hours
     const gameDateTime = new Date(`${game!.date}T${game!.start_time}`);
     const hoursUntil = (gameDateTime.getTime() - Date.now()) / (1000 * 60 * 60);
-    const isLateLeave = hoursUntil <= 24 && hoursUntil > 0;
 
-    const message = isLateLeave
-      ? 'This match starts within 24 hours. Leaving now will reduce your reliability score by 10 points.'
-      : 'Are you sure you want to leave this match?';
+    let title: string;
+    let message: string;
+    let confirmLabel: string;
 
-    showAlert('Leave Match?', message, [
+    if (hoursUntil <= 12 && hoursUntil > 0) {
+      // Critical window — severe penalty
+      title = 'Leave Within 12 Hours?';
+      message = 'This match starts very soon. Leaving now will:\n\n' +
+        '• Reduce your reliability score by 25 points\n' +
+        '• A low reliability score is visible to hosts and may affect your chances of being accepted into future matches.\n\n' +
+        'Consider staying — the team is counting on you.';
+      confirmLabel = 'Leave Anyway (−25)';
+    } else if (hoursUntil <= 24 && hoursUntil > 0) {
+      // Warning window — moderate penalty
+      title = 'Leave Within 24 Hours?';
+      message = 'This match starts within 24 hours. Leaving now will:\n\n' +
+        '• Reduce your reliability score by 10 points\n' +
+        '• Hosts can see your reliability score when reviewing join requests.\n\n' +
+        'Try to give more notice next time.';
+      confirmLabel = 'Leave Anyway (−10)';
+    } else {
+      // Free window — no penalty
+      title = 'Leave Match?';
+      message = 'Are you sure you want to leave this match? The spot will be opened for others.';
+      confirmLabel = 'Leave';
+    }
+
+    showAlert(title, message, [
       { text: 'Stay', style: 'cancel' },
       {
-        text: isLateLeave ? 'Leave Anyway' : 'Leave',
+        text: confirmLabel,
         style: 'destructive',
         onPress: async () => {
           try {
@@ -398,10 +419,29 @@ export default function GameDetailScreen() {
                     <CricketAvatar avatarId={(req as any).user?.avatar_id} fallbackName={(req as any).user?.name} size={40} />
                     <View style={{ flex: 1 }}>
                       <Text style={styles.requestName}>{(req as any).user?.name || 'Player'}</Text>
-                      <Text style={styles.requestDetail}>
-                        {(req as any).user?.primary_role || 'Player'}
-                        {(req as any).user?.games_played ? ` · ${(req as any).user.games_played} games` : ''}
-                      </Text>
+                      <View style={styles.requestMetaRow}>
+                        <Text style={styles.requestDetail}>
+                          {(req as any).user?.primary_role || 'Player'}
+                          {(req as any).user?.games_played ? ` · ${(req as any).user.games_played} games` : ''}
+                        </Text>
+                        {(() => {
+                          const score = (req as any).user?.reliability_score ?? 100;
+                          const scoreColor = score >= 80 ? DARK.green : score >= 50 ? DARK.orange : DARK.red;
+                          return (
+                            <View style={[styles.reliabilityTag, { borderColor: scoreColor }]}>
+                              <Shield color={scoreColor} size={11} />
+                              <Text style={[styles.reliabilityTagText, { color: scoreColor }]}>{score}%</Text>
+                            </View>
+                          );
+                        })()}
+                      </View>
+                      {(() => {
+                        const score = (req as any).user?.reliability_score ?? 100;
+                        if (score < 50) {
+                          return <Text style={styles.reliabilityWarning}>Low reliability — this player has a history of late cancellations</Text>;
+                        }
+                        return null;
+                      })()}
                       {req.message && <Text style={styles.requestMessage}>"{req.message}"</Text>}
                     </View>
                   </View>
@@ -735,10 +775,34 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: DARK.text,
   },
+  requestMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 2,
+  },
   requestDetail: {
     fontSize: 13,
     color: DARK.secondaryText,
-    marginTop: 1,
+  },
+  reliabilityTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  reliabilityTagText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  reliabilityWarning: {
+    fontSize: 12,
+    color: DARK.red,
+    fontWeight: '500',
+    marginTop: 4,
   },
   requestMessage: {
     fontSize: 13,

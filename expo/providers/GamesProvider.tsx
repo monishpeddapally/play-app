@@ -198,6 +198,25 @@ export const [GamesProvider, useGames] = createContextHook(() => {
         });
 
       if (error) throw error;
+
+      // Notify the host about the join request
+      const { data: gameData } = await supabase
+        .from('games')
+        .select('creator_id, venue_name')
+        .eq('id', gameId)
+        .single();
+
+      if (gameData && gameData.creator_id !== user.id) {
+        const playerName = user.name || 'A player';
+        await supabase.from('notifications').insert({
+          user_id: gameData.creator_id,
+          type: 'join_request',
+          title: 'New Join Request',
+          body: `${playerName} wants to join your ${gameData.venue_name || ''} match.`,
+          game_id: gameId,
+        });
+      }
+
       return { success: true, gameId };
     },
     onSuccess: () => {
@@ -219,6 +238,13 @@ export const [GamesProvider, useGames] = createContextHook(() => {
 
       if (updateError) throw updateError;
 
+      // Get game info for notification
+      const { data: gameInfo } = await supabase
+        .from('games')
+        .select('creator_id, venue_name, current_players, max_players, spots_filled, spots_total')
+        .eq('id', gameId)
+        .single();
+
       if (action === 'approved') {
         // Add as participant
         await supabase.from('game_participants').insert({
@@ -228,24 +254,37 @@ export const [GamesProvider, useGames] = createContextHook(() => {
         });
 
         // Update player count
-        const { data: game } = await supabase
-          .from('games')
-          .select('current_players, max_players, spots_filled, spots_total')
-          .eq('id', gameId)
-          .single();
-
-        if (game) {
-          const newCount = (game.current_players || 0) + 1;
-          const newFilled = (game.spots_filled || 0) + 1;
+        if (gameInfo) {
+          const newCount = (gameInfo.current_players || 0) + 1;
+          const newFilled = (gameInfo.spots_filled || 0) + 1;
           await supabase
             .from('games')
             .update({
               current_players: newCount,
               spots_filled: newFilled,
-              status: newCount >= game.max_players ? 'full' : 'open',
+              status: newCount >= gameInfo.max_players ? 'full' : 'open',
             })
             .eq('id', gameId);
         }
+
+        // Notify the player they were accepted
+        const hostName = user.name || 'The host';
+        await supabase.from('notifications').insert({
+          user_id: userId,
+          type: 'request_approved',
+          title: 'Request Accepted',
+          body: `${hostName} accepted you into the ${gameInfo?.venue_name || ''} match. You're in!`,
+          game_id: gameId,
+        });
+      } else {
+        // Notify the player they were declined
+        await supabase.from('notifications').insert({
+          user_id: userId,
+          type: 'request_rejected',
+          title: 'Request Declined',
+          body: `Your request to join the ${gameInfo?.venue_name || ''} match was not accepted.`,
+          game_id: gameId,
+        });
       }
 
       return { success: true };
@@ -267,12 +306,17 @@ export const [GamesProvider, useGames] = createContextHook(() => {
         .eq('id', gameId)
         .single();
 
-      let isLateLeave = false;
+      let penaltyTier: 'none' | 'moderate' | 'severe' = 'none';
+      let hoursUntilGame = Infinity;
       if (gameInfo) {
         const gameDateTime = new Date(`${gameInfo.date}T${gameInfo.start_time}`);
         const now = new Date();
-        const hoursUntilGame = (gameDateTime.getTime() - now.getTime()) / (1000 * 60 * 60);
-        isLateLeave = hoursUntilGame <= 24 && hoursUntilGame > 0;
+        hoursUntilGame = (gameDateTime.getTime() - now.getTime()) / (1000 * 60 * 60);
+        if (hoursUntilGame <= 12 && hoursUntilGame > 0) {
+          penaltyTier = 'severe';   // -25 points
+        } else if (hoursUntilGame <= 24 && hoursUntilGame > 0) {
+          penaltyTier = 'moderate'; // -10 points
+        }
       }
 
       // Remove participant
@@ -296,13 +340,15 @@ export const [GamesProvider, useGames] = createContextHook(() => {
           .eq('id', gameId);
       }
 
-      // Record reliability event if late leave
-      if (isLateLeave) {
-        const PENALTY = -10; // -10 points for leaving within 24hrs
+      // Record reliability event based on penalty tier
+      if (penaltyTier !== 'none') {
+        const PENALTY = penaltyTier === 'severe' ? -25 : -10;
+        const eventType = penaltyTier === 'severe' ? 'critical_late_leave' : 'late_leave';
+
         await supabase.from('reliability_events').insert({
           user_id: user.id,
           game_id: gameId,
-          event_type: 'late_leave',
+          event_type: eventType,
           points: PENALTY,
         });
 
@@ -322,7 +368,37 @@ export const [GamesProvider, useGames] = createContextHook(() => {
         }
       }
 
-      return { success: true, isLateLeave };
+      // Notify the host that a player left
+      if (gameInfo) {
+        const { data: gameFullInfo } = await supabase
+          .from('games')
+          .select('creator_id, venue_name, date')
+          .eq('id', gameId)
+          .single();
+
+        if (gameFullInfo && gameFullInfo.creator_id !== user.id) {
+          const { data: leavingUser } = await supabase
+            .from('users')
+            .select('name')
+            .eq('id', user.id)
+            .single();
+
+          const playerName = leavingUser?.name || 'A player';
+          const timeNote = hoursUntilGame <= 24
+            ? ` (${Math.round(hoursUntilGame)}h before start)`
+            : '';
+
+          await supabase.from('notifications').insert({
+            user_id: gameFullInfo.creator_id,
+            type: 'player_left',
+            title: 'Player Left Match',
+            body: `${playerName} left your ${gameFullInfo.venue_name || ''} match${timeNote}. The spot is now open.`,
+            game_id: gameId,
+          });
+        }
+      }
+
+      return { success: true, penaltyTier };
     },
     onSuccess: () => {
       refreshGames();

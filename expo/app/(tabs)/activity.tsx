@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   StyleSheet,
   Text,
@@ -9,7 +9,7 @@ import {
   RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Calendar, Clock, MapPin, Users, ChevronRight } from 'lucide-react-native';
+import { Calendar, Clock, MapPin, Users, ChevronRight, Bell, UserPlus, UserMinus, CheckCircle, XCircle } from 'lucide-react-native';
 import { Haptics } from '@/lib/haptics';
 import { router } from 'expo-router';
 import { toLocalDateString } from '@/lib/date-utils';
@@ -18,7 +18,18 @@ import { formatLabel } from '@/lib/format-labels';
 import { useGames } from '@/providers/GamesProvider';
 import { useCustomAlert } from '@/components/CustomAlert';
 import { useUser } from '@/providers/UserProvider';
+import { supabase } from '@/lib/supabase-client';
 import { Game } from '@/types';
+
+interface Notification {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  game_id?: string;
+  read: boolean;
+  created_at: string;
+}
 
 const DARK = {
   bg: '#0F1419',
@@ -73,6 +84,8 @@ function relativePast(dateStr: string): string {
 export default function MyMatchesScreen() {
   const [selectedTab, setSelectedTab] = useState<'upcoming' | 'past'>('upcoming');
   const [refreshing, setRefreshing] = useState(false);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [showNotifications, setShowNotifications] = useState(false);
   const { user, isSignedIn } = useUser();
   const { showAlert, AlertComponent } = useCustomAlert();
   const {
@@ -82,6 +95,54 @@ export default function MyMatchesScreen() {
     isGameCreator,
     refreshGames,
   } = useGames();
+
+  const fetchNotifications = useCallback(async () => {
+    if (!user?.id) return;
+    const { data } = await supabase
+      .from('notifications')
+      .select('*')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false })
+      .limit(20);
+    if (data) setNotifications(data as Notification[]);
+  }, [user?.id]);
+
+  useEffect(() => {
+    fetchNotifications();
+  }, [fetchNotifications]);
+
+  const unreadCount = notifications.filter(n => !n.read).length;
+
+  const markAllRead = async () => {
+    if (!user?.id || unreadCount === 0) return;
+    await supabase
+      .from('notifications')
+      .update({ read: true })
+      .eq('user_id', user.id)
+      .eq('read', false);
+    setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+  };
+
+  const getNotificationIcon = (type: string) => {
+    switch (type) {
+      case 'join_request': return <UserPlus color={DARK.green} size={18} />;
+      case 'request_approved': return <CheckCircle color={DARK.green} size={18} />;
+      case 'request_rejected': return <XCircle color={DARK.red} size={18} />;
+      case 'player_left': return <UserMinus color={DARK.orange} size={18} />;
+      default: return <Bell color={DARK.secondaryText} size={18} />;
+    }
+  };
+
+  const notificationTimeAgo = (dateStr: string) => {
+    const diffMs = Date.now() - new Date(dateStr).getTime();
+    const mins = Math.floor(diffMs / 60000);
+    if (mins < 1) return 'Just now';
+    if (mins < 60) return `${mins}m ago`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return `${hrs}h ago`;
+    const days = Math.floor(hrs / 24);
+    return `${days}d ago`;
+  };
 
   const todayStr = toLocalDateString(new Date());
 
@@ -116,7 +177,7 @@ export default function MyMatchesScreen() {
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await refreshGames();
+    await Promise.all([refreshGames(), fetchNotifications()]);
     setRefreshing(false);
   };
 
@@ -214,8 +275,26 @@ export default function MyMatchesScreen() {
     <SafeAreaView style={styles.container} edges={['top']}>
       {/* Header */}
       <View style={styles.headerSection}>
-        <Text style={styles.title}>My Matches</Text>
-        <Text style={styles.subtitle}>Your personal cricket schedule</Text>
+        <View style={styles.headerRow}>
+          <View>
+            <Text style={styles.title}>My Matches</Text>
+            <Text style={styles.subtitle}>Your personal cricket schedule</Text>
+          </View>
+          <TouchableOpacity
+            style={styles.bellBtn}
+            onPress={() => {
+              setShowNotifications(!showNotifications);
+              if (!showNotifications && unreadCount > 0) markAllRead();
+            }}
+          >
+            <Bell color={showNotifications ? DARK.green : DARK.secondaryText} size={22} />
+            {unreadCount > 0 && (
+              <View style={styles.bellBadge}>
+                <Text style={styles.bellBadgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
+              </View>
+            )}
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Summary bar */}
@@ -301,6 +380,45 @@ export default function MyMatchesScreen() {
           )
         )}
 
+        {/* Notifications Panel */}
+        {showNotifications && (
+          <View style={styles.notificationsPanel}>
+            <View style={styles.notifHeader}>
+              <Text style={styles.notifHeaderTitle}>Notifications</Text>
+              {notifications.length > 0 && (
+                <TouchableOpacity onPress={markAllRead}>
+                  <Text style={styles.markReadText}>Mark all read</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+            {notifications.length === 0 ? (
+              <View style={styles.notifEmpty}>
+                <Bell color={DARK.secondaryText} size={28} />
+                <Text style={styles.notifEmptyText}>No notifications yet</Text>
+              </View>
+            ) : (
+              notifications.map(n => (
+                <TouchableOpacity
+                  key={n.id}
+                  style={[styles.notifItem, !n.read && styles.notifItemUnread]}
+                  activeOpacity={0.7}
+                  onPress={() => n.game_id && router.push(`/game/${n.game_id}` as any)}
+                >
+                  <View style={styles.notifIcon}>
+                    {getNotificationIcon(n.type)}
+                  </View>
+                  <View style={styles.notifContent}>
+                    <Text style={styles.notifTitle}>{n.title}</Text>
+                    <Text style={styles.notifBody} numberOfLines={2}>{n.body}</Text>
+                    <Text style={styles.notifTime}>{notificationTimeAgo(n.created_at)}</Text>
+                  </View>
+                  {!n.read && <View style={styles.unreadDot} />}
+                </TouchableOpacity>
+              ))
+            )}
+          </View>
+        )}
+
         <View style={{ height: 100 }} />
       </ScrollView>
 
@@ -318,6 +436,39 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 16,
     paddingBottom: 4,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  bellBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: DARK.card,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: 4,
+  },
+  bellBadge: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    backgroundColor: DARK.red,
+    borderRadius: 9,
+    minWidth: 18,
+    height: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 4,
+    borderWidth: 2,
+    borderColor: DARK.card,
+  },
+  bellBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#FFF',
   },
   title: {
     fontSize: 28,
@@ -496,5 +647,88 @@ const styles = StyleSheet.create({
     color: '#000',
     fontSize: 16,
     fontWeight: '700',
+  },
+
+  // Notifications panel
+  notificationsPanel: {
+    backgroundColor: DARK.card,
+    borderRadius: 16,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: DARK.cardBorder,
+    overflow: 'hidden',
+  },
+  notifHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: DARK.cardBorder,
+  },
+  notifHeaderTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: DARK.text,
+  },
+  markReadText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: DARK.green,
+  },
+  notifEmpty: {
+    alignItems: 'center',
+    paddingVertical: 32,
+    gap: 8,
+  },
+  notifEmptyText: {
+    fontSize: 14,
+    color: DARK.secondaryText,
+  },
+  notifItem: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    padding: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: DARK.cardBorder,
+    gap: 12,
+  },
+  notifItemUnread: {
+    backgroundColor: DARK.green + '08',
+  },
+  notifIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: DARK.bg,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: 2,
+  },
+  notifContent: {
+    flex: 1,
+  },
+  notifTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: DARK.text,
+    marginBottom: 2,
+  },
+  notifBody: {
+    fontSize: 13,
+    color: DARK.secondaryText,
+    lineHeight: 18,
+  },
+  notifTime: {
+    fontSize: 11,
+    color: DARK.secondaryText,
+    marginTop: 4,
+  },
+  unreadDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: DARK.green,
+    marginTop: 6,
   },
 });
