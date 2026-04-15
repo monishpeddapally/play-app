@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Game, GameRequest } from '@/types';
 import { useUser } from './UserProvider';
 import { supabase } from '@/lib/supabase-client';
+import { parseGameDateTime } from '@/lib/date-utils';
 
 const mapGame = (g: any): Game => ({
   id: g.id,
@@ -107,9 +108,11 @@ export const [GamesProvider, useGames] = createContextHook(() => {
     staleTime: 1000 * 60 * 2,
   });
 
-  const refreshGames = useCallback(() => {
-    queryClient.invalidateQueries({ queryKey: ['games'] });
-    queryClient.invalidateQueries({ queryKey: ['myGames'] });
+  const refreshGames = useCallback(async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['games'] }),
+      queryClient.invalidateQueries({ queryKey: ['myGames'] }),
+    ]);
   }, [queryClient]);
 
   // Create game mutation (cricket-specific)
@@ -218,7 +221,7 @@ export const [GamesProvider, useGames] = createContextHook(() => {
         .from('games')
         .select('creator_id, venue_name')
         .eq('id', gameId)
-        .single();
+        .maybeSingle();
 
       if (gameData && gameData.creator_id !== user.id) {
         const playerName = user.name || 'A player';
@@ -257,7 +260,7 @@ export const [GamesProvider, useGames] = createContextHook(() => {
         .from('games')
         .select('creator_id, venue_name, current_players, max_players, spots_filled, spots_total')
         .eq('id', gameId)
-        .single();
+        .maybeSingle();
 
       if (action === 'approved') {
         // Add as participant
@@ -318,12 +321,12 @@ export const [GamesProvider, useGames] = createContextHook(() => {
         .from('games')
         .select('date, start_time, current_players, spots_filled')
         .eq('id', gameId)
-        .single();
+        .maybeSingle();
 
       let penaltyTier: 'none' | 'moderate' | 'severe' = 'none';
       let hoursUntilGame = Infinity;
       if (gameInfo) {
-        const gameDateTime = new Date(`${gameInfo.date}T${gameInfo.start_time}`);
+        const gameDateTime = parseGameDateTime(gameInfo.date, gameInfo.start_time);
         const now = new Date();
         hoursUntilGame = (gameDateTime.getTime() - now.getTime()) / (1000 * 60 * 60);
         if (hoursUntilGame <= 12 && hoursUntilGame > 0) {
@@ -371,7 +374,7 @@ export const [GamesProvider, useGames] = createContextHook(() => {
           .from('users')
           .select('reliability_score')
           .eq('id', user.id)
-          .single();
+          .maybeSingle();
 
         if (userData) {
           const newScore = Math.max(0, (userData.reliability_score ?? 100) + PENALTY);
@@ -388,14 +391,14 @@ export const [GamesProvider, useGames] = createContextHook(() => {
           .from('games')
           .select('creator_id, venue_name, date')
           .eq('id', gameId)
-          .single();
+          .maybeSingle();
 
         if (gameFullInfo && gameFullInfo.creator_id !== user.id) {
           const { data: leavingUser } = await supabase
             .from('users')
             .select('name')
             .eq('id', user.id)
-            .single();
+            .maybeSingle();
 
           const playerName = leavingUser?.name || 'A player';
           const timeNote = hoursUntilGame <= 24

@@ -47,7 +47,7 @@ export default function PlayerProfileScreen() {
           .from('users')
           .select('id, name, email, primary_role, batting_position, bowling_type, fielding_position, reliability_score, games_played, created_at')
           .eq('id', id)
-          .single();
+          .maybeSingle();
         setProfile(data);
       } catch (e) {
         console.error('Failed to fetch player:', e);
@@ -67,11 +67,34 @@ export default function PlayerProfileScreen() {
     }
   };
 
-  if (loading || !profile) {
+  if (loading) {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={DARK.green} />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (!profile) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <View style={styles.header}>
+          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+            <ArrowLeft color={DARK.text} size={22} />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Player Profile</Text>
+          <View style={{ width: 36 }} />
+        </View>
+        <View style={styles.loadingContainer}>
+          <Text style={{ fontSize: 15, color: DARK.secondaryText }}>Player not found</Text>
+          <TouchableOpacity
+            style={{ backgroundColor: DARK.green, borderRadius: 12, paddingHorizontal: 24, paddingVertical: 12, marginTop: 16 }}
+            onPress={() => router.back()}
+          >
+            <Text style={{ color: '#000', fontSize: 15, fontWeight: '700' }}>Go Back</Text>
+          </TouchableOpacity>
         </View>
       </SafeAreaView>
     );

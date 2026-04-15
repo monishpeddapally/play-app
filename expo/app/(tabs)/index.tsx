@@ -69,8 +69,13 @@ export default function HomeScreen() {
 
   const onRefresh = async () => {
     setRefreshing(true);
-    refreshGames();
-    setTimeout(() => setRefreshing(false), 1000);
+    try {
+      await refreshGames();
+    } catch (e) {
+      // Silently fail on refresh
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   const handleGamePress = (game: Game) => {

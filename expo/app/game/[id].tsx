@@ -13,7 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MapPin, Clock, Users, ArrowLeft, Shield, Circle, ChevronDown, ChevronUp } from 'lucide-react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { safeHaptics, Haptics } from '@/lib/haptics';
-import { toLocalDateString } from '@/lib/date-utils';
+import { toLocalDateString, parseGameDateTime } from '@/lib/date-utils';
 import { formatLabel, SKILL_COLORS as SKILL_COLORS_MAP, BALL_LABELS, displayLabel } from '@/lib/format-labels';
 
 import { useGames } from '@/providers/GamesProvider';
@@ -66,9 +66,15 @@ export default function GameDetailScreen() {
         .from('games')
         .select('*, creator:users!games_creator_id_fkey(name, avatar_id)')
         .eq('id', id)
-        .single();
+        .maybeSingle();
 
       if (gameError) throw gameError;
+      if (!gameData) {
+        // Game was deleted or doesn't exist
+        setGame(null);
+        setLoading(false);
+        return;
+      }
 
       const gameWithCreator = {
         ...gameData,
@@ -108,7 +114,7 @@ export default function GameDetailScreen() {
           .eq('user_id', user.id)
           .order('created_at', { ascending: false })
           .limit(1)
-          .single();
+          .maybeSingle();
 
         if (myReq) {
           setMyRequestStatus(myReq.status as any);
@@ -179,7 +185,7 @@ export default function GameDetailScreen() {
   };
 
   const handleLeave = () => {
-    const gameDateTime = new Date(`${game!.date}T${game!.start_time}`);
+    const gameDateTime = parseGameDateTime(game!.date, game!.start_time);
     const hoursUntil = (gameDateTime.getTime() - Date.now()) / (1000 * 60 * 60);
 
     let title: string;
@@ -247,12 +253,37 @@ export default function GameDetailScreen() {
     ]);
   };
 
-  if (loading || !game) {
+  if (loading) {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={DARK.green} />
           <Text style={styles.loadingText}>Loading match...</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (!game) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <View style={styles.header}>
+          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+            <ArrowLeft color={DARK.text} size={22} />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Match Details</Text>
+          <View style={{ width: 36 }} />
+        </View>
+        <View style={styles.loadingContainer}>
+          <Text style={{ fontSize: 48, marginBottom: 12 }}>🏏</Text>
+          <Text style={[styles.loadingText, { color: DARK.text, fontSize: 18, fontWeight: '700' }]}>Match Not Found</Text>
+          <Text style={[styles.loadingText, { marginTop: 4 }]}>This match may have been removed.</Text>
+          <TouchableOpacity
+            style={{ backgroundColor: DARK.green, borderRadius: 12, paddingHorizontal: 24, paddingVertical: 12, marginTop: 20 }}
+            onPress={() => router.back()}
+          >
+            <Text style={{ color: '#000', fontSize: 15, fontWeight: '700' }}>Go Back</Text>
+          </TouchableOpacity>
         </View>
       </SafeAreaView>
     );

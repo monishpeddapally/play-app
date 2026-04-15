@@ -329,15 +329,10 @@ export default function CreateGameScreen() {
         safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
       } catch (_) { /* ignore haptics failures */ }
 
+      // Navigate back immediately — the new game will appear in the matches list.
+      // Industry standard: don't block with a dialog after a successful create action.
       setIsCreating(false);
-      showAlert('Game Created', 'Players can now request to join your match.', [
-        {
-          text: 'View Matches',
-          onPress: () => {
-            router.back();
-          },
-        },
-      ]);
+      router.back();
     } catch (error: any) {
       console.error('[CreateGame] Error:', error);
       setIsCreating(false);

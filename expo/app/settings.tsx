@@ -36,9 +36,10 @@ export default function SettingsScreen() {
             try {
               if (!user?.id) return;
 
-              // Delete user's game participations
+              // Delete user's data in dependency order
+              await supabase.from('reliability_events').delete().eq('user_id', user.id);
+              await supabase.from('notifications').delete().eq('user_id', user.id);
               await supabase.from('game_participants').delete().eq('user_id', user.id);
-              // Delete user's game requests
               await supabase.from('game_requests').delete().eq('user_id', user.id);
               // Delete games created by user
               await supabase.from('games').delete().eq('creator_id', user.id);
