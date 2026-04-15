@@ -1,372 +1,243 @@
-import React, { useEffect, useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
-  View,
-  Text,
   StyleSheet,
+  Text,
+  View,
   ScrollView,
-  Pressable,
-  Alert,
+  TouchableOpacity,
   ActivityIndicator,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useLocalSearchParams } from 'expo-router';
-import { UserPlus, UserCheck, UserX, Award, Gamepad2, Trophy, Star, Zap, Flame, Crown } from 'lucide-react-native';
-import { useFriends } from '@/providers/FriendsProvider';
-import { useUser } from '@/providers/UserProvider';
-import { supabase } from '@/lib/supabase-client';
-import { UserProfile } from '@/types';
-import Colors from '@/constants/colors';
-import { BADGE_LABELS, BADGE_COLORS, getBadgeForPoints, type BadgeLevel } from '@/constants/karma';
-import { safeHaptics, Haptics } from '@/lib/haptics';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { ArrowLeft, Shield, UserPlus, UserCheck } from 'lucide-react-native';
+import { router, useLocalSearchParams } from 'expo-router';
 
-const BADGE_ICONS: Record<string, any> = {
-  rookie: Star,
-  player: Zap,
-  champion: Flame,
-  legend: Trophy,
-  mvp: Crown,
+import { useUser } from '@/providers/UserProvider';
+import { useFriends } from '@/providers/FriendsProvider';
+import { useCustomAlert } from '@/components/CustomAlert';
+import { supabase } from '@/lib/supabase-client';
+
+const DARK = {
+  bg: '#0F1419',
+  card: '#1A2028',
+  cardBorder: '#2A3038',
+  text: '#FFFFFF',
+  secondaryText: '#8E8E93',
+  green: '#00D084',
+  red: '#FF453A',
+  orange: '#FF9F0A',
+};
+
+const ROLE_LABELS: Record<string, string> = {
+  batsman: 'Batsman',
+  batter: 'Batter',
+  bowler: 'Bowler',
+  all_rounder: 'All-Rounder',
+  allrounder: 'All-Rounder',
+  wicketkeeper: 'Wicketkeeper',
+  keeper: 'Wicketkeeper',
 };
 
 export default function PlayerProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const insets = useSafeAreaInsets();
   const { user } = useUser();
-  const { isFriend, getFriendshipWith, sendRequest, removeFriend } = useFriends();
+  const { isFriend, sendRequest, getFriendshipWith } = useFriends();
+  const { showAlert, AlertComponent } = useCustomAlert();
 
   const [profile, setProfile] = useState<any>(null);
-  const [karmaSummary, setKarmaSummary] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    loadProfile();
-  }, [id]);
-
-  const loadProfile = async () => {
     if (!id) return;
-    setLoading(true);
-
-    try {
-      const [{ data: userData }, { data: karmaData }] = await Promise.all([
-        supabase
+    (async () => {
+      try {
+        const { data } = await supabase
           .from('users')
-          .select('id, name, email, stats, total_karma, bio, role, created_at')
+          .select('id, name, email, primary_role, batting_position, bowling_type, fielding_position, reliability_score, games_played, created_at')
           .eq('id', id)
-          .single(),
-        supabase
-          .from('karma_summary')
-          .select('*')
-          .eq('user_id', id)
-          .maybeSingle(),
-      ]);
-
-      setProfile(userData);
-      setKarmaSummary(karmaData);
-    } catch (error) {
-      console.error('Failed to load profile:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
+          .single();
+        setProfile(data);
+      } catch (e) {
+        console.error('Failed to fetch player:', e);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [id]);
 
   const handleAddFriend = async () => {
     if (!id) return;
     try {
       await sendRequest.mutateAsync(id);
-      safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
-      Alert.alert('Sent!', 'Friend request sent.');
-    } catch (error: any) {
-      Alert.alert('Error', error.message || 'Failed to send request');
+      showAlert('Sent', 'Friend request sent.');
+    } catch (e: any) {
+      showAlert('Error', e.message || 'Failed to send request');
     }
   };
 
-  const handleRemoveFriend = async () => {
-    const friendship = getFriendshipWith(id!);
-    if (!friendship) return;
-
-    Alert.alert(
-      'Remove Friend',
-      `Remove ${profile?.name} from your friends?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Remove',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await removeFriend.mutateAsync(friendship.friendshipId);
-              safeHaptics.impact();
-            } catch (error: any) {
-              Alert.alert('Error', error.message || 'Failed to remove friend');
-            }
-          },
-        },
-      ]
-    );
-  };
-
-  if (loading) {
+  if (loading || !profile) {
     return (
-      <View style={[styles.container, styles.center, { paddingTop: insets.top }]}>
-        <ActivityIndicator size="large" color={Colors.light.primary} />
-      </View>
+      <SafeAreaView style={styles.container}>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={DARK.green} />
+        </View>
+      </SafeAreaView>
     );
   }
 
-  if (!profile) {
-    return (
-      <View style={[styles.container, styles.center, { paddingTop: insets.top }]}>
-        <Text style={styles.errorText}>Player not found</Text>
-      </View>
-    );
-  }
-
-  const isMe = user?.id === id;
-  const isFriendWithUser = isFriend(id!);
-  const totalKarma = profile.total_karma || karmaSummary?.total_points || 0;
-  const badge = getBadgeForPoints(totalKarma);
-  const BadgeIcon = BADGE_ICONS[badge] || Star;
-  const badgeColor = BADGE_COLORS[badge] || '#8E8E93';
+  const isMe = user?.id === profile.id;
+  const alreadyFriend = isFriend(profile.id);
+  const reliabilityScore = profile.reliability_score ?? 100;
+  const reliabilityColor = reliabilityScore >= 80 ? DARK.green : reliabilityScore >= 50 ? DARK.orange : DARK.red;
 
   return (
-    <ScrollView style={[styles.container, { paddingTop: insets.top }]} contentContainerStyle={styles.scrollContent}>
-      {/* Profile Header */}
-      <View style={styles.profileCard}>
-        <View style={styles.avatarLarge}>
-          <Text style={styles.avatarLargeText}>
-            {(profile.name || '?').charAt(0).toUpperCase()}
-          </Text>
+    <SafeAreaView style={styles.container} edges={['top']}>
+      {/* Header */}
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+          <ArrowLeft color={DARK.text} size={22} />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Player Profile</Text>
+        <View style={{ width: 36 }} />
+      </View>
+
+      <ScrollView showsVerticalScrollIndicator={false}>
+        {/* Avatar + Name */}
+        <View style={styles.profileSection}>
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{(profile.name || '?').charAt(0).toUpperCase()}</Text>
+          </View>
+          <Text style={styles.name}>{profile.name || 'Player'}</Text>
+          {profile.primary_role && (
+            <Text style={styles.role}>{ROLE_LABELS[profile.primary_role] || profile.primary_role}</Text>
+          )}
+
+          {/* Add Friend Button */}
+          {!isMe && !alreadyFriend && (
+            <TouchableOpacity style={styles.addFriendBtn} onPress={handleAddFriend}>
+              <UserPlus color="#000" size={18} />
+              <Text style={styles.addFriendText}>Add Friend</Text>
+            </TouchableOpacity>
+          )}
+          {!isMe && alreadyFriend && (
+            <View style={styles.friendBadge}>
+              <UserCheck color={DARK.green} size={16} />
+              <Text style={styles.friendBadgeText}>Friends</Text>
+            </View>
+          )}
         </View>
-        <Text style={styles.profileName}>{profile.name || 'Unknown'}</Text>
-        <Text style={styles.profileEmail}>{profile.email}</Text>
 
-        {profile.bio && (
-          <Text style={styles.bio}>{profile.bio}</Text>
-        )}
-
-        {/* Badge */}
-        <View style={styles.badgeRow}>
-          <View style={[styles.badgePill, { backgroundColor: badgeColor + '20' }]}>
-            <BadgeIcon color={badgeColor} size={16} />
-            <Text style={[styles.badgeLabel, { color: badgeColor }]}>
-              {BADGE_LABELS[badge]} - {totalKarma} pts
-            </Text>
+        {/* Stats */}
+        <View style={styles.statsRow}>
+          <View style={styles.statCard}>
+            <Text style={styles.statValue}>{profile.games_played || 0}</Text>
+            <Text style={styles.statLabel}>Matches</Text>
+          </View>
+          <View style={styles.statCard}>
+            <View style={styles.reliabilityRow}>
+              <Shield color={reliabilityColor} size={14} />
+              <Text style={[styles.statValue, { color: reliabilityColor }]}>{reliabilityScore}%</Text>
+            </View>
+            <Text style={styles.statLabel}>Reliability</Text>
           </View>
         </View>
 
-        {/* Friend Action */}
-        {!isMe && (
-          <View style={styles.actionRow}>
-            {isFriendWithUser ? (
-              <Pressable style={styles.friendButton} onPress={handleRemoveFriend}>
-                <UserCheck color={Colors.light.primary} size={18} />
-                <Text style={styles.friendButtonText}>Friends</Text>
-              </Pressable>
-            ) : (
-              <Pressable style={styles.addFriendButton} onPress={handleAddFriend}>
-                <UserPlus color="#fff" size={18} />
-                <Text style={styles.addFriendText}>Add Friend</Text>
-              </Pressable>
+        {/* Cricket Profile */}
+        <View style={styles.cricketCard}>
+          <Text style={styles.sectionLabel}>CRICKET PROFILE</Text>
+          <View style={styles.cricketGrid}>
+            {profile.batting_position && (
+              <View style={styles.cricketItem}>
+                <Text style={styles.cricketItemLabel}>Batting</Text>
+                <Text style={styles.cricketItemValue}>{profile.batting_position}</Text>
+              </View>
+            )}
+            {profile.bowling_type && (
+              <View style={styles.cricketItem}>
+                <Text style={styles.cricketItemLabel}>Bowling</Text>
+                <Text style={styles.cricketItemValue}>{profile.bowling_type}</Text>
+              </View>
+            )}
+            {profile.fielding_position && (
+              <View style={styles.cricketItem}>
+                <Text style={styles.cricketItemLabel}>Fielding</Text>
+                <Text style={styles.cricketItemValue}>{profile.fielding_position}</Text>
+              </View>
+            )}
+            {profile.primary_role && (
+              <View style={styles.cricketItem}>
+                <Text style={styles.cricketItemLabel}>Role</Text>
+                <Text style={styles.cricketItemValue}>{ROLE_LABELS[profile.primary_role] || profile.primary_role}</Text>
+              </View>
             )}
           </View>
-        )}
-      </View>
+          {!profile.batting_position && !profile.bowling_type && !profile.primary_role && (
+            <Text style={styles.noCricketData}>No cricket profile set up yet</Text>
+          )}
+        </View>
 
-      {/* Stats */}
-      <View style={styles.statsRow}>
-        <View style={styles.statCard}>
-          <Gamepad2 color={Colors.light.primary} size={20} />
-          <Text style={styles.statValue}>{karmaSummary?.games_played || profile.stats?.games || 0}</Text>
-          <Text style={styles.statLabel}>Games</Text>
-        </View>
-        <View style={styles.statCard}>
-          <Trophy color={Colors.light.primary} size={20} />
-          <Text style={styles.statValue}>{karmaSummary?.games_hosted || 0}</Text>
-          <Text style={styles.statLabel}>Hosted</Text>
-        </View>
-        <View style={styles.statCard}>
-          <Award color={Colors.light.primary} size={20} />
-          <Text style={styles.statValue}>{karmaSummary?.bookings_made || 0}</Text>
-          <Text style={styles.statLabel}>Bookings</Text>
-        </View>
-      </View>
-
-      {/* Member Since */}
-      <View style={styles.infoSection}>
-        <Text style={styles.infoLabel}>Member since</Text>
-        <Text style={styles.infoValue}>
-          {profile.created_at
-            ? new Date(profile.created_at).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
-            : 'Unknown'}
-        </Text>
-      </View>
-
-      {profile.stats?.level && (
-        <View style={styles.infoSection}>
-          <Text style={styles.infoLabel}>Skill Level</Text>
-          <Text style={styles.infoValue}>{profile.stats.level}</Text>
-        </View>
-      )}
-    </ScrollView>
+        <View style={{ height: 100 }} />
+      </ScrollView>
+      <AlertComponent />
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.light.background,
+  container: { flex: 1, backgroundColor: DARK.bg },
+  header: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: 16, paddingVertical: 12,
+    borderBottomWidth: 1, borderBottomColor: DARK.cardBorder,
   },
-  center: {
-    alignItems: 'center',
-    justifyContent: 'center',
+  backBtn: {
+    width: 36, height: 36, borderRadius: 18, backgroundColor: DARK.card,
+    justifyContent: 'center', alignItems: 'center',
   },
-  scrollContent: {
-    paddingBottom: 100,
+  headerTitle: { fontSize: 17, fontWeight: '700', color: DARK.text },
+  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  profileSection: { alignItems: 'center', paddingVertical: 28 },
+  avatar: {
+    width: 80, height: 80, borderRadius: 40, backgroundColor: DARK.green,
+    justifyContent: 'center', alignItems: 'center', marginBottom: 12,
   },
-  errorText: {
-    fontSize: 16,
-    color: Colors.light.secondaryText,
+  avatarText: { fontSize: 32, fontWeight: '800', color: '#000' },
+  name: { fontSize: 22, fontWeight: '700', color: DARK.text },
+  role: { fontSize: 14, fontWeight: '600', color: DARK.green, marginTop: 4 },
+  addFriendBtn: {
+    flexDirection: 'row', alignItems: 'center', backgroundColor: DARK.green,
+    paddingHorizontal: 20, paddingVertical: 10, borderRadius: 20, gap: 6, marginTop: 16,
   },
-  profileCard: {
-    backgroundColor: Colors.light.card,
-    marginHorizontal: 20,
-    marginTop: 16,
-    borderRadius: 20,
-    padding: 24,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 4,
+  addFriendText: { fontSize: 14, fontWeight: '700', color: '#000' },
+  friendBadge: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 16,
+    backgroundColor: DARK.green + '20', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20,
   },
-  avatarLarge: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: Colors.light.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 12,
-  },
-  avatarLargeText: {
-    color: '#fff',
-    fontSize: 32,
-    fontWeight: '700',
-  },
-  profileName: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: Colors.light.text,
-  },
-  profileEmail: {
-    fontSize: 14,
-    color: Colors.light.secondaryText,
-    marginTop: 4,
-  },
-  bio: {
-    fontSize: 14,
-    color: Colors.light.text,
-    textAlign: 'center',
-    marginTop: 12,
-    lineHeight: 20,
-  },
-  badgeRow: {
-    marginTop: 14,
-  },
-  badgePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 16,
-    gap: 6,
-  },
-  badgeLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  actionRow: {
-    marginTop: 16,
-    width: '100%',
-  },
-  addFriendButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.light.primary,
-    paddingVertical: 12,
-    borderRadius: 14,
-    gap: 8,
-  },
-  addFriendText: {
-    color: '#fff',
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  friendButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.light.primary + '15',
-    paddingVertical: 12,
-    borderRadius: 14,
-    gap: 8,
-    borderWidth: 1.5,
-    borderColor: Colors.light.primary,
-  },
-  friendButtonText: {
-    color: Colors.light.primary,
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  statsRow: {
-    flexDirection: 'row',
-    paddingHorizontal: 20,
-    gap: 10,
-    marginTop: 16,
-  },
+  friendBadgeText: { fontSize: 14, fontWeight: '600', color: DARK.green },
+  statsRow: { flexDirection: 'row', paddingHorizontal: 16, gap: 10 },
   statCard: {
-    flex: 1,
-    backgroundColor: Colors.light.card,
-    borderRadius: 14,
-    padding: 16,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-    elevation: 1,
+    flex: 1, backgroundColor: DARK.card, borderRadius: 14, padding: 14,
+    alignItems: 'center', borderWidth: 1, borderColor: DARK.cardBorder,
   },
-  statValue: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: Colors.light.text,
-    marginTop: 6,
+  statValue: { fontSize: 22, fontWeight: '800', color: DARK.text },
+  statLabel: { fontSize: 12, color: DARK.secondaryText, marginTop: 4, fontWeight: '600' },
+  reliabilityRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  cricketCard: {
+    backgroundColor: DARK.card, marginHorizontal: 16, marginTop: 12,
+    borderRadius: 16, padding: 16, borderWidth: 1, borderColor: DARK.cardBorder,
   },
-  statLabel: {
-    fontSize: 12,
-    color: Colors.light.secondaryText,
-    marginTop: 2,
-    fontWeight: '500',
+  sectionLabel: {
+    fontSize: 12, fontWeight: '700', color: DARK.secondaryText,
+    letterSpacing: 0.8, marginBottom: 12,
   },
-  infoSection: {
-    backgroundColor: Colors.light.card,
-    marginHorizontal: 20,
-    marginTop: 12,
-    borderRadius: 14,
-    padding: 16,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+  cricketGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  cricketItem: {
+    backgroundColor: DARK.bg, borderRadius: 10, paddingHorizontal: 14,
+    paddingVertical: 10, minWidth: '45%', flex: 1,
   },
-  infoLabel: {
-    fontSize: 14,
-    color: Colors.light.secondaryText,
-    fontWeight: '500',
+  cricketItemLabel: {
+    fontSize: 11, fontWeight: '600', color: DARK.secondaryText,
+    textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4,
   },
-  infoValue: {
-    fontSize: 14,
-    color: Colors.light.text,
-    fontWeight: '600',
-  },
+  cricketItemValue: { fontSize: 15, fontWeight: '700', color: DARK.text },
+  noCricketData: { fontSize: 14, color: DARK.secondaryText, textAlign: 'center', paddingVertical: 12 },
 });

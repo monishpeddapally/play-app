@@ -1,11 +1,10 @@
 {
-  "name": "expo-app",
+  "name": "play-app",
   "main": "expo-router/entry",
   "version": "1.0.0",
   "scripts": {
-    "start": "bunx rork start -p 4qhutxwa7zxslavqopysf --tunnel",
-    "start-web": "bunx rork start -p 4qhutxwa7zxslavqopysf --web --tunnel",
-    "start-web-dev": "DEBUG=expo* bunx rork start -p 4qhutxwa7zxslavqopysf --web --tunnel",
+    "start": "npx expo start",
+    "start:tunnel": "npx expo start --tunnel",
     "lint": "expo lint"
   },
   "dependencies": {
@@ -14,8 +13,6 @@
     "@nkzw/create-context-hook": "^1.1.0",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-navigation/bottom-tabs": "^7.8.12",
-    "@rork-ai/toolkit-sdk": "*",
-    "@stripe/stripe-react-native": "0.50.3",
     "@supabase/supabase-js": "^2.87.1",
     "@tanstack/react-query": "^5.83.0",
     "@trpc/client": "^11.7.2",
@@ -53,7 +50,6 @@
     "react-native-screens": "~4.16.0",
     "react-native-svg": "15.12.1",
     "react-native-web": "^0.21.0",
-    "stripe": "^20.1.0",
     "superjson": "^2.2.6",
     "zod": "^4.1.13"
   },
