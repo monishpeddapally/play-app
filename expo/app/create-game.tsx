@@ -478,9 +478,9 @@ export default function CreateGameScreen() {
                 setEquipmentAvailable(val);
                 if (!val) setSelectedEquipment([]);
               }}
-              trackColor={{ false: DARK.cardBorder, true: DARK.green + '60' }}
-              thumbColor={equipmentAvailable ? DARK.green : '#666'}
-              ios_backgroundColor={DARK.cardBorder}
+              trackColor={{ false: '#48484A', true: DARK.green + '60' }}
+              thumbColor={equipmentAvailable ? DARK.green : '#FFFFFF'}
+              ios_backgroundColor="#48484A"
             />
           </View>
           {equipmentAvailable && (
