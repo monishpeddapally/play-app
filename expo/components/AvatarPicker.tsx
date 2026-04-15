@@ -1,8 +1,22 @@
-import { useRef, useCallback, useEffect } from 'react';
-import { View, Text, TouchableOpacity, Image, StyleSheet } from 'react-native';
-import BottomSheet, { BottomSheetBackdrop, BottomSheetView } from '@gorhom/bottom-sheet';
+import { useRef, useEffect } from 'react';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  Image,
+  StyleSheet,
+  Animated,
+  PanResponder,
+  Dimensions,
+  TouchableWithoutFeedback,
+  Platform,
+} from 'react-native';
 import { AvatarId } from '@/types';
 import { AVATARS } from '@/constants/avatars';
+
+const SCREEN_HEIGHT = Dimensions.get('window').height;
+const SHEET_HEIGHT = 420;
+const DISMISS_THRESHOLD = 100;
 
 const DARK = {
   bg: '#0F1419',
@@ -21,47 +35,116 @@ interface Props {
 }
 
 export default function AvatarPicker({ visible, currentAvatar, onSelect, onClose }: Props) {
-  const bottomSheetRef = useRef<BottomSheet>(null);
+  const translateY = useRef(new Animated.Value(SHEET_HEIGHT)).current;
+  const backdropOpacity = useRef(new Animated.Value(0)).current;
+  const isVisible = useRef(false);
+
+  // Track the current translateY value for the pan responder
+  const currentTranslateY = useRef(0);
+  translateY.addListener(({ value }) => {
+    currentTranslateY.current = value;
+  });
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_, gestureState) => {
+        // Only capture downward drags
+        return gestureState.dy > 4;
+      },
+      onPanResponderMove: (_, gestureState) => {
+        // Only allow dragging down (positive dy), clamped at 0
+        if (gestureState.dy > 0) {
+          translateY.setValue(gestureState.dy);
+        }
+      },
+      onPanResponderRelease: (_, gestureState) => {
+        if (gestureState.dy > DISMISS_THRESHOLD || gestureState.vy > 0.5) {
+          // Dismiss
+          dismiss();
+        } else {
+          // Snap back
+          Animated.spring(translateY, {
+            toValue: 0,
+            useNativeDriver: true,
+            tension: 80,
+            friction: 12,
+          }).start();
+        }
+      },
+    })
+  ).current;
+
+  const show = () => {
+    isVisible.current = true;
+    Animated.parallel([
+      Animated.spring(translateY, {
+        toValue: 0,
+        useNativeDriver: true,
+        tension: 65,
+        friction: 11,
+      }),
+      Animated.timing(backdropOpacity, {
+        toValue: 1,
+        duration: 250,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
+
+  const dismiss = () => {
+    Animated.parallel([
+      Animated.timing(translateY, {
+        toValue: SHEET_HEIGHT,
+        duration: 250,
+        useNativeDriver: true,
+      }),
+      Animated.timing(backdropOpacity, {
+        toValue: 0,
+        duration: 250,
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      isVisible.current = false;
+      onClose();
+    });
+  };
 
   useEffect(() => {
-    if (visible) {
-      bottomSheetRef.current?.expand();
-    } else {
-      bottomSheetRef.current?.close();
+    if (visible && !isVisible.current) {
+      show();
+    } else if (!visible && isVisible.current) {
+      dismiss();
     }
   }, [visible]);
 
-  const renderBackdrop = useCallback(
-    (props: any) => (
-      <BottomSheetBackdrop
-        {...props}
-        disappearsOnIndex={-1}
-        appearsOnIndex={0}
-        opacity={0.6}
-        pressBehavior="close"
-      />
-    ),
-    []
-  );
-
-  const handleSheetChanges = useCallback((index: number) => {
-    if (index === -1) {
-      onClose();
-    }
-  }, [onClose]);
+  if (!visible && !isVisible.current) return null;
 
   return (
-    <BottomSheet
-      ref={bottomSheetRef}
-      index={-1}
-      enablePanDownToClose
-      enableDynamicSizing
-      backdropComponent={renderBackdrop}
-      onChange={handleSheetChanges}
-      handleIndicatorStyle={styles.handleIndicator}
-      backgroundStyle={styles.sheetBackground}
-    >
-      <BottomSheetView style={styles.content}>
+    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+      {/* Backdrop */}
+      <TouchableWithoutFeedback onPress={dismiss}>
+        <Animated.View
+          style={[
+            styles.backdrop,
+            { opacity: backdropOpacity.interpolate({ inputRange: [0, 1], outputRange: [0, 0.6] }) },
+          ]}
+        />
+      </TouchableWithoutFeedback>
+
+      {/* Sheet */}
+      <Animated.View
+        style={[
+          styles.sheet,
+          { transform: [{ translateY }] },
+        ]}
+        {...panResponder.panHandlers}
+      >
+        {/* Handle */}
+        <View style={styles.handleContainer}>
+          <View style={styles.handle} />
+        </View>
+
         <Text style={styles.title}>Choose Your Avatar</Text>
         <Text style={styles.subtitle}>Pick your cricket legend</Text>
 
@@ -92,28 +175,39 @@ export default function AvatarPicker({ visible, currentAvatar, onSelect, onClose
           })}
         </View>
 
-        <TouchableOpacity style={styles.closeButton} onPress={onClose}>
+        <TouchableOpacity style={styles.closeButton} onPress={dismiss}>
           <Text style={styles.closeText}>Done</Text>
         </TouchableOpacity>
-      </BottomSheetView>
-    </BottomSheet>
+      </Animated.View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  sheetBackground: {
+  backdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: '#000',
+  },
+  sheet: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
     backgroundColor: DARK.bg,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
+    paddingHorizontal: 16,
+    paddingBottom: Platform.OS === 'ios' ? 40 : 24,
   },
-  handleIndicator: {
-    backgroundColor: DARK.cardBorder,
+  handleContainer: {
+    alignItems: 'center',
+    paddingVertical: 12,
+  },
+  handle: {
     width: 36,
     height: 4,
-  },
-  content: {
-    paddingHorizontal: 16,
-    paddingBottom: 40,
+    borderRadius: 2,
+    backgroundColor: DARK.cardBorder,
   },
   title: {
     fontSize: 22,
