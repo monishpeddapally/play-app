@@ -33,6 +33,7 @@ const mapGame = (g: any): Game => ({
   equipment_provided: g.equipment_provided,
   equipment_required: g.equipment_required,
   creator_name: g.users?.name || g.creator_name || 'Unknown',
+  creator_avatar_id: g.users?.avatar_id || g.creator_avatar_id || null,
   created_at: g.created_at,
 });
 
@@ -48,7 +49,7 @@ export const [GamesProvider, useGames] = createContextHook(() => {
         const today = new Date().toISOString().split('T')[0];
         const { data, error } = await supabase
           .from('games')
-          .select('*, venues(name, location, image), users!games_creator_id_fkey(name)')
+          .select('*, venues(name, location, image), users!games_creator_id_fkey(name, avatar_id)')
           .in('status', ['open', 'full'])
           .gte('date', today)
           .order('date', { ascending: true });
@@ -77,7 +78,7 @@ export const [GamesProvider, useGames] = createContextHook(() => {
       try {
         const { data: created, error: createdError } = await supabase
           .from('games')
-          .select('*, venues(name, location, image), users!games_creator_id_fkey(name)')
+          .select('*, venues(name, location, image), users!games_creator_id_fkey(name, avatar_id)')
           .eq('creator_id', user.id)
           .order('date', { ascending: false });
 
@@ -85,7 +86,7 @@ export const [GamesProvider, useGames] = createContextHook(() => {
 
         const { data: participations, error: joinedError } = await supabase
           .from('game_participants')
-          .select('game_id, games(*, venues(name, location, image), users!games_creator_id_fkey(name))')
+          .select('game_id, games(*, venues(name, location, image), users!games_creator_id_fkey(name, avatar_id))')
           .eq('user_id', user.id)
           .eq('status', 'joined');
 

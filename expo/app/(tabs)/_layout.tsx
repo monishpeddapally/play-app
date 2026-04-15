@@ -102,6 +102,7 @@ export default function TabLayout() {
       tabBar={(props) => <CustomTabBar {...props} />}
       screenOptions={{
         headerShown: false,
+        sceneStyle: { backgroundColor: '#0F1419' },
       }}
     >
       <Tabs.Screen

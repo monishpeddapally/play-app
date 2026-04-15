@@ -3,6 +3,7 @@ import { MapPin, Clock, Users } from 'lucide-react-native';
 import { Game } from '@/types';
 import { toLocalDateString } from '@/lib/date-utils';
 import { FORMAT_LABELS_SHORT, BALL_LABELS as SHARED_BALL_LABELS, BALL_COLORS as SHARED_BALL_COLORS } from '@/lib/format-labels';
+import CricketAvatar from '@/components/CricketAvatar';
 
 const DARK = {
   bg: '#0F1419',
@@ -122,11 +123,7 @@ export default function GameCard({
       {/* Footer: host + spots / price */}
       <View style={styles.cardFooter}>
         <View style={styles.hostInfo}>
-          <View style={styles.hostAvatar}>
-            <Text style={styles.hostInitial}>
-              {(game.creator_name || 'U').charAt(0).toUpperCase()}
-            </Text>
-          </View>
+          <CricketAvatar avatarId={game.creator_avatar_id} fallbackName={game.creator_name} size={28} />
           <Text style={styles.hostName} numberOfLines={1}>
             {game.creator_name || 'Unknown'}
           </Text>
@@ -264,19 +261,7 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 8,
   },
-  hostAvatar: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: DARK.green,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  hostInitial: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '700',
-  },
+
   hostName: {
     fontSize: 13,
     color: DARK.secondaryText,

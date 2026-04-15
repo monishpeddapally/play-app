@@ -3,6 +3,8 @@ import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { ThemeProvider, DarkTheme } from "@react-navigation/native";
+import * as SystemUI from "expo-system-ui";
 import { StyleSheet, View, Image, StatusBar } from "react-native";
 import { GamesProvider } from "@/providers/GamesProvider";
 import { UserProvider } from "@/providers/UserProvider";
@@ -10,6 +12,25 @@ import { FriendsProvider } from "@/providers/FriendsProvider";
 import { trpc, trpcClient } from "@/lib/trpc";
 import { initializeDB } from "@/backend/db";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+
+// Set native root view background to match app theme — prevents white flash
+// during navigation transitions (industry best practice for dark-themed apps)
+SystemUI.setBackgroundColorAsync('#0F1419');
+
+// Custom dark navigation theme matching our design system
+const AppNavigationTheme = {
+  ...DarkTheme,
+  dark: true,
+  colors: {
+    ...DarkTheme.colors,
+    primary: '#00D084',
+    background: '#0F1419',
+    card: '#1A2028',
+    text: '#FFFFFF',
+    border: '#2A3038',
+    notification: '#00D084',
+  },
+};
 
 SplashScreen.preventAutoHideAsync();
 
@@ -134,19 +155,21 @@ export default function RootLayout() {
   return (
     <ErrorBoundary>
       <StatusBar barStyle="light-content" backgroundColor="#0F1419" />
-      <trpc.Provider client={trpcClient} queryClient={queryClient}>
-        <QueryClientProvider client={queryClient}>
-          <UserProvider>
-            <GamesProvider>
-              <FriendsProvider>
-                <GestureHandlerRootView style={styles.container}>
-                  <RootLayoutNav />
-                </GestureHandlerRootView>
-              </FriendsProvider>
-            </GamesProvider>
-          </UserProvider>
-        </QueryClientProvider>
-      </trpc.Provider>
+      <ThemeProvider value={AppNavigationTheme}>
+        <trpc.Provider client={trpcClient} queryClient={queryClient}>
+          <QueryClientProvider client={queryClient}>
+            <UserProvider>
+              <GamesProvider>
+                <FriendsProvider>
+                  <GestureHandlerRootView style={styles.container}>
+                    <RootLayoutNav />
+                  </GestureHandlerRootView>
+                </FriendsProvider>
+              </GamesProvider>
+            </UserProvider>
+          </QueryClientProvider>
+        </trpc.Provider>
+      </ThemeProvider>
     </ErrorBoundary>
   );
 }
@@ -154,6 +177,7 @@ export default function RootLayout() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: '#0F1419',
   },
   welcomeContainer: {
     flex: 1,

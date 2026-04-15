@@ -35,6 +35,7 @@ export interface Game {
   equipment_provided?: string[];
   equipment_required?: boolean;
   creator_name?: string;
+  creator_avatar_id?: AvatarId;
   created_at?: string;
 }
 

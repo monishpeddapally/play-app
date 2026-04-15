@@ -118,7 +118,12 @@ export default function HomeScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Date Filters */}
+        {/* Open Games Header + Filters */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Open Games</Text>
+          {!isLoading && <Text style={styles.sectionCount}>{filteredGames.length} games</Text>}
+        </View>
+
         <View style={styles.filterRow}>
           {(['all', 'today', 'tomorrow', 'weekend'] as DateFilter[]).map((f) => (
             <TouchableOpacity
@@ -134,12 +139,6 @@ export default function HomeScreen() {
               </Text>
             </TouchableOpacity>
           ))}
-        </View>
-
-        {/* Open Games Header */}
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Open Games</Text>
-          {!isLoading && <Text style={styles.sectionCount}>{filteredGames.length} games</Text>}
         </View>
 
         {/* Games List */}
