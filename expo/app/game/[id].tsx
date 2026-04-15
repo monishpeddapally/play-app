@@ -8,10 +8,12 @@ import {
   ActivityIndicator,
   TextInput,
   RefreshControl,
+  Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { MapPin, Clock, Users, ArrowLeft, Shield, Circle, ChevronDown, ChevronUp } from 'lucide-react-native';
+import { MapPin, Clock, Users, ArrowLeft, Shield, Circle, ChevronDown, ChevronUp, Zap, Calendar } from 'lucide-react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
 import { safeHaptics, Haptics } from '@/lib/haptics';
 import { toLocalDateString, parseGameDateTime } from '@/lib/date-utils';
 import { formatLabel, SKILL_COLORS as SKILL_COLORS_MAP, BALL_LABELS, displayLabel } from '@/lib/format-labels';
@@ -22,6 +24,8 @@ import { useCustomAlert } from '@/components/CustomAlert';
 import CricketAvatar from '@/components/CricketAvatar';
 import { supabase } from '@/lib/supabase-client';
 import { Game, GameRequest } from '@/types';
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 const DARK = {
   bg: '#0F1419',
@@ -39,6 +43,30 @@ const SKILL_COLORS: Record<string, string> = {
   intermediate: '#FF9F0A',
   advanced: '#FF453A',
   all: '#8E8E93',
+};
+
+const FORMAT_EMOJI: Record<string, string> = {
+  'T20': '🏏',
+  'T10': '⚡',
+  'Box Cricket': '📦',
+  'Tape Ball': '🎾',
+  'Net Session': '🥅',
+  'Custom': '⚙️',
+};
+
+const FORMAT_GRADIENT: Record<string, [string, string]> = {
+  'T20': ['#1A3A2A', '#0F1419'],
+  'T10': ['#2A2A1A', '#0F1419'],
+  'Box Cricket': ['#1A2A3A', '#0F1419'],
+  'Tape Ball': ['#2A1A2A', '#0F1419'],
+  'Net Session': ['#1A2A2A', '#0F1419'],
+  'Custom': ['#2A2A2A', '#0F1419'],
+};
+
+const BALL_EMOJI: Record<string, string> = {
+  'Leather': '🔴',
+  'Tennis': '🟡',
+  'Tape': '⚪',
 };
 
 export default function GameDetailScreen() {
@@ -70,7 +98,6 @@ export default function GameDetailScreen() {
 
       if (gameError) throw gameError;
       if (!gameData) {
-        // Game was deleted or doesn't exist
         setGame(null);
         setLoading(false);
         return;
@@ -148,6 +175,27 @@ export default function GameDetailScreen() {
     return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
   };
 
+  const formatFullDate = (dateStr: string) => {
+    const d = new Date(dateStr + 'T00:00:00');
+    return d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  };
+
+  const getTimeUntil = (dateStr: string, timeStr: string) => {
+    const gameDate = parseGameDateTime(dateStr, timeStr);
+    const now = new Date();
+    const diff = gameDate.getTime() - now.getTime();
+    if (diff <= 0) return null;
+    const hours = Math.floor(diff / (1000 * 60 * 60));
+    const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+    if (hours >= 48) {
+      const days = Math.floor(hours / 24);
+      return `${days} days away`;
+    }
+    if (hours >= 24) return 'Tomorrow';
+    if (hours > 0) return `${hours}h ${minutes}m`;
+    return `${minutes}m`;
+  };
+
   const handleRequestToJoin = async () => {
     if (!isSignedIn) {
       showAlert('Sign In Required', 'Please sign in to request to join games', [
@@ -193,7 +241,6 @@ export default function GameDetailScreen() {
     let confirmLabel: string;
 
     if (hoursUntil <= 12 && hoursUntil > 0) {
-      // Critical window — severe penalty
       title = 'Leave Within 12 Hours?';
       message = 'This match starts very soon. Leaving now will:\n\n' +
         '• Reduce your reliability score by 25 points\n' +
@@ -201,7 +248,6 @@ export default function GameDetailScreen() {
         'Consider staying — the team is counting on you.';
       confirmLabel = 'Leave Anyway (−25)';
     } else if (hoursUntil <= 24 && hoursUntil > 0) {
-      // Warning window — moderate penalty
       title = 'Leave Within 24 Hours?';
       message = 'This match starts within 24 hours. Leaving now will:\n\n' +
         '• Reduce your reliability score by 10 points\n' +
@@ -209,7 +255,6 @@ export default function GameDetailScreen() {
         'Try to give more notice next time.';
       confirmLabel = 'Leave Anyway (−10)';
     } else {
-      // Free window — no penalty
       title = 'Leave Match?';
       message = 'Are you sure you want to leave this match? The spot will be opened for others.';
       confirmLabel = 'Leave';
@@ -291,39 +336,69 @@ export default function GameDetailScreen() {
 
   const joined = isGameJoined(game.id);
   const isCreator = isGameCreator(game.id);
-  const spotsLeft = (game.spots_total || game.max_players) - (game.spots_filled || game.current_players);
+  const spotsFilled = game.spots_filled || game.current_players;
+  const spotsTotal = game.spots_total || game.max_players;
+  const spotsLeft = spotsTotal - spotsFilled;
   const isFull = spotsLeft <= 0;
+  const fillPercent = spotsTotal > 0 ? Math.min(spotsFilled / spotsTotal, 1) : 0;
   const skillColor = SKILL_COLORS[game.skill_level] || DARK.secondaryText;
   const pendingRequests = requests.filter(r => r.status === 'pending');
-
-  // Determine if the game is in the past (completed or date has passed)
   const isPastGame = game.status === 'completed' || game.date < toLocalDateString(new Date());
+  const timeUntil = !isPastGame ? getTimeUntil(game.date, game.start_time) : null;
+  const gradientColors = FORMAT_GRADIENT[game.format] || FORMAT_GRADIENT['Custom'];
+  const formatEmoji = FORMAT_EMOJI[game.format] || '🏏';
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <ArrowLeft color={DARK.text} size={22} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Match Details</Text>
-        <View style={{ width: 36 }} />
-      </View>
-
       <ScrollView
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={DARK.green} />}
+        stickyHeaderIndices={[0]}
       >
-        {/* Cricket Hero Banner */}
-        <View style={styles.heroBanner}>
+        {/* Floating Header */}
+        <View style={styles.stickyHeader}>
+          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+            <ArrowLeft color={DARK.text} size={22} />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle} numberOfLines={1}>{formatLabel(game.format)}</Text>
+          <View style={{ width: 36 }} />
+        </View>
+
+        {/* Hero Section */}
+        <LinearGradient colors={gradientColors} style={styles.heroBanner}>
+          {/* Large format emoji */}
+          <Text style={styles.heroEmoji}>{formatEmoji}</Text>
+
           <Text style={styles.heroFormat}>{formatLabel(game.format)}</Text>
           {game.custom_overs && <Text style={styles.heroOvers}>{game.custom_overs} Overs</Text>}
-          <View style={[styles.skillBadge, { borderColor: skillColor }]}>
-            <Text style={[styles.skillText, { color: skillColor }]}>
-              {(game.skill_level || 'All').charAt(0).toUpperCase() + (game.skill_level || 'all').slice(1)} Level
-            </Text>
+
+          {/* Quick info chips */}
+          <View style={styles.heroChips}>
+            {game.ball_type && (
+              <View style={styles.heroChip}>
+                <Text style={styles.heroChipText}>{BALL_EMOJI[game.ball_type] || '🏐'} {game.ball_type}</Text>
+              </View>
+            )}
+            {game.players_per_side && (
+              <View style={styles.heroChip}>
+                <Text style={styles.heroChipText}>{game.players_per_side}v{game.players_per_side}</Text>
+              </View>
+            )}
+            <View style={[styles.heroChip, { borderColor: skillColor }]}>
+              <Text style={[styles.heroChipText, { color: skillColor }]}>
+                {(game.skill_level || 'All').charAt(0).toUpperCase() + (game.skill_level || 'all').slice(1)}
+              </Text>
+            </View>
           </View>
-        </View>
+
+          {/* Countdown badge */}
+          {timeUntil && (
+            <View style={styles.countdownBadge}>
+              <Zap color={DARK.green} size={14} />
+              <Text style={styles.countdownText}>Starts in {timeUntil}</Text>
+            </View>
+          )}
+        </LinearGradient>
 
         <View style={styles.content}>
           {/* Status Banner */}
@@ -338,91 +413,75 @@ export default function GameDetailScreen() {
             </View>
           )}
 
-          {/* Match Info Card */}
-          <View style={styles.infoCard}>
-            <Text style={styles.sectionLabel}>MATCH INFO</Text>
-
-            <View style={styles.detailRow}>
-              <MapPin color={DARK.green} size={18} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.detailText}>{game.venue_name || 'TBD'}</Text>
-                {game.venue_address && <Text style={styles.detailSubtext}>{game.venue_address}</Text>}
-              </View>
-            </View>
-
-            <View style={styles.detailRow}>
-              <Clock color={DARK.green} size={18} />
-              <View>
-                <Text style={styles.detailText}>{formatDate(game.date)}</Text>
-                <Text style={styles.detailSubtext}>{game.start_time} – {game.end_time}</Text>
-              </View>
-            </View>
-
-            <View style={styles.detailRow}>
+          {/* Spots Progress Card */}
+          <View style={styles.spotsCard}>
+            <View style={styles.spotsHeader}>
               <Users color={DARK.green} size={18} />
-              <View>
-                <Text style={styles.detailText}>
-                  {game.spots_filled || game.current_players} / {game.spots_total || game.max_players} players
-                </Text>
-                <Text style={styles.detailSubtext}>
-                  {game.players_per_side ? `${game.players_per_side}v${game.players_per_side}` : ''}
-                  {game.players_per_side && spotsLeft > 0 ? ' · ' : ''}
-                  {isFull ? 'Match is full' : `${spotsLeft} spots open`}
-                </Text>
-              </View>
+              <Text style={styles.spotsTitle}>
+                {spotsFilled} / {spotsTotal} Players
+              </Text>
+              {!isFull && !isPastGame && (
+                <View style={styles.spotsOpenBadge}>
+                  <Text style={styles.spotsOpenText}>{spotsLeft} open</Text>
+                </View>
+              )}
+              {isFull && (
+                <View style={[styles.spotsOpenBadge, { backgroundColor: DARK.orange + '20' }]}>
+                  <Text style={[styles.spotsOpenText, { color: DARK.orange }]}>Full</Text>
+                </View>
+              )}
             </View>
-
-            {/* Hosted by */}
-            <View style={styles.detailRow}>
-              <Shield color={DARK.green} size={18} />
-              <Text style={styles.detailText}>Hosted by {(game as any).creator_name || 'Unknown'}</Text>
+            {/* Progress bar */}
+            <View style={styles.progressTrack}>
+              <View style={[styles.progressFill, { width: `${fillPercent * 100}%`, backgroundColor: isFull ? DARK.orange : DARK.green }]} />
             </View>
           </View>
 
-          {/* Cricket Details Card */}
-          <View style={styles.infoCard}>
-            <Text style={styles.sectionLabel}>CRICKET DETAILS</Text>
-
-            <View style={styles.cricketGrid}>
-              <View style={styles.cricketItem}>
-                <Text style={styles.cricketItemLabel}>Format</Text>
-                <Text style={styles.cricketItemValue}>{formatLabel(game.format)}</Text>
-              </View>
-              {game.custom_overs && (
-                <View style={styles.cricketItem}>
-                  <Text style={styles.cricketItemLabel}>Overs</Text>
-                  <Text style={styles.cricketItemValue}>{game.custom_overs}</Text>
-                </View>
-              )}
-              {game.ball_type && (
-                <View style={styles.cricketItem}>
-                  <Text style={styles.cricketItemLabel}>Ball</Text>
-                  <Text style={styles.cricketItemValue}>
-                    {displayLabel(game.ball_type, BALL_LABELS)}
-                  </Text>
-                </View>
-              )}
-              {game.players_per_side && (
-                <View style={styles.cricketItem}>
-                  <Text style={styles.cricketItemLabel}>Per Side</Text>
-                  <Text style={styles.cricketItemValue}>{game.players_per_side}</Text>
-                </View>
-              )}
+          {/* When & Where — side by side compact cards */}
+          <View style={styles.whenWhereRow}>
+            <View style={[styles.compactCard, { flex: 1 }]}>
+              <Calendar color={DARK.green} size={18} />
+              <Text style={styles.compactLabel}>When</Text>
+              <Text style={styles.compactValue}>{formatDate(game.date)}</Text>
+              <Text style={styles.compactSub}>{game.start_time}</Text>
             </View>
-
-            {game.equipment_provided && game.equipment_provided.length > 0 && (
-              <View style={styles.equipmentBadge}>
-                <Text style={styles.equipmentText}>
-                  🏏 Host sharing: {game.equipment_provided.join(', ')}
-                </Text>
-              </View>
-            )}
+            <View style={[styles.compactCard, { flex: 1.4 }]}>
+              <MapPin color={DARK.green} size={18} />
+              <Text style={styles.compactLabel}>Where</Text>
+              <Text style={styles.compactValue} numberOfLines={1}>{game.venue_name || 'TBD'}</Text>
+              {game.venue_address && <Text style={styles.compactSub} numberOfLines={1}>{game.venue_address}</Text>}
+            </View>
           </View>
+
+          {/* Host card */}
+          <TouchableOpacity
+            style={styles.hostCard}
+            onPress={() => {
+              if (game.creator_id) router.push(`/player/${game.creator_id}` as any);
+            }}
+            activeOpacity={0.7}
+          >
+            <CricketAvatar avatarId={(game as any).creator?.avatar_id} fallbackName={(game as any).creator_name} size={40} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.hostName}>{(game as any).creator_name || 'Unknown'}</Text>
+              <Text style={styles.hostLabel}>Match Host</Text>
+            </View>
+            <ArrowLeft color={DARK.secondaryText} size={16} style={{ transform: [{ rotate: '180deg' }] }} />
+          </TouchableOpacity>
+
+          {/* Equipment badge */}
+          {game.equipment_provided && game.equipment_provided.length > 0 && (
+            <View style={styles.equipmentBadge}>
+              <Text style={styles.equipmentText}>
+                🏏 Host is sharing: {game.equipment_provided.join(', ')}
+              </Text>
+            </View>
+          )}
 
           {/* Description */}
           {game.description && (
-            <View style={styles.infoCard}>
-              <Text style={styles.sectionLabel}>NOTES</Text>
+            <View style={styles.notesCard}>
+              <Text style={styles.notesLabel}>Notes from host</Text>
               <Text style={styles.descriptionText}>{game.description}</Text>
             </View>
           )}
@@ -434,9 +493,16 @@ export default function GameDetailScreen() {
                 style={styles.requestsHeader}
                 onPress={() => setShowRequests(!showRequests)}
               >
-                <Text style={styles.sectionLabel}>
-                  JOIN REQUESTS {pendingRequests.length > 0 && `(${pendingRequests.length} pending)`}
-                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Text style={styles.sectionLabel}>
+                    JOIN REQUESTS
+                  </Text>
+                  {pendingRequests.length > 0 && (
+                    <View style={styles.pendingCountBadge}>
+                      <Text style={styles.pendingCountText}>{pendingRequests.length}</Text>
+                    </View>
+                  )}
+                </View>
                 {showRequests ? (
                   <ChevronUp color={DARK.secondaryText} size={18} />
                 ) : (
@@ -512,13 +578,23 @@ export default function GameDetailScreen() {
 
           {/* Players List */}
           <View style={styles.infoCard}>
-            <Text style={styles.sectionLabel}>PLAYERS ({participants.length})</Text>
+            <Text style={styles.sectionLabel}>SQUAD ({participants.length})</Text>
             {participants.length === 0 ? (
-              <Text style={styles.noPlayers}>No players yet — be the first to join</Text>
+              <View style={styles.emptyPlayersContainer}>
+                <Text style={styles.emptyPlayersEmoji}>👥</Text>
+                <Text style={styles.noPlayers}>No players yet — be the first to join</Text>
+              </View>
             ) : (
               participants.map((p: any, index: number) => (
-                <View key={p.id || index} style={styles.playerRow}>
-                  <CricketAvatar avatarId={p.user?.avatar_id} fallbackName={p.user?.name} size={36} />
+                <TouchableOpacity
+                  key={p.id || index}
+                  style={[styles.playerRow, index < participants.length - 1 && styles.playerRowBorder]}
+                  onPress={() => {
+                    if (p.user_id) router.push(`/player/${p.user_id}` as any);
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <CricketAvatar avatarId={p.user?.avatar_id} fallbackName={p.user?.name} size={40} />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.playerName}>{p.user?.name || 'Player'}</Text>
                     <Text style={styles.playerRole}>
@@ -531,7 +607,7 @@ export default function GameDetailScreen() {
                       <Text style={styles.hostTagText}>Host</Text>
                     </View>
                   )}
-                </View>
+                </TouchableOpacity>
               ))
             )}
           </View>
@@ -620,6 +696,14 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: DARK.bg,
   },
+  stickyHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: DARK.bg + 'F0',
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -652,39 +736,68 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: DARK.secondaryText,
   },
+  // Hero
   heroBanner: {
-    backgroundColor: DARK.card,
-    paddingVertical: 32,
+    paddingTop: 20,
+    paddingBottom: 28,
     paddingHorizontal: 20,
     alignItems: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: DARK.cardBorder,
+  },
+  heroEmoji: {
+    fontSize: 56,
+    marginBottom: 12,
   },
   heroFormat: {
-    fontSize: 28,
+    fontSize: 30,
     fontWeight: '800',
     color: DARK.text,
+    letterSpacing: -0.5,
     marginBottom: 4,
   },
   heroOvers: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: '600',
     color: DARK.green,
-    marginBottom: 12,
+    marginBottom: 14,
   },
-  skillBadge: {
-    borderWidth: 1,
-    borderRadius: 8,
+  heroChips: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 16,
+  },
+  heroChip: {
     paddingHorizontal: 12,
-    paddingVertical: 4,
+    paddingVertical: 5,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: DARK.cardBorder,
+    backgroundColor: DARK.card + '80',
   },
-  skillText: {
+  heroChipText: {
     fontSize: 13,
     fontWeight: '600',
+    color: DARK.text,
+  },
+  countdownBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: DARK.green + '15',
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: DARK.green + '30',
+  },
+  countdownText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: DARK.green,
   },
   content: {
     padding: 16,
   },
+  // Status banners
   cancelledBanner: {
     backgroundColor: DARK.red + '20',
     borderRadius: 12,
@@ -709,6 +822,138 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     textAlign: 'center',
   },
+  // Spots progress
+  spotsCard: {
+    backgroundColor: DARK.card,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: DARK.cardBorder,
+  },
+  spotsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 12,
+  },
+  spotsTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: DARK.text,
+    flex: 1,
+  },
+  spotsOpenBadge: {
+    backgroundColor: DARK.green + '20',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  spotsOpenText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: DARK.green,
+  },
+  progressTrack: {
+    height: 6,
+    backgroundColor: DARK.bg,
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: 6,
+    borderRadius: 3,
+  },
+  // When & Where
+  whenWhereRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 12,
+  },
+  compactCard: {
+    backgroundColor: DARK.card,
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: DARK.cardBorder,
+    gap: 4,
+  },
+  compactLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: DARK.secondaryText,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginTop: 6,
+  },
+  compactValue: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: DARK.text,
+  },
+  compactSub: {
+    fontSize: 13,
+    color: DARK.secondaryText,
+  },
+  // Host
+  hostCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: DARK.card,
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: DARK.cardBorder,
+  },
+  hostName: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: DARK.text,
+  },
+  hostLabel: {
+    fontSize: 12,
+    color: DARK.green,
+    fontWeight: '600',
+    marginTop: 1,
+  },
+  // Equipment
+  equipmentBadge: {
+    backgroundColor: DARK.green + '12',
+    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: DARK.green + '25',
+  },
+  equipmentText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: DARK.green,
+  },
+  // Notes
+  notesCard: {
+    backgroundColor: DARK.card,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: DARK.cardBorder,
+  },
+  notesLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: DARK.secondaryText,
+    marginBottom: 8,
+  },
+  descriptionText: {
+    fontSize: 15,
+    color: DARK.text,
+    lineHeight: 22,
+  },
+  // Generic info card
   infoCard: {
     backgroundColor: DARK.card,
     borderRadius: 16,
@@ -724,70 +969,24 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
     marginBottom: 14,
   },
-  detailRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-    marginBottom: 14,
-  },
-  detailText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: DARK.text,
-  },
-  detailSubtext: {
-    fontSize: 13,
-    color: DARK.secondaryText,
-    marginTop: 2,
-  },
-  cricketGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-    marginBottom: 12,
-  },
-  cricketItem: {
-    backgroundColor: DARK.bg,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    minWidth: '45%',
-    flex: 1,
-  },
-  cricketItemLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: DARK.secondaryText,
-    marginBottom: 4,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  cricketItemValue: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: DARK.text,
-  },
-  equipmentBadge: {
-    backgroundColor: DARK.green + '15',
-    borderRadius: 10,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-  },
-  equipmentText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: DARK.green,
-  },
-  descriptionText: {
-    fontSize: 15,
-    color: DARK.secondaryText,
-    lineHeight: 22,
-  },
   // Join requests (host)
   requestsHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+  },
+  pendingCountBadge: {
+    backgroundColor: DARK.green,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  pendingCountText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#000',
   },
   requestRow: {
     paddingVertical: 12,
@@ -800,7 +999,6 @@ const styles = StyleSheet.create({
     gap: 12,
     marginBottom: 10,
   },
-
   requestName: {
     fontSize: 15,
     fontWeight: '600',
@@ -883,10 +1081,13 @@ const styles = StyleSheet.create({
   playerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 12,
+    paddingVertical: 10,
     gap: 12,
   },
-
+  playerRowBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: DARK.cardBorder,
+  },
   playerName: {
     fontSize: 15,
     fontWeight: '600',
@@ -897,11 +1098,18 @@ const styles = StyleSheet.create({
     color: DARK.secondaryText,
     marginTop: 1,
   },
+  emptyPlayersContainer: {
+    alignItems: 'center',
+    paddingVertical: 16,
+  },
+  emptyPlayersEmoji: {
+    fontSize: 32,
+    marginBottom: 8,
+  },
   noPlayers: {
     fontSize: 14,
     color: DARK.secondaryText,
     textAlign: 'center',
-    paddingVertical: 12,
   },
   hostTag: {
     backgroundColor: DARK.green + '20',
