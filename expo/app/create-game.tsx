@@ -84,7 +84,6 @@ const BALL_TYPE_OPTIONS: { name: BallType; emoji: string }[] = [
   { name: 'Leather', emoji: '🔴' },
   { name: 'Tennis', emoji: '🟡' },
   { name: 'Tape', emoji: '⚪' },
-  { name: 'Cork', emoji: '🟠' },
 ];
 
 const SKILL_LEVELS: Array<'beginner' | 'intermediate' | 'advanced'> = [
@@ -109,8 +108,8 @@ const EQUIPMENT_OPTIONS: { name: string; emoji: string }[] = [
 const HOURS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
 const MINUTES = ['00', '30'];
 const MERIDIEMS = ['AM', 'PM'];
-const WHEEL_ITEM_HEIGHT = 48;
-const VISIBLE_ITEMS = 5; // Apple shows 5 rows
+const WHEEL_ITEM_HEIGHT = 40;
+const VISIBLE_ITEMS = 3;
 const WHEEL_HEIGHT = WHEEL_ITEM_HEIGHT * VISIBLE_ITEMS;
 
 const generateDateOptions = () => {
@@ -119,7 +118,7 @@ const generateDateOptions = () => {
     const d = new Date();
     d.setDate(d.getDate() + i);
     const iso = toLocalDateString(d);
-    const dayName = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : d.toLocaleDateString('en-US', { weekday: 'short' });
+    const dayName = i === 0 ? 'Today' : i === 1 ? 'Tmrw' : d.toLocaleDateString('en-US', { weekday: 'short' });
     const dayNum = d.getDate().toString();
     const month = d.toLocaleDateString('en-US', { month: 'short' });
     dates.push({ value: iso, dayName, dayNum, month });
@@ -128,22 +127,23 @@ const generateDateOptions = () => {
 };
 
 // Apple-style scroll wheel column
-function WheelColumn({ items, selected, onSelect, width = 64 }: {
+function WheelColumn({ items, selected, onSelect, width = 56 }: {
   items: string[];
   selected: string;
   onSelect: (value: string) => void;
   width?: number;
 }) {
   const scrollY = useRef(new Animated.Value(0)).current;
-  const scrollRef = useRef<ScrollView>(null);
-  const paddingRows = Math.floor(VISIBLE_ITEMS / 2); // rows above/below center
+  const scrollRef = useRef<Animated.ScrollView>(null);
+  const centerOffset = Math.floor(VISIBLE_ITEMS / 2); // padding items above/below
 
-  // Scroll to selected on mount
   useEffect(() => {
     const idx = items.indexOf(selected);
-    if (idx >= 0) {
+    if (idx >= 0 && scrollRef.current) {
       setTimeout(() => {
-        scrollRef.current?.scrollTo({ y: idx * WHEEL_ITEM_HEIGHT, animated: false });
+        (scrollRef.current as any)?.scrollTo?.({ y: idx * WHEEL_ITEM_HEIGHT, animated: false });
+        // For Animated.ScrollView, need getNode() fallback
+        (scrollRef.current as any)?.getNode?.()?.scrollTo?.({ y: idx * WHEEL_ITEM_HEIGHT, animated: false });
       }, 50);
     }
   }, []);
@@ -155,7 +155,6 @@ function WheelColumn({ items, selected, onSelect, width = 64 }: {
     if (items[clamped] !== selected) {
       onSelect(items[clamped]);
     }
-    scrollRef.current?.scrollTo({ y: clamped * WHEEL_ITEM_HEIGHT, animated: true });
   };
 
   return (
@@ -164,24 +163,21 @@ function WheelColumn({ items, selected, onSelect, width = 64 }: {
         ref={scrollRef}
         showsVerticalScrollIndicator={false}
         snapToInterval={WHEEL_ITEM_HEIGHT}
-        decelerationRate="fast"
-        bounces={true}
+        decelerationRate={0.9}
+        bounces={false}
+        nestedScrollEnabled
         onScroll={Animated.event(
           [{ nativeEvent: { contentOffset: { y: scrollY } } }],
           { useNativeDriver: true }
         )}
         scrollEventThrottle={16}
         onMomentumScrollEnd={handleScrollEnd}
-        onScrollEndDrag={(e: NativeSyntheticEvent<NativeScrollEvent>) => {
-          // Handle case where user lifts finger without momentum
-          if (e.nativeEvent.velocity?.y === 0) handleScrollEnd(e);
-        }}
+        onScrollEndDrag={handleScrollEnd}
         contentContainerStyle={{
-          paddingVertical: paddingRows * WHEEL_ITEM_HEIGHT,
+          paddingVertical: centerOffset * WHEEL_ITEM_HEIGHT,
         }}
       >
         {items.map((item, index) => {
-          // Calculate distance from center for opacity/scale
           const inputRange = [
             (index - 2) * WHEEL_ITEM_HEIGHT,
             (index - 1) * WHEEL_ITEM_HEIGHT,
@@ -190,15 +186,21 @@ function WheelColumn({ items, selected, onSelect, width = 64 }: {
             (index + 2) * WHEEL_ITEM_HEIGHT,
           ];
 
-          const scale = scrollY.interpolate({
+          const opacity = scrollY.interpolate({
             inputRange,
-            outputRange: [0.75, 0.88, 1.0, 0.88, 0.75],
+            outputRange: [0.15, 0.4, 1.0, 0.4, 0.15],
             extrapolate: 'clamp',
           });
 
-          const opacity = scrollY.interpolate({
+          const scale = scrollY.interpolate({
             inputRange,
-            outputRange: [0.25, 0.45, 1.0, 0.45, 0.25],
+            outputRange: [0.8, 0.9, 1.05, 0.9, 0.8],
+            extrapolate: 'clamp',
+          });
+
+          const rotateX = scrollY.interpolate({
+            inputRange,
+            outputRange: ['-55deg', '-25deg', '0deg', '25deg', '55deg'],
             extrapolate: 'clamp',
           });
 
@@ -207,13 +209,23 @@ function WheelColumn({ items, selected, onSelect, width = 64 }: {
               key={item}
               activeOpacity={0.7}
               onPress={() => {
-                const idx = items.indexOf(item);
-                scrollRef.current?.scrollTo({ y: idx * WHEEL_ITEM_HEIGHT, animated: true });
+                (scrollRef.current as any)?.scrollTo?.({ y: index * WHEEL_ITEM_HEIGHT, animated: true });
+                (scrollRef.current as any)?.getNode?.()?.scrollTo?.({ y: index * WHEEL_ITEM_HEIGHT, animated: true });
                 onSelect(item);
               }}
             >
               <Animated.View
-                style={[styles.wheelItem, { transform: [{ scale }], opacity }]}
+                style={[
+                  styles.wheelItem,
+                  {
+                    opacity,
+                    transform: [
+                      { perspective: 500 },
+                      { rotateX },
+                      { scale },
+                    ],
+                  },
+                ]}
               >
                 <Text style={styles.wheelItemText}>{item}</Text>
               </Animated.View>
@@ -222,7 +234,7 @@ function WheelColumn({ items, selected, onSelect, width = 64 }: {
         })}
       </Animated.ScrollView>
 
-      {/* Selection highlight — centered row */}
+      {/* Selection indicator — subtle line separators like Apple */}
       <View style={styles.wheelHighlight} pointerEvents="none" />
     </View>
   );
@@ -351,32 +363,34 @@ export default function CreateGameScreen() {
             })}
           </View>
 
-          {/* Overs — always show for Custom, hide for Net Session, show (editable) for others */}
-          {format !== 'Net Session' && (
-            <>
-              <Text style={styles.sectionLabel}>Overs</Text>
+          {/* Overs & Players — side by side */}
+          <View style={styles.stepperPairRow}>
+            {format !== 'Net Session' && (
+              <View style={styles.stepperPairItem}>
+                <Text style={styles.sectionLabel}>Overs</Text>
+                <View style={styles.stepperRow}>
+                  <TouchableOpacity style={styles.stepBtn} onPress={() => setCustomOvers(Math.max(1, customOvers - 1))}>
+                    <Minus color={DARK.text} size={16} />
+                  </TouchableOpacity>
+                  <Text style={styles.stepValue}>{customOvers}</Text>
+                  <TouchableOpacity style={styles.stepBtn} onPress={() => setCustomOvers(Math.min(50, customOvers + 1))}>
+                    <Plus color={DARK.text} size={16} />
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
+            <View style={[styles.stepperPairItem, format === 'Net Session' && { flex: 1 }]}>
+              <Text style={styles.sectionLabel}>Players Per Side</Text>
               <View style={styles.stepperRow}>
-                <TouchableOpacity style={styles.stepBtn} onPress={() => setCustomOvers(Math.max(1, customOvers - 1))}>
+                <TouchableOpacity style={styles.stepBtn} onPress={() => setPlayersPerSide(Math.max(2, playersPerSide - 1))}>
                   <Minus color={DARK.text} size={16} />
                 </TouchableOpacity>
-                <Text style={styles.stepValue}>{customOvers}</Text>
-                <TouchableOpacity style={styles.stepBtn} onPress={() => setCustomOvers(Math.min(50, customOvers + 1))}>
+                <Text style={styles.stepValue}>{playersPerSide}</Text>
+                <TouchableOpacity style={styles.stepBtn} onPress={() => setPlayersPerSide(Math.min(15, playersPerSide + 1))}>
                   <Plus color={DARK.text} size={16} />
                 </TouchableOpacity>
               </View>
-            </>
-          )}
-
-          {/* Players Per Side */}
-          <Text style={styles.sectionLabel}>Players Per Side</Text>
-          <View style={styles.stepperRow}>
-            <TouchableOpacity style={styles.stepBtn} onPress={() => setPlayersPerSide(Math.max(2, playersPerSide - 1))}>
-              <Minus color={DARK.text} size={16} />
-            </TouchableOpacity>
-            <Text style={styles.stepValue}>{playersPerSide}</Text>
-            <TouchableOpacity style={styles.stepBtn} onPress={() => setPlayersPerSide(Math.min(15, playersPerSide + 1))}>
-              <Plus color={DARK.text} size={16} />
-            </TouchableOpacity>
+            </View>
           </View>
 
           {/* Open Slots */}
@@ -624,9 +638,15 @@ const styles = StyleSheet.create({
   chipActive: { backgroundColor: DARK.green + '20', borderColor: DARK.green },
   chipText: { fontSize: 13, fontWeight: '600', color: DARK.secondaryText },
   chipTextActive: { color: DARK.green },
+  stepperPairRow: {
+    flexDirection: 'row', gap: 12, marginTop: 0,
+  },
+  stepperPairItem: {
+    flex: 1,
+  },
   stepperRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 16,
-    backgroundColor: DARK.card, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: DARK.cardBorder,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12,
+    backgroundColor: DARK.card, borderRadius: 14, padding: 12, borderWidth: 1, borderColor: DARK.cardBorder,
   },
   stepBtn: {
     width: 40, height: 40, borderRadius: 20, backgroundColor: DARK.bg,
@@ -652,7 +672,7 @@ const styles = StyleSheet.create({
   suggestionAddress: { fontSize: 12, color: DARK.secondaryText, marginTop: 2 },
   dateCard: {
     alignItems: 'center', backgroundColor: DARK.card, borderRadius: 14,
-    paddingVertical: 10, paddingHorizontal: 14, minWidth: 62,
+    paddingVertical: 10, width: 62,
     borderWidth: 1.5, borderColor: 'transparent',
   },
   dateCardActive: { borderColor: DARK.green, backgroundColor: DARK.green + '15' },
@@ -663,7 +683,7 @@ const styles = StyleSheet.create({
   wheelContainer: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     backgroundColor: DARK.card, borderRadius: 16, borderWidth: 1, borderColor: DARK.cardBorder,
-    paddingHorizontal: 12, height: WHEEL_HEIGHT,
+    paddingHorizontal: 10, height: WHEEL_HEIGHT,
     overflow: 'hidden',
   },
   wheelColumn: {
@@ -677,21 +697,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   wheelItemText: {
-    fontSize: 21, fontWeight: '600', color: DARK.text,
+    fontSize: 20, fontWeight: '600', color: DARK.text,
+    letterSpacing: 1,
   },
   wheelHighlight: {
     position: 'absolute',
     top: Math.floor(VISIBLE_ITEMS / 2) * WHEEL_ITEM_HEIGHT,
-    left: 0, right: 0,
+    left: 4, right: 4,
     height: WHEEL_ITEM_HEIGHT,
-    backgroundColor: DARK.green + '14',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: DARK.green + '30',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: '#48484A',
+    backgroundColor: 'transparent',
   },
   wheelColon: {
-    fontSize: 24, fontWeight: '700', color: DARK.text, marginHorizontal: 4,
-    marginTop: -2,
+    fontSize: 22, fontWeight: '600', color: DARK.secondaryText, marginHorizontal: 2,
   },
   toggleRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
