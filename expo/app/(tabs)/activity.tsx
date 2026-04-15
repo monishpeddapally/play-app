@@ -9,8 +9,8 @@ import {
   RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Calendar } from 'lucide-react-native';
-import { safeHaptics, Haptics } from '@/lib/haptics';
+import { Calendar, Clock, MapPin, Users, ChevronRight } from 'lucide-react-native';
+import { Haptics } from '@/lib/haptics';
 import { router } from 'expo-router';
 import { toLocalDateString } from '@/lib/date-utils';
 
@@ -18,7 +18,6 @@ import { useGames } from '@/providers/GamesProvider';
 import { useCustomAlert } from '@/components/CustomAlert';
 import { useUser } from '@/providers/UserProvider';
 import { Game } from '@/types';
-import GameCard from '@/components/GameCard';
 
 const DARK = {
   bg: '#0F1419',
@@ -29,60 +28,90 @@ const DARK = {
   green: '#00D084',
   red: '#FF453A',
   orange: '#FF9F0A',
+  yellow: '#FFD60A',
 };
 
-const LEVEL_FILTERS = ['All', 'Beginner', 'Intermediate', 'Advanced'];
+/** Returns a human-friendly relative date label */
+function relativeDate(dateStr: string, timeStr?: string): string {
+  const today = new Date();
+  const todayStr = toLocalDateString(today);
 
-export default function GamesScreen() {
-  const [selectedTab, setSelectedTab] = useState<'browse' | 'myGames'>('browse');
-  const [selectedLevel, setSelectedLevel] = useState('All');
+  const tomorrow = new Date(today);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const tomorrowStr = toLocalDateString(tomorrow);
+
+  if (dateStr === todayStr) return timeStr ? `Today · ${timeStr}` : 'Today';
+  if (dateStr === tomorrowStr) return timeStr ? `Tomorrow · ${timeStr}` : 'Tomorrow';
+
+  // Within this week
+  const diffMs = new Date(dateStr).getTime() - today.getTime();
+  const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+  if (diffDays > 0 && diffDays <= 6) {
+    const dayName = new Date(dateStr).toLocaleDateString('en-US', { weekday: 'long' });
+    return timeStr ? `${dayName} · ${timeStr}` : `In ${diffDays} days`;
+  }
+
+  // Further out
+  const formatted = new Date(dateStr).toLocaleDateString('en-US', {
+    weekday: 'short', month: 'short', day: 'numeric',
+  });
+  return timeStr ? `${formatted} · ${timeStr}` : formatted;
+}
+
+function relativePast(dateStr: string): string {
+  const today = new Date();
+  const diffMs = today.getTime() - new Date(dateStr).getTime();
+  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+  if (diffDays === 0) return 'Today';
+  if (diffDays === 1) return 'Yesterday';
+  if (diffDays < 7) return `${diffDays} days ago`;
+  if (diffDays < 30) return `${Math.floor(diffDays / 7)} week${Math.floor(diffDays / 7) > 1 ? 's' : ''} ago`;
+  return new Date(dateStr).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+export default function MyMatchesScreen() {
+  const [selectedTab, setSelectedTab] = useState<'upcoming' | 'past'>('upcoming');
   const [refreshing, setRefreshing] = useState(false);
   const { user, isSignedIn } = useUser();
   const { showAlert, AlertComponent } = useCustomAlert();
   const {
-    games,
     myCreatedGames,
     myJoinedGames,
     isLoading,
-    leaveGame,
-    cancelGame,
-    isGameJoined,
     isGameCreator,
     refreshGames,
   } = useGames();
 
   const todayStr = toLocalDateString(new Date());
 
-  // Browse: filter by skill level, only upcoming
-  const filteredGames = useMemo(() => {
-    let result = games.filter(g => g.date >= todayStr && g.status !== 'cancelled');
-    if (selectedLevel !== 'All') {
-      result = result.filter(g => g.skill_level === selectedLevel.toLowerCase());
-    }
-    return result;
-  }, [games, selectedLevel, todayStr]);
-
-  // My Games: split into upcoming and past
-  const { upcomingGames, pastGames } = useMemo(() => {
+  // Dedupe all my games
+  const allMyGames = useMemo(() => {
     const all = [...myCreatedGames, ...myJoinedGames];
-    // Dedupe by id
     const seen = new Set<string>();
-    const unique = all.filter(g => {
+    return all.filter(g => {
       if (seen.has(g.id)) return false;
       seen.add(g.id);
       return true;
     });
+  }, [myCreatedGames, myJoinedGames]);
 
-    const upcoming = unique
+  // Split into upcoming, pending, past
+  const { upcomingGames, pendingGames, pastGames } = useMemo(() => {
+    const upcoming = allMyGames
       .filter(g => g.date >= todayStr && g.status !== 'cancelled')
       .sort((a, b) => a.date === b.date ? a.start_time.localeCompare(b.start_time) : a.date.localeCompare(b.date));
 
-    const past = unique
-      .filter(g => g.date < todayStr || g.status === 'cancelled')
+    // Pending = games where status is 'pending' (join requests waiting)
+    const pending = allMyGames
+      .filter(g => g.date >= todayStr && g.status === 'pending')
+      .sort((a, b) => a.date.localeCompare(b.date));
+
+    const past = allMyGames
+      .filter(g => g.date < todayStr || g.status === 'completed' || g.status === 'cancelled')
       .sort((a, b) => b.date.localeCompare(a.date));
 
-    return { upcomingGames: upcoming, pastGames: past };
-  }, [myCreatedGames, myJoinedGames, todayStr]);
+    return { upcomingGames: upcoming, pendingGames: pending, pastGames: past };
+  }, [allMyGames, todayStr]);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -95,80 +124,140 @@ export default function GamesScreen() {
     router.push(`/game/${game.id}` as any);
   };
 
-  const renderGamesList = (gamesList: Game[]) =>
-    gamesList.map((game) => (
-      <GameCard
-        key={game.id}
-        game={game}
-        isJoined={isGameJoined(game.id)}
-        isCreator={isGameCreator(game.id)}
-        onPress={() => handleGamePress(game)}
-        onAction={() => handleGamePress(game)}
-        isPending={false}
-      />
-    ));
+  // Compact match card for this screen
+  const MatchCard = ({ game, showRelative = true }: { game: Game; showRelative?: boolean }) => {
+    const isHost = isGameCreator(game.id);
+    const spotsLeft = game.max_players - game.current_players;
+    const isFull = spotsLeft <= 0;
+
+    return (
+      <TouchableOpacity style={styles.matchCard} activeOpacity={0.7} onPress={() => handleGamePress(game)}>
+        <View style={styles.matchCardLeft}>
+          <View style={styles.matchCardHeader}>
+            <Text style={styles.matchSport}>🏏 Cricket</Text>
+            {isHost && (
+              <View style={styles.hostBadge}>
+                <Text style={styles.hostBadgeText}>Hosting</Text>
+              </View>
+            )}
+            {game.format && (
+              <View style={styles.formatTag}>
+                <Text style={styles.formatTagText}>
+                  {game.format === 'Net Practice' ? 'Nets' : game.format}
+                </Text>
+              </View>
+            )}
+          </View>
+
+          <View style={styles.matchInfoRow}>
+            <Clock color={DARK.secondaryText} size={13} />
+            <Text style={styles.matchInfoText}>
+              {showRelative ? relativeDate(game.date, game.start_time) : relativePast(game.date)}
+            </Text>
+          </View>
+
+          <View style={styles.matchInfoRow}>
+            <MapPin color={DARK.secondaryText} size={13} />
+            <Text style={styles.matchInfoText} numberOfLines={1}>
+              {game.venue_name || 'Venue TBD'}
+            </Text>
+          </View>
+
+          <View style={styles.matchInfoRow}>
+            <Users color={DARK.green} size={13} />
+            <Text style={[styles.matchInfoText, { color: DARK.green }]}>
+              {game.current_players}/{game.max_players} joined
+            </Text>
+            {!isFull && (
+              <Text style={styles.spotsText}>{spotsLeft} spots left</Text>
+            )}
+            {isFull && (
+              <Text style={[styles.spotsText, { color: DARK.orange }]}>Full</Text>
+            )}
+          </View>
+        </View>
+
+        <ChevronRight color={DARK.secondaryText} size={18} />
+      </TouchableOpacity>
+    );
+  };
+
+  // Not signed in state
+  if (!isSignedIn) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <View style={styles.headerSection}>
+          <Text style={styles.title}>My Matches</Text>
+          <Text style={styles.subtitle}>Your personal cricket schedule</Text>
+        </View>
+        <View style={styles.emptyState}>
+          <Text style={styles.emptyEmoji}>🏏</Text>
+          <Text style={styles.emptyTitle}>Sign in to track matches</Text>
+          <Text style={styles.emptySubtitle}>See your upcoming and past games in one place</Text>
+          <TouchableOpacity
+            style={styles.signInButton}
+            onPress={() => router.push('/auth' as any)}
+          >
+            <Text style={styles.signInButtonText}>Sign In</Text>
+          </TouchableOpacity>
+        </View>
+        <AlertComponent />
+      </SafeAreaView>
+    );
+  }
+
+  const totalUpcoming = upcomingGames.length;
+  const totalPast = pastGames.length;
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       {/* Header */}
       <View style={styles.headerSection}>
-        <Text style={styles.title}>Matches</Text>
-        <Text style={styles.subtitle}>Cricket in the Pacific Northwest</Text>
+        <Text style={styles.title}>My Matches</Text>
+        <Text style={styles.subtitle}>Your personal cricket schedule</Text>
       </View>
+
+      {/* Summary bar */}
+      {totalUpcoming > 0 && (
+        <View style={styles.summaryBar}>
+          <Calendar color={DARK.green} size={16} />
+          <Text style={styles.summaryText}>
+            {totalUpcoming} upcoming {totalUpcoming === 1 ? 'match' : 'matches'}
+          </Text>
+        </View>
+      )}
 
       {/* Tab Switcher */}
       <View style={styles.tabsContainer}>
         <TouchableOpacity
-          style={[styles.tab, selectedTab === 'browse' && styles.tabActive]}
-          onPress={() => setSelectedTab('browse')}
+          style={[styles.tab, selectedTab === 'upcoming' && styles.tabActive]}
+          onPress={() => setSelectedTab('upcoming')}
         >
-          <Text style={[styles.tabText, selectedTab === 'browse' && styles.tabTextActive]}>
-            Browse
+          <Text style={[styles.tabText, selectedTab === 'upcoming' && styles.tabTextActive]}>
+            Upcoming
           </Text>
+          {totalUpcoming > 0 && (
+            <View style={styles.tabBadge}>
+              <Text style={styles.tabBadgeText}>{totalUpcoming}</Text>
+            </View>
+          )}
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.tab, selectedTab === 'myGames' && styles.tabActive]}
-          onPress={() => setSelectedTab('myGames')}
+          style={[styles.tab, selectedTab === 'past' && styles.tabActive]}
+          onPress={() => setSelectedTab('past')}
         >
-          <Text style={[styles.tabText, selectedTab === 'myGames' && styles.tabTextActive]}>
-            My Matches
+          <Text style={[styles.tabText, selectedTab === 'past' && styles.tabTextActive]}>
+            Past
           </Text>
-          {upcomingGames.length > 0 && (
-            <View style={styles.tabBadge}>
-              <Text style={styles.tabBadgeText}>{upcomingGames.length}</Text>
+          {totalPast > 0 && (
+            <View style={[styles.tabBadge, { backgroundColor: DARK.cardBorder }]}>
+              <Text style={[styles.tabBadgeText, { color: DARK.secondaryText }]}>{totalPast}</Text>
             </View>
           )}
         </TouchableOpacity>
       </View>
 
-      {/* Level Filters (browse tab only) */}
-      {selectedTab === 'browse' && (
-        <View style={styles.filtersRow}>
-          {LEVEL_FILTERS.map((level) => (
-            <TouchableOpacity
-              key={level}
-              style={[styles.filterChip, selectedLevel === level && styles.filterChipActive]}
-              onPress={() => setSelectedLevel(level)}
-            >
-              <Text style={[styles.filterChipText, selectedLevel === level && styles.filterChipTextActive]}>
-                {level}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      )}
-
-      {/* My Games stat bar */}
-      {selectedTab === 'myGames' && isSignedIn && upcomingGames.length > 0 && (
-        <View style={styles.statsBar}>
-          <Calendar color={DARK.green} size={16} />
-          <Text style={styles.statsText}>
-            {upcomingGames.length} upcoming {upcomingGames.length === 1 ? 'match' : 'matches'}
-          </Text>
-        </View>
-      )}
-
-      {/* Game List */}
+      {/* Match List */}
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
@@ -179,47 +268,39 @@ export default function GamesScreen() {
             <ActivityIndicator size="large" color={DARK.green} />
             <Text style={styles.emptySubtitle}>Loading matches...</Text>
           </View>
-        ) : selectedTab === 'browse' ? (
-          filteredGames.length === 0 ? (
+        ) : selectedTab === 'upcoming' ? (
+          upcomingGames.length === 0 ? (
             <View style={styles.emptyState}>
-              <Text style={styles.emptyEmoji}>🏏</Text>
-              <Text style={styles.emptyTitle}>No matches found</Text>
-              <Text style={styles.emptySubtitle}>
-                {selectedLevel !== 'All' ? 'Try a different skill level' : 'Be the first to host a match'}
-              </Text>
+              <Text style={styles.emptyEmoji}>📅</Text>
+              <Text style={styles.emptyTitle}>No upcoming matches</Text>
+              <Text style={styles.emptySubtitle}>Join or host a match from the Home tab</Text>
+              <TouchableOpacity
+                style={styles.browseButton}
+                onPress={() => router.push('/(tabs)/' as any)}
+              >
+                <Text style={styles.browseButtonText}>Browse Games</Text>
+              </TouchableOpacity>
             </View>
           ) : (
-            renderGamesList(filteredGames)
+            upcomingGames.map((game) => (
+              <MatchCard key={game.id} game={game} showRelative={true} />
+            ))
           )
         ) : (
-          <>
-            {/* Upcoming */}
-            {upcomingGames.length > 0 && (
-              <>
-                <Text style={styles.sectionHeader}>Upcoming</Text>
-                {renderGamesList(upcomingGames)}
-              </>
-            )}
-
-            {/* Past Matches */}
-            {pastGames.length > 0 && (
-              <>
-                <Text style={styles.sectionHeader}>Past Matches</Text>
-                {renderGamesList(pastGames)}
-              </>
-            )}
-
-            {upcomingGames.length === 0 && pastGames.length === 0 && (
-              <View style={styles.emptyState}>
-                <Text style={styles.emptyEmoji}>🏏</Text>
-                <Text style={styles.emptyTitle}>No matches yet</Text>
-                <Text style={styles.emptySubtitle}>Join or host a match to see it here</Text>
-              </View>
-            )}
-          </>
+          pastGames.length === 0 ? (
+            <View style={styles.emptyState}>
+              <Text style={styles.emptyEmoji}>🏏</Text>
+              <Text style={styles.emptyTitle}>No past matches</Text>
+              <Text style={styles.emptySubtitle}>Your match history will appear here</Text>
+            </View>
+          ) : (
+            pastGames.map((game) => (
+              <MatchCard key={game.id} game={game} showRelative={false} />
+            ))
+          )
         )}
 
-        <View style={{ height: 120 }} />
+        <View style={{ height: 100 }} />
       </ScrollView>
 
       <AlertComponent />
@@ -235,7 +316,7 @@ const styles = StyleSheet.create({
   headerSection: {
     paddingHorizontal: 20,
     paddingTop: 16,
-    paddingBottom: 8,
+    paddingBottom: 4,
   },
   title: {
     fontSize: 28,
@@ -249,11 +330,21 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     marginTop: 4,
   },
+  summaryBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    gap: 8,
+  },
+  summaryText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: DARK.green,
+  },
   tabsContainer: {
     flexDirection: 'row',
     paddingHorizontal: 20,
-    marginTop: 12,
-    marginBottom: 8,
     borderBottomWidth: 1,
     borderBottomColor: DARK.cardBorder,
   },
@@ -290,58 +381,77 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#000',
   },
-  filtersRow: {
-    flexDirection: 'row',
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    gap: 8,
-  },
-  filterChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: DARK.card,
-    borderWidth: 1,
-    borderColor: DARK.cardBorder,
-  },
-  filterChipActive: {
-    backgroundColor: DARK.green + '20',
-    borderColor: DARK.green,
-  },
-  filterChipText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: DARK.secondaryText,
-  },
-  filterChipTextActive: {
-    color: DARK.green,
-  },
-  statsBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    gap: 8,
-  },
-  statsText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: DARK.secondaryText,
-  },
   scrollContent: {
     paddingHorizontal: 16,
-    paddingTop: 8,
+    paddingTop: 12,
   },
-  sectionHeader: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: DARK.secondaryText,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-    marginTop: 16,
+
+  // Compact match card
+  matchCard: {
+    backgroundColor: DARK.card,
+    borderRadius: 14,
+    padding: 14,
     marginBottom: 10,
-    paddingHorizontal: 4,
+    borderWidth: 1,
+    borderColor: DARK.cardBorder,
+    flexDirection: 'row',
+    alignItems: 'center',
   },
+  matchCardLeft: {
+    flex: 1,
+  },
+  matchCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 8,
+  },
+  matchSport: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: DARK.green,
+  },
+  hostBadge: {
+    backgroundColor: DARK.green + '22',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  hostBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: DARK.green,
+  },
+  formatTag: {
+    backgroundColor: DARK.green + '22',
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  formatTagText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: DARK.green,
+  },
+  matchInfoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 4,
+  },
+  matchInfoText: {
+    fontSize: 13,
+    color: DARK.secondaryText,
+    fontWeight: '500',
+  },
+  spotsText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: DARK.orange,
+    marginLeft: 8,
+  },
+
+  // Empty states
   emptyState: {
     alignItems: 'center',
     paddingVertical: 60,
@@ -360,6 +470,30 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: DARK.secondaryText,
     marginTop: 4,
+    textAlign: 'center',
   },
-
+  browseButton: {
+    backgroundColor: DARK.green,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 12,
+    marginTop: 20,
+  },
+  browseButtonText: {
+    color: '#000',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  signInButton: {
+    backgroundColor: DARK.green,
+    paddingHorizontal: 32,
+    paddingVertical: 14,
+    borderRadius: 14,
+    marginTop: 24,
+  },
+  signInButtonText: {
+    color: '#000',
+    fontSize: 16,
+    fontWeight: '700',
+  },
 });
