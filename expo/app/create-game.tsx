@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef, useCallback } from 'react';
 import {
   StyleSheet,
   Text,
@@ -11,6 +11,8 @@ import {
   ActivityIndicator,
   Switch,
   Keyboard,
+  NativeSyntheticEvent,
+  NativeScrollEvent,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -94,17 +96,10 @@ const SKILL_COLORS: Record<string, string> = {
   advanced: '#FF453A',
 };
 
-const TIME_OPTIONS = [
-  '06:00 AM', '06:30 AM', '07:00 AM', '07:30 AM',
-  '08:00 AM', '08:30 AM', '09:00 AM', '09:30 AM',
-  '10:00 AM', '10:30 AM', '11:00 AM', '11:30 AM',
-  '12:00 PM', '12:30 PM', '01:00 PM', '01:30 PM',
-  '02:00 PM', '02:30 PM', '03:00 PM', '03:30 PM',
-  '04:00 PM', '04:30 PM', '05:00 PM', '05:30 PM',
-  '06:00 PM', '06:30 PM', '07:00 PM', '07:30 PM',
-  '08:00 PM', '08:30 PM', '09:00 PM', '09:30 PM',
-  '10:00 PM',
-];
+const HOURS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
+const MINUTES = ['00', '30'];
+const MERIDIEMS = ['AM', 'PM'];
+const WHEEL_ITEM_HEIGHT = 44;
 
 const generateDateOptions = () => {
   const dates = [];
@@ -119,6 +114,73 @@ const generateDateOptions = () => {
   }
   return dates;
 };
+
+// Scroll-wheel column component
+function WheelColumn({ items, selected, onSelect }: {
+  items: string[];
+  selected: string;
+  onSelect: (value: string) => void;
+}) {
+  const scrollRef = useRef<ScrollView>(null);
+  const selectedIndex = items.indexOf(selected);
+
+  // Scroll to selected item on mount
+  const handleLayout = useCallback(() => {
+    if (selectedIndex >= 0 && scrollRef.current) {
+      scrollRef.current.scrollTo({ y: selectedIndex * WHEEL_ITEM_HEIGHT, animated: false });
+    }
+  }, [selectedIndex]);
+
+  const handleScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const y = e.nativeEvent.contentOffset.y;
+    const index = Math.round(y / WHEEL_ITEM_HEIGHT);
+    const clamped = Math.max(0, Math.min(index, items.length - 1));
+    if (items[clamped] !== selected) {
+      onSelect(items[clamped]);
+    }
+    // Snap to exact position
+    scrollRef.current?.scrollTo({ y: clamped * WHEEL_ITEM_HEIGHT, animated: true });
+  };
+
+  return (
+    <View style={styles.wheelColumn}>
+      {/* Top/bottom fade overlays are achieved with the container mask */}
+      <ScrollView
+        ref={scrollRef}
+        showsVerticalScrollIndicator={false}
+        snapToInterval={WHEEL_ITEM_HEIGHT}
+        decelerationRate="fast"
+        onLayout={handleLayout}
+        onMomentumScrollEnd={handleScrollEnd}
+        contentContainerStyle={{
+          paddingVertical: WHEEL_ITEM_HEIGHT, // 1 item padding top/bottom
+        }}
+      >
+        {items.map((item) => {
+          const isSelected = item === selected;
+          return (
+            <TouchableOpacity
+              key={item}
+              style={styles.wheelItem}
+              onPress={() => {
+                const idx = items.indexOf(item);
+                scrollRef.current?.scrollTo({ y: idx * WHEEL_ITEM_HEIGHT, animated: true });
+                onSelect(item);
+              }}
+              activeOpacity={0.7}
+            >
+              <Text style={[styles.wheelItemText, isSelected && styles.wheelItemTextActive]}>
+                {item}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+      {/* Selection highlight bar */}
+      <View style={styles.wheelHighlight} pointerEvents="none" />
+    </View>
+  );
+}
 
 export default function CreateGameScreen() {
   const { createGame } = useGames();
@@ -141,7 +203,10 @@ export default function CreateGameScreen() {
       ).slice(0, 5)
     : [];
   const [date, setDate] = useState(toLocalDateString(new Date()));
-  const [startTime, setStartTime] = useState('09:00 AM');
+  const [startHour, setStartHour] = useState('09');
+  const [startMinute, setStartMinute] = useState('00');
+  const [startMeridiem, setStartMeridiem] = useState('AM');
+  const startTime = `${startHour}:${startMinute} ${startMeridiem}`;
   const [skillLevel, setSkillLevel] = useState<'beginner' | 'intermediate' | 'advanced'>('intermediate');
   const [description, setDescription] = useState('');
   const [equipmentAvailable, setEquipmentAvailable] = useState(false);
@@ -349,19 +414,26 @@ export default function CreateGameScreen() {
             ))}
           </ScrollView>
 
-          {/* Time — horizontal scroll like date picker */}
+          {/* Time — scroll wheel picker */}
           <Text style={styles.sectionLabel}>Start Time</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-            {TIME_OPTIONS.map((t) => (
-              <TouchableOpacity
-                key={t}
-                style={[styles.timeChip, startTime === t && styles.timeChipActive]}
-                onPress={() => { setStartTime(t); safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light); }}
-              >
-                <Text style={[styles.timeChipText, startTime === t && styles.timeChipTextActive]}>{t}</Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
+          <View style={styles.wheelContainer}>
+            <WheelColumn
+              items={HOURS}
+              selected={startHour}
+              onSelect={(v) => { setStartHour(v); safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light); }}
+            />
+            <Text style={styles.wheelColon}>:</Text>
+            <WheelColumn
+              items={MINUTES}
+              selected={startMinute}
+              onSelect={(v) => { setStartMinute(v); safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light); }}
+            />
+            <WheelColumn
+              items={MERIDIEMS}
+              selected={startMeridiem}
+              onSelect={(v) => { setStartMeridiem(v); safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light); }}
+            />
+          </View>
 
           {/* Skill Level */}
           <Text style={styles.sectionLabel}>Skill Level</Text>
@@ -513,14 +585,38 @@ const styles = StyleSheet.create({
   dateDayNum: { fontSize: 20, fontWeight: '700', color: DARK.text },
   dateMonth: { fontSize: 11, fontWeight: '500', color: DARK.secondaryText, marginTop: 1 },
   dateTextActive: { color: DARK.green },
-  timeChip: {
-    paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10,
-    backgroundColor: DARK.card, borderWidth: 1.5, borderColor: DARK.cardBorder,
-    minWidth: 80, alignItems: 'center',
+  wheelContainer: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    backgroundColor: DARK.card, borderRadius: 16, borderWidth: 1, borderColor: DARK.cardBorder,
+    paddingHorizontal: 8, height: WHEEL_ITEM_HEIGHT * 3, // show 3 rows
+    overflow: 'hidden',
   },
-  timeChipActive: { backgroundColor: DARK.green + '20', borderColor: DARK.green },
-  timeChipText: { fontSize: 13, fontWeight: '600', color: DARK.secondaryText },
-  timeChipTextActive: { color: DARK.green },
+  wheelColumn: {
+    height: WHEEL_ITEM_HEIGHT * 3,
+    width: 60,
+    position: 'relative',
+  },
+  wheelItem: {
+    height: WHEEL_ITEM_HEIGHT,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  wheelItemText: {
+    fontSize: 20, fontWeight: '600', color: DARK.secondaryText + '60',
+  },
+  wheelItemTextActive: {
+    fontSize: 22, fontWeight: '700', color: DARK.text,
+  },
+  wheelHighlight: {
+    position: 'absolute', top: WHEEL_ITEM_HEIGHT, left: 0, right: 0,
+    height: WHEEL_ITEM_HEIGHT,
+    borderTopWidth: 1, borderBottomWidth: 1, borderColor: DARK.green + '40',
+    borderRadius: 8, backgroundColor: DARK.green + '08',
+    pointerEvents: 'none',
+  },
+  wheelColon: {
+    fontSize: 22, fontWeight: '700', color: DARK.text, marginHorizontal: 2,
+  },
   toggleRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     backgroundColor: DARK.card, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: DARK.cardBorder,
