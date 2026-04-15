@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Modal, View, Text, TouchableOpacity, TouchableWithoutFeedback, Image, StyleSheet, ScrollView, Animated, PanResponder, Dimensions } from 'react-native';
+import { Modal, View, Text, TouchableOpacity, TouchableWithoutFeedback, Image, StyleSheet, Animated, PanResponder, Dimensions } from 'react-native';
 import { AvatarId } from '@/types';
 import { AVATARS } from '@/constants/avatars';
 
@@ -61,15 +61,15 @@ export default function AvatarPicker({ visible, currentAvatar, onSelect, onClose
           <View style={styles.overlayTouch} />
         </TouchableWithoutFeedback>
 
-        <Animated.View style={[styles.sheet, { transform: [{ translateY }] }]}>
-          {/* Draggable handle area */}
-          <View {...panResponder.panHandlers} style={styles.dragArea}>
-            <View style={styles.handle} />
-            <Text style={styles.title}>Choose Your Avatar</Text>
-            <Text style={styles.subtitle}>Pick your cricket legend</Text>
-          </View>
+        <Animated.View
+          style={[styles.sheet, { transform: [{ translateY }] }]}
+          {...panResponder.panHandlers}
+        >
+          <View style={styles.handle} />
+          <Text style={styles.title}>Choose Your Avatar</Text>
+          <Text style={styles.subtitle}>Pick your cricket legend</Text>
 
-          <ScrollView contentContainerStyle={styles.grid} showsVerticalScrollIndicator={false}>
+          <View style={styles.grid}>
             {AVATARS.map((avatar) => {
               const isSelected = currentAvatar === avatar.id;
               return (
@@ -94,7 +94,7 @@ export default function AvatarPicker({ visible, currentAvatar, onSelect, onClose
                 </TouchableOpacity>
               );
             })}
-          </ScrollView>
+          </View>
 
           <TouchableOpacity style={styles.closeButton} onPress={onClose}>
             <Text style={styles.closeText}>Done</Text>
@@ -121,10 +121,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 40,
     maxHeight: '80%',
-  },
-  dragArea: {
-    paddingTop: 4,
-    paddingBottom: 4,
   },
   handle: {
     width: 36,
