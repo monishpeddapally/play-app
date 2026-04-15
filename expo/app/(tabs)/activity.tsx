@@ -9,7 +9,7 @@ import {
   RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Plus, Calendar } from 'lucide-react-native';
+import { Calendar } from 'lucide-react-native';
 import { safeHaptics, Haptics } from '@/lib/haptics';
 import { router } from 'expo-router';
 import { toLocalDateString } from '@/lib/date-utils';
@@ -222,25 +222,6 @@ export default function GamesScreen() {
         <View style={{ height: 120 }} />
       </ScrollView>
 
-      {/* Host Match FAB */}
-      <TouchableOpacity
-        style={styles.createButton}
-        onPress={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-          if (!isSignedIn) {
-            showAlert('Sign In Required', 'Please sign in to host matches', [
-              { text: 'Cancel', style: 'cancel' },
-              { text: 'Sign In', onPress: () => router.push('/auth' as any) },
-            ]);
-            return;
-          }
-          router.push('/create-game' as any);
-        }}
-      >
-        <Plus color="#000" size={20} />
-        <Text style={styles.createButtonText}>Host Match</Text>
-      </TouchableOpacity>
-
       <AlertComponent />
     </SafeAreaView>
   );
@@ -380,26 +361,5 @@ const styles = StyleSheet.create({
     color: DARK.secondaryText,
     marginTop: 4,
   },
-  createButton: {
-    position: 'absolute',
-    bottom: 100,
-    right: 20,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: DARK.green,
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    borderRadius: 28,
-    gap: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 5,
-  },
-  createButtonText: {
-    color: '#000',
-    fontSize: 15,
-    fontWeight: '700',
-  },
+
 });
