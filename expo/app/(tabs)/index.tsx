@@ -91,11 +91,14 @@ export default function HomeScreen() {
               </View>
             </View>
             {user && (
-              <View style={styles.avatarCircle}>
+              <TouchableOpacity
+                style={styles.avatarCircle}
+                onPress={() => router.push('/(tabs)/profile' as Href)}
+              >
                 <Text style={styles.avatarText}>
                   {(user.name || 'U').charAt(0).toUpperCase()}
                 </Text>
-              </View>
+              </TouchableOpacity>
             )}
           </View>
           <TouchableOpacity
