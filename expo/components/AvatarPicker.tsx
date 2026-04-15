@@ -13,7 +13,7 @@ const DARK = {
 };
 
 const SCREEN_HEIGHT = Dimensions.get('window').height;
-const DISMISS_THRESHOLD = 100;
+const DISMISS_THRESHOLD = 80;
 
 interface Props {
   visible: boolean;
@@ -27,8 +27,8 @@ export default function AvatarPicker({ visible, currentAvatar, onSelect, onClose
 
   const panResponder = useRef(
     PanResponder.create({
-      onStartShouldSetPanResponder: () => false,
-      onMoveShouldSetPanResponder: (_, g) => g.dy > 8,
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
       onPanResponderMove: (_, g) => {
         if (g.dy > 0) translateY.setValue(g.dy);
       },
@@ -61,15 +61,13 @@ export default function AvatarPicker({ visible, currentAvatar, onSelect, onClose
           <View style={styles.overlayTouch} />
         </TouchableWithoutFeedback>
 
-        <Animated.View
-          style={[styles.sheet, { transform: [{ translateY }] }]}
-          {...panResponder.panHandlers}
-        >
-          {/* Handle */}
-          <View style={styles.handle} />
-
-          <Text style={styles.title}>Choose Your Avatar</Text>
-          <Text style={styles.subtitle}>Pick your cricket legend</Text>
+        <Animated.View style={[styles.sheet, { transform: [{ translateY }] }]}>
+          {/* Draggable handle area */}
+          <View {...panResponder.panHandlers} style={styles.dragArea}>
+            <View style={styles.handle} />
+            <Text style={styles.title}>Choose Your Avatar</Text>
+            <Text style={styles.subtitle}>Pick your cricket legend</Text>
+          </View>
 
           <ScrollView contentContainerStyle={styles.grid} showsVerticalScrollIndicator={false}>
             {AVATARS.map((avatar) => {
@@ -123,6 +121,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 40,
     maxHeight: '80%',
+  },
+  dragArea: {
+    paddingTop: 4,
+    paddingBottom: 4,
   },
   handle: {
     width: 36,
@@ -181,7 +183,6 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-
   checkBadge: {
     position: 'absolute',
     top: 6,
