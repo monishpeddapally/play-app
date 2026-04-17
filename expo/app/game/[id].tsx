@@ -539,31 +539,49 @@ export default function GameDetailScreen() {
 
           {/* ── Squad ── */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Squad ({participants.length})</Text>
-            {participants.length === 0 ? (
-              <Text style={styles.emptySquad}>No players yet — be the first to join</Text>
-            ) : (
-              participants.map((p: any, idx: number) => (
-                <TouchableOpacity
-                  key={p.id || idx}
-                  style={[styles.playerRow, idx < participants.length - 1 && styles.playerDivider]}
-                  onPress={() => { if (p.user_id) router.push(`/player/${p.user_id}` as any); }}
-                  activeOpacity={0.6}
-                >
-                  <CricketAvatar avatarId={p.user?.avatar_id} fallbackName={p.user?.name} size={38} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.playerName}>{p.user?.name || 'Player'}</Text>
-                    <Text style={styles.playerRole}>
-                      {p.user?.primary_role || 'Player'}
-                      {p.user?.batting_position ? ` · ${p.user.batting_position}` : ''}
-                    </Text>
+            <Text style={styles.sectionTitle}>Squad ({spotsFilled} / {spotsTotal})</Text>
+            {/* Joined players */}
+            {participants.map((p: any, idx: number) => (
+              <TouchableOpacity
+                key={p.id || idx}
+                style={[styles.playerRow, styles.playerDivider]}
+                onPress={() => { if (p.user_id) router.push(`/player/${p.user_id}` as any); }}
+                activeOpacity={0.6}
+              >
+                <View style={styles.slotNumber}>
+                  <Text style={styles.slotNumberText}>{idx + 1}</Text>
+                </View>
+                <CricketAvatar avatarId={p.user?.avatar_id} fallbackName={p.user?.name} size={38} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.playerName}>{p.user?.name || 'Player'}</Text>
+                  <Text style={styles.playerRole}>
+                    {p.user?.primary_role || 'Player'}
+                    {p.user?.batting_position ? ` · ${p.user.batting_position}` : ''}
+                  </Text>
+                </View>
+                {p.user_id === game.creator_id && (
+                  <View style={styles.hostBadge}><Text style={styles.hostBadgeText}>Host</Text></View>
+                )}
+              </TouchableOpacity>
+            ))}
+            {/* Open slots */}
+            {Array.from({ length: Math.max(0, spotsTotal - participants.length) }).map((_, idx) => {
+              const slotNum = participants.length + idx + 1;
+              return (
+                <View key={`open-${idx}`} style={[styles.playerRow, idx < (spotsTotal - participants.length - 1) && styles.playerDivider]}>
+                  <View style={styles.slotNumber}>
+                    <Text style={styles.slotNumberText}>{slotNum}</Text>
                   </View>
-                  {p.user_id === game.creator_id && (
-                    <View style={styles.hostBadge}><Text style={styles.hostBadgeText}>Host</Text></View>
-                  )}
-                </TouchableOpacity>
-              ))
-            )}
+                  <View style={styles.emptyAvatar}>
+                    <Text style={styles.emptyAvatarText}>?</Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.openSlotText}>Open Slot</Text>
+                    <Text style={styles.openSlotSub}>Waiting for player</Text>
+                  </View>
+                </View>
+              );
+            })}
           </View>
 
           {/* ── Request to Join input ── */}
@@ -728,13 +746,25 @@ const styles = StyleSheet.create({
   statusPillText: { fontSize: 13, fontWeight: '600' },
 
   // Squad
-  emptySquad: { fontSize: 14, color: DARK.secondaryText, textAlign: 'center', paddingVertical: 20 },
   playerRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
   playerDivider: { borderBottomWidth: 1, borderBottomColor: DARK.cardBorder },
+  slotNumber: {
+    width: 24, height: 24, borderRadius: 12,
+    backgroundColor: DARK.cardBorder, justifyContent: 'center', alignItems: 'center',
+  },
+  slotNumberText: { fontSize: 11, fontWeight: '700', color: DARK.secondaryText },
   playerName: { fontSize: 15, fontWeight: '600', color: DARK.text },
   playerRole: { fontSize: 12, color: DARK.secondaryText, marginTop: 1 },
   hostBadge: { backgroundColor: DARK.green + '20', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
   hostBadgeText: { fontSize: 11, fontWeight: '700', color: DARK.green },
+  emptyAvatar: {
+    width: 38, height: 38, borderRadius: 19,
+    borderWidth: 1.5, borderColor: DARK.cardBorder, borderStyle: 'dashed',
+    justifyContent: 'center', alignItems: 'center', backgroundColor: DARK.card,
+  },
+  emptyAvatarText: { fontSize: 16, fontWeight: '600', color: DARK.cardBorder },
+  openSlotText: { fontSize: 14, fontWeight: '500', color: DARK.secondaryText },
+  openSlotSub: { fontSize: 12, color: DARK.cardBorder, marginTop: 1 },
 
   // Request input
   msgInput: {
