@@ -9,9 +9,11 @@ import {
   TextInput,
   RefreshControl,
   Dimensions,
+  Linking,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { MapPin, Clock, Users, ArrowLeft, Shield, Circle, ChevronDown, ChevronUp, Zap, Calendar } from 'lucide-react-native';
+import { MapPin, Clock, Users, ArrowLeft, Shield, Circle, ChevronDown, ChevronUp, Zap, Calendar, Navigation } from 'lucide-react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { safeHaptics, Haptics } from '@/lib/haptics';
@@ -445,12 +447,33 @@ export default function GameDetailScreen() {
               <Text style={styles.compactValue}>{formatDate(game.date)}</Text>
               <Text style={styles.compactSub}>{game.start_time}</Text>
             </View>
-            <View style={[styles.compactCard, { flex: 1.4 }]}>
-              <MapPin color={DARK.green} size={18} />
+            <TouchableOpacity
+              style={[styles.compactCard, { flex: 1.4 }]}
+              activeOpacity={game.venue_name ? 0.7 : 1}
+              onPress={() => {
+                const query = game.venue_address || game.venue_name;
+                if (!query) return;
+                const encodedQuery = encodeURIComponent(query);
+                const url = Platform.select({
+                  ios: `maps://maps.apple.com/?q=${encodedQuery}`,
+                  android: `geo:0,0?q=${encodedQuery}`,
+                  default: `https://maps.google.com/?q=${encodedQuery}`,
+                });
+                Linking.openURL(url!).catch(() => {
+                  // Fallback to Google Maps web
+                  Linking.openURL(`https://maps.google.com/?q=${encodedQuery}`);
+                });
+              }}
+            >
+              <View style={styles.compactCardHeader}>
+                <MapPin color={DARK.green} size={18} />
+                {game.venue_name && <Navigation color={DARK.green} size={14} />}
+              </View>
               <Text style={styles.compactLabel}>Where</Text>
               <Text style={styles.compactValue} numberOfLines={1}>{game.venue_name || 'TBD'}</Text>
               {game.venue_address && <Text style={styles.compactSub} numberOfLines={1}>{game.venue_address}</Text>}
-            </View>
+              {game.venue_name && <Text style={styles.directionsHint}>Tap for directions</Text>}
+            </TouchableOpacity>
           </View>
 
           {/* Host card */}
@@ -894,6 +917,17 @@ const styles = StyleSheet.create({
   compactSub: {
     fontSize: 13,
     color: DARK.secondaryText,
+  },
+  compactCardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  directionsHint: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: DARK.green,
+    marginTop: 4,
   },
   // Host
   hostCard: {
