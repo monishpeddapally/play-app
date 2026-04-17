@@ -8,23 +8,13 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowLeft, ArrowRight, Check } from 'lucide-react-native';
+import { ChevronLeft, ArrowRight, Check } from 'lucide-react-native';
 import { router } from 'expo-router';
 import { safeHaptics, Haptics } from '@/lib/haptics';
 
 import { useUser } from '@/providers/UserProvider';
 import { useCustomAlert } from '@/components/CustomAlert';
-
-const DARK = {
-  bg: '#0F1419',
-  card: '#1A2028',
-  cardBorder: '#2A3038',
-  text: '#FFFFFF',
-  secondaryText: '#8E8E93',
-  green: '#00D084',
-  red: '#FF453A',
-  orange: '#FF9F0A',
-};
+import { Colors, Typography, Spacing, Layout, Shadows } from '@/lib/design-system';
 
 const PRIMARY_ROLES = [
   { key: 'batsman', label: 'Batsman', emoji: '🏏' },
@@ -101,7 +91,6 @@ export default function OnboardingScreen() {
       safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
       setCurrentStep(currentStep + 1);
     } else {
-      // Save profile
       setSaving(true);
       try {
         await updateProfile({
@@ -144,6 +133,7 @@ export default function OnboardingScreen() {
         safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
         onSelect();
       }}
+      activeOpacity={0.7}
     >
       <View style={styles.optionContent}>
         {extra?.emoji && <Text style={styles.optionEmoji}>{extra.emoji}</Text>}
@@ -167,7 +157,14 @@ export default function OnboardingScreen() {
           <>
             <Text style={styles.stepTitle}>What's your primary role?</Text>
             <Text style={styles.stepSubtitle}>This helps hosts build balanced teams</Text>
-            {PRIMARY_ROLES.map(r => renderOption(r.key, r.label, primaryRole === r.key, () => setPrimaryRole(r.key), { emoji: r.emoji }))}
+            <View style={styles.glassCard}>
+              {PRIMARY_ROLES.map((r, i) => (
+                <View key={r.key}>
+                  {renderOption(r.key, r.label, primaryRole === r.key, () => setPrimaryRole(r.key), { emoji: r.emoji })}
+                  {i < PRIMARY_ROLES.length - 1 && <View style={styles.optionSeparator} />}
+                </View>
+              ))}
+            </View>
           </>
         );
       case 'batting':
@@ -175,7 +172,14 @@ export default function OnboardingScreen() {
           <>
             <Text style={styles.stepTitle}>Preferred batting position?</Text>
             <Text style={styles.stepSubtitle}>Where do you like to bat in the order</Text>
-            {BATTING_POSITIONS.map(b => renderOption(b.key, b.label, battingPosition === b.key, () => setBattingPosition(b.key)))}
+            <View style={styles.glassCard}>
+              {BATTING_POSITIONS.map((b, i) => (
+                <View key={b.key}>
+                  {renderOption(b.key, b.label, battingPosition === b.key, () => setBattingPosition(b.key))}
+                  {i < BATTING_POSITIONS.length - 1 && <View style={styles.optionSeparator} />}
+                </View>
+              ))}
+            </View>
           </>
         );
       case 'bowling':
@@ -183,7 +187,14 @@ export default function OnboardingScreen() {
           <>
             <Text style={styles.stepTitle}>Bowling style?</Text>
             <Text style={styles.stepSubtitle}>Your primary bowling type</Text>
-            {BOWLING_TYPES.map(b => renderOption(b.key, b.label, bowlingType === b.key, () => setBowlingType(b.key)))}
+            <View style={styles.glassCard}>
+              {BOWLING_TYPES.map((b, i) => (
+                <View key={b.key}>
+                  {renderOption(b.key, b.label, bowlingType === b.key, () => setBowlingType(b.key))}
+                  {i < BOWLING_TYPES.length - 1 && <View style={styles.optionSeparator} />}
+                </View>
+              ))}
+            </View>
           </>
         );
       case 'fielding':
@@ -191,7 +202,14 @@ export default function OnboardingScreen() {
           <>
             <Text style={styles.stepTitle}>Preferred fielding zone?</Text>
             <Text style={styles.stepSubtitle}>Where do you prefer to field</Text>
-            {FIELDING_POSITIONS.map(f => renderOption(f.key, f.label, fieldingPosition === f.key, () => setFielddingPosition(f.key)))}
+            <View style={styles.glassCard}>
+              {FIELDING_POSITIONS.map((f, i) => (
+                <View key={f.key}>
+                  {renderOption(f.key, f.label, fieldingPosition === f.key, () => setFielddingPosition(f.key))}
+                  {i < FIELDING_POSITIONS.length - 1 && <View style={styles.optionSeparator} />}
+                </View>
+              ))}
+            </View>
           </>
         );
       case 'skill':
@@ -199,7 +217,14 @@ export default function OnboardingScreen() {
           <>
             <Text style={styles.stepTitle}>Your skill level?</Text>
             <Text style={styles.stepSubtitle}>Be honest — it helps match you with the right games</Text>
-            {SKILL_LEVELS.map(s => renderOption(s.key, s.label, skillLevel === s.key, () => setSkillLevel(s.key), { desc: s.desc }))}
+            <View style={styles.glassCard}>
+              {SKILL_LEVELS.map((s, i) => (
+                <View key={s.key}>
+                  {renderOption(s.key, s.label, skillLevel === s.key, () => setSkillLevel(s.key), { desc: s.desc })}
+                  {i < SKILL_LEVELS.length - 1 && <View style={styles.optionSeparator} />}
+                </View>
+              ))}
+            </View>
           </>
         );
     }
@@ -207,25 +232,25 @@ export default function OnboardingScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      {/* Header */}
+      {/* Header — iOS 26 back chevron + skip */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={handleBack} style={styles.backBtn}>
-          <ArrowLeft color={DARK.text} size={22} />
+        <TouchableOpacity onPress={handleBack} style={styles.backBtn} hitSlop={8}>
+          <ChevronLeft color={Colors.tint} size={22} />
+          <Text style={styles.backText}>Back</Text>
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Cricket Profile</Text>
         <TouchableOpacity onPress={() => router.back()}>
           <Text style={styles.skipText}>Skip</Text>
         </TouchableOpacity>
       </View>
 
-      {/* Progress */}
-      <View style={styles.progressRow}>
+      {/* Progress bar — iOS 26 continuous track */}
+      <View style={styles.progressTrack}>
         {STEPS.map((_, i) => (
           <View
             key={i}
             style={[
-              styles.progressDot,
-              i <= currentStep && styles.progressDotActive,
+              styles.progressSegment,
+              i <= currentStep && styles.progressSegmentActive,
             ]}
           />
         ))}
@@ -236,10 +261,10 @@ export default function OnboardingScreen() {
         <View style={{ height: 100 }} />
       </ScrollView>
 
-      {/* Bottom */}
+      {/* Bottom CTA */}
       <View style={styles.bottomBar}>
         <TouchableOpacity
-          style={[styles.nextBtn, !canProceed() && styles.nextBtnDisabled]}
+          style={[styles.ctaButton, !canProceed() && styles.ctaDisabled]}
           onPress={handleNext}
           disabled={!canProceed() || saving}
         >
@@ -247,13 +272,13 @@ export default function OnboardingScreen() {
             <ActivityIndicator color="#000" />
           ) : currentStep === STEPS.length - 1 ? (
             <>
-              <Check color="#000" size={20} />
-              <Text style={styles.nextBtnText}>Complete</Text>
+              <Check color="#000" size={18} />
+              <Text style={styles.ctaText}>Complete</Text>
             </>
           ) : (
             <>
-              <Text style={styles.nextBtnText}>Next</Text>
-              <ArrowRight color="#000" size={20} />
+              <Text style={styles.ctaText}>Next</Text>
+              <ArrowRight color="#000" size={18} />
             </>
           )}
         </TouchableOpacity>
@@ -267,79 +292,89 @@ export default function OnboardingScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: DARK.bg,
+    backgroundColor: Colors.bg,
   },
+
+  // Header — iOS 26 inline back + skip
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: Layout.screenPadding,
     paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: DARK.cardBorder,
   },
   backBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: DARK.card,
-    justifyContent: 'center',
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 2,
   },
-  headerTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: DARK.text,
+  backText: {
+    ...Typography.body,
+    color: Colors.tint,
   },
   skipText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: DARK.secondaryText,
+    ...Typography.body,
+    color: Colors.secondaryLabel,
   },
-  progressRow: {
+
+  // Progress
+  progressTrack: {
     flexDirection: 'row',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    gap: 6,
+    paddingHorizontal: Layout.screenPadding,
+    paddingBottom: Spacing.lg,
+    gap: 4,
   },
-  progressDot: {
+  progressSegment: {
     flex: 1,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: DARK.cardBorder,
+    height: 3,
+    borderRadius: 1.5,
+    backgroundColor: Colors.tertiaryLabel,
   },
-  progressDotActive: {
-    backgroundColor: DARK.green,
+  progressSegmentActive: {
+    backgroundColor: Colors.tint,
   },
+
   content: {
-    paddingHorizontal: 20,
-    paddingTop: 8,
+    paddingHorizontal: Layout.screenPadding,
+    paddingTop: Spacing.sm,
   },
+
+  // Step title
   stepTitle: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: DARK.text,
-    marginBottom: 6,
+    ...Typography.title1,
+    color: Colors.label,
+    marginBottom: Spacing.sm,
   },
   stepSubtitle: {
-    fontSize: 15,
-    color: DARK.secondaryText,
-    marginBottom: 24,
+    ...Typography.body,
+    color: Colors.secondaryLabel,
+    marginBottom: Spacing.xl,
   },
+
+  // Glass card for options
+  glassCard: {
+    backgroundColor: Colors.cardBg,
+    borderRadius: Layout.cardRadius,
+    overflow: 'hidden',
+    ...Shadows.card,
+  },
+
+  // Option rows inside glass card
   option: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: DARK.card,
-    borderRadius: 14,
-    padding: 16,
-    marginBottom: 10,
-    borderWidth: 1.5,
-    borderColor: DARK.cardBorder,
+    paddingVertical: 13,
+    paddingHorizontal: Layout.screenPadding,
+    minHeight: 44,
   },
   optionSelected: {
-    borderColor: DARK.green,
-    backgroundColor: DARK.green + '10',
+    backgroundColor: Colors.tintMuted,
+  },
+  optionSeparator: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: Colors.separator,
+    marginLeft: Layout.screenPadding,
   },
   optionContent: {
     flexDirection: 'row',
@@ -348,50 +383,49 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   optionEmoji: {
-    fontSize: 28,
+    fontSize: 24,
   },
   optionLabel: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: DARK.text,
+    ...Typography.body,
+    color: Colors.label,
   },
   optionLabelSelected: {
-    color: DARK.green,
+    color: Colors.tint,
+    fontWeight: '600',
   },
   optionDesc: {
-    fontSize: 13,
-    color: DARK.secondaryText,
+    ...Typography.footnote,
+    color: Colors.secondaryLabel,
     marginTop: 2,
   },
   checkCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: DARK.green,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: Colors.tint,
     justifyContent: 'center',
     alignItems: 'center',
   },
+
+  // Bottom bar
   bottomBar: {
-    padding: 16,
-    paddingBottom: 8,
-    borderTopWidth: 1,
-    borderTopColor: DARK.cardBorder,
+    paddingHorizontal: Layout.screenPadding,
+    paddingVertical: 12,
   },
-  nextBtn: {
+  ctaButton: {
     flexDirection: 'row',
-    backgroundColor: DARK.green,
-    borderRadius: 14,
-    height: 52,
+    backgroundColor: Colors.tint,
+    borderRadius: Layout.largeButtonRadius,
+    height: 50,
     justifyContent: 'center',
     alignItems: 'center',
     gap: 8,
   },
-  nextBtnDisabled: {
-    backgroundColor: DARK.cardBorder,
+  ctaDisabled: {
+    backgroundColor: Colors.tertiaryLabel,
   },
-  nextBtnText: {
-    fontSize: 17,
-    fontWeight: '700',
+  ctaText: {
+    ...Typography.headline,
     color: '#000',
   },
 });

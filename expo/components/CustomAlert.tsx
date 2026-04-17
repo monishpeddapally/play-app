@@ -10,9 +10,9 @@ import {
 import Colors from '@/constants/colors';
 
 const DARK = {
-  bg: '#0F1419',
-  card: '#1A2028',
-  border: '#2A3038',
+  bg: '#000000',
+  card: '#1C1C1E',
+  border: 'rgba(84, 84, 88, 0.36)',
   text: '#FFFFFF',
   secondaryText: '#8E8E93',
   green: Colors.light.primary,

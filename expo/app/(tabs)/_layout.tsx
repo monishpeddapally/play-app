@@ -1,62 +1,31 @@
 import { Tabs } from "expo-router";
 import { Home, Swords, Users, User } from "lucide-react-native";
-import React, { useEffect, useRef } from "react";
-import { StyleSheet, View, Animated, Dimensions, Pressable, Text } from "react-native";
+import React from "react";
+import { StyleSheet, View, Pressable, Text, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomTabBarProps } from "@react-navigation/bottom-tabs";
-
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+import { Colors, Typography } from "@/lib/design-system";
+import { safeHaptics, Haptics } from "@/lib/haptics";
 
 const TAB_ICONS = [Home, Swords, Users, User];
 
-function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
+function AppleTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
-  const translateX = useRef(new Animated.Value(0)).current;
-
-  const TAB_BAR_PADDING = 20;
-  const TAB_BAR_WIDTH = SCREEN_WIDTH - (TAB_BAR_PADDING * 2);
-  const TAB_COUNT = 4;
-  const TAB_WIDTH = TAB_BAR_WIDTH / TAB_COUNT;
-  const INDICATOR_MARGIN = 4;
-  const INDICATOR_WIDTH = TAB_WIDTH - (INDICATOR_MARGIN * 2);
-
-  useEffect(() => {
-    Animated.spring(translateX, {
-      toValue: state.index * TAB_WIDTH + INDICATOR_MARGIN,
-      useNativeDriver: true,
-      damping: 12,
-      stiffness: 350,
-      mass: 0.5,
-    }).start();
-  }, [state.index, TAB_WIDTH, translateX]);
 
   return (
     <View
       style={[
-        styles.tabBarContainer,
+        styles.tabBar,
         {
-          bottom: insets.bottom + 12,
-          left: TAB_BAR_PADDING,
-          right: TAB_BAR_PADDING,
+          paddingBottom: Math.max(insets.bottom, 8),
         },
       ]}
     >
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: '#1A2028' }]} />
-
-      <Animated.View
-        style={[
-          styles.indicator,
-          {
-            width: INDICATOR_WIDTH,
-            transform: [{ translateX }],
-          },
-        ]}
-      >
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0, 208, 132, 0.1)' }]} />
-      </Animated.View>
+      {/* Top separator */}
+      <View style={styles.tabBarSeparator} />
 
       <View style={styles.tabsRow}>
-        {state.routes.slice(0, TAB_COUNT).map((route, index) => {
+        {state.routes.slice(0, 4).map((route, index) => {
           const { options } = descriptors[route.key];
           const isFocused = state.index === index;
 
@@ -68,26 +37,26 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
             });
 
             if (!isFocused && !event.defaultPrevented) {
+              safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
               navigation.navigate(route.name);
             }
           };
 
           const IconComponent = TAB_ICONS[index] || Home;
-          const color = isFocused ? '#00D084' : '#8899A6';
+          const color = isFocused ? Colors.tint : Colors.secondaryLabel;
 
           return (
             <Pressable key={route.key} style={styles.tab} onPress={onPress}>
-              <View style={styles.tabIconWrap}>
-                <IconComponent color={color} size={24} strokeWidth={1.5} />
-              </View>
-              <Animated.Text
+              <IconComponent color={color} size={22} strokeWidth={isFocused ? 2 : 1.5} />
+              <Text
                 style={[
                   styles.tabLabel,
                   { color },
+                  isFocused && styles.tabLabelActive,
                 ]}
               >
                 {options.title}
-              </Animated.Text>
+              </Text>
             </Pressable>
           );
         })}
@@ -99,10 +68,10 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
 export default function TabLayout() {
   return (
     <Tabs
-      tabBar={(props) => <CustomTabBar {...props} />}
+      tabBar={(props) => <AppleTabBar {...props} />}
       screenOptions={{
         headerShown: false,
-        sceneStyle: { backgroundColor: '#0F1419' },
+        sceneStyle: { backgroundColor: Colors.bg },
       }}
     >
       <Tabs.Screen
@@ -129,57 +98,45 @@ export default function TabLayout() {
           title: "Profile",
         }}
       />
-
     </Tabs>
   );
 }
 
 const styles = StyleSheet.create({
-  tabBarContainer: {
+  tabBar: {
     position: 'absolute',
-    height: 68,
-    borderRadius: 34,
-    overflow: 'hidden',
-    backgroundColor: '#1A2028',
-    borderWidth: 1,
-    borderColor: '#2A3040',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.3,
-    shadowRadius: 20,
-    elevation: 8,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: 'rgba(28, 28, 30, 0.88)',
+    // Mimic native tab bar blur — on iOS this looks like vibrancy
+    ...Platform.select({
+      ios: {
+        // Note: true blur needs BlurView, but translucent bg is a good approximation
+      },
+      default: {},
+    }),
   },
-  indicator: {
-    position: 'absolute',
-    height: 56,
-    top: 6,
-    borderRadius: 28,
-    overflow: 'hidden',
-    borderWidth: 0.5,
-    borderColor: 'rgba(0, 208, 132, 0.25)',
-    shadowColor: '#00D084',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 3,
+  tabBarSeparator: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: Colors.separator,
   },
   tabsRow: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
+    paddingTop: 6,
   },
   tab: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 8,
-  },
-  tabIconWrap: {
-    position: 'relative',
+    paddingVertical: 2,
   },
   tabLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    marginTop: 5,
+    ...Typography.caption2,
+    marginTop: 2,
+  },
+  tabLabelActive: {
+    fontWeight: '500',
   },
 });

@@ -12,10 +12,9 @@ import {
   Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { MapPin, Users, ArrowLeft, Shield, Circle, ChevronDown, ChevronUp, Clock, Navigation, ChevronRight, CalendarPlus } from 'lucide-react-native';
+import { ChevronLeft, Users, Shield, ChevronDown, ChevronUp, Clock, Navigation, ChevronRight, CalendarPlus, MapPin, Circle } from 'lucide-react-native';
 import * as Calendar from 'expo-calendar';
 import { router, useLocalSearchParams } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
 import { safeHaptics, Haptics } from '@/lib/haptics';
 import { toLocalDateString, parseGameDateTime } from '@/lib/date-utils';
 import { formatLabel, BALL_LABELS, displayLabel, SKILL_LABELS } from '@/lib/format-labels';
@@ -26,41 +25,13 @@ import { useCustomAlert } from '@/components/CustomAlert';
 import CricketAvatar from '@/components/CricketAvatar';
 import { supabase } from '@/lib/supabase-client';
 import { Game, GameRequest } from '@/types';
-
-const DARK = {
-  bg: '#0F1419',
-  card: '#1A2028',
-  cardBorder: '#2A3038',
-  text: '#FFFFFF',
-  secondaryText: '#8E8E93',
-  green: '#00D084',
-  red: '#FF453A',
-  orange: '#FF9F0A',
-};
+import { Colors, Typography, Spacing, Layout, CommonStyles, Shadows } from '@/lib/design-system';
 
 const SKILL_COLORS: Record<string, string> = {
-  beginner: '#00D084',
+  beginner: '#30D158',
   intermediate: '#FF9F0A',
   advanced: '#FF453A',
-  all: '#8E8E93',
-};
-
-const BALL_COLORS: Record<string, string> = {
-  Leather: '#FF453A',
-  Tennis: '#FFD60A',
-  Tape: '#A0A0A0',
-  leather: '#FF453A',
-  tennis: '#FFD60A',
-  tape: '#A0A0A0',
-};
-
-const BALL_DOT: Record<string, string> = {
-  Leather: '🔴',
-  Tennis: '🟡',
-  Tape: '⚪',
-  leather: '🔴',
-  tennis: '🟡',
-  tape: '⚪',
+  all: Colors.secondaryLabel,
 };
 
 export default function GameDetailScreen() {
@@ -137,7 +108,7 @@ export default function GameDetailScreen() {
     if (dateStr === today) return 'Today';
     if (dateStr === tomorrow) return 'Tomorrow';
     const d = new Date(dateStr + 'T00:00:00');
-    return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+    return d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
   };
 
   const getTimeUntil = (dateStr: string, timeStr: string) => {
@@ -160,9 +131,8 @@ export default function GameDetailScreen() {
       }
 
       const gameDate = parseGameDateTime(game!.date, game!.start_time);
-      const endDate = new Date(gameDate.getTime() + 3 * 60 * 60 * 1000); // 3 hours
+      const endDate = new Date(gameDate.getTime() + 3 * 60 * 60 * 1000);
 
-      // Get default calendar
       let calendarId: string | undefined;
       if (Platform.OS === 'ios') {
         const defaultCal = await Calendar.getDefaultCalendarAsync();
@@ -292,9 +262,9 @@ export default function GameDetailScreen() {
   // --- Loading / Not Found ---
   if (loading) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.screen}>
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color={DARK.green} />
+          <ActivityIndicator size="large" color={Colors.tint} />
           <Text style={styles.loadingText}>Loading match...</Text>
         </View>
       </SafeAreaView>
@@ -303,18 +273,18 @@ export default function GameDetailScreen() {
 
   if (!game) {
     return (
-      <SafeAreaView style={styles.container} edges={['top']}>
+      <SafeAreaView style={styles.screen} edges={['top']}>
         <View style={styles.navBar}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-            <ArrowLeft color={DARK.text} size={22} />
+          <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+            <ChevronLeft color={Colors.tint} size={28} />
           </TouchableOpacity>
         </View>
         <View style={styles.centered}>
           <Text style={{ fontSize: 48, marginBottom: 12 }}>🏏</Text>
-          <Text style={[styles.loadingText, { color: DARK.text, fontSize: 18, fontWeight: '700' }]}>Match Not Found</Text>
-          <Text style={[styles.loadingText, { marginTop: 4 }]}>This match may have been removed.</Text>
-          <TouchableOpacity style={styles.goBackBtn} onPress={() => router.back()}>
-            <Text style={styles.goBackBtnText}>Go Back</Text>
+          <Text style={[styles.emptyTitle]}>Match Not Found</Text>
+          <Text style={styles.loadingText}>This match may have been removed.</Text>
+          <TouchableOpacity style={[CommonStyles.primaryButton, { paddingHorizontal: 24, marginTop: 20, height: 44 }]} onPress={() => router.back()}>
+            <Text style={CommonStyles.primaryButtonText}>Go Back</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -329,7 +299,7 @@ export default function GameDetailScreen() {
   const spotsLeft = spotsTotal - spotsFilled;
   const isFull = spotsLeft <= 0;
   const fillPercent = spotsTotal > 0 ? Math.min(spotsFilled / spotsTotal, 1) : 0;
-  const skillColor = SKILL_COLORS[game.skill_level] || DARK.secondaryText;
+  const skillColor = SKILL_COLORS[game.skill_level] || Colors.secondaryLabel;
   const skillLabel = SKILL_LABELS[game.skill_level] || 'All Levels';
   const pendingRequests = requests.filter(r => r.status === 'pending');
   const isPastGame = game.status === 'completed' || game.date < toLocalDateString(new Date());
@@ -337,218 +307,236 @@ export default function GameDetailScreen() {
   const ballLabel = BALL_LABELS[game.ball_type] || game.ball_type || '';
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
       <ScrollView
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={DARK.green} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.tint} />}
       >
-        {/* Hero Header */}
-        <LinearGradient colors={['#162420', '#0F1419']} style={styles.hero}>
-          {/* Nav row */}
-          <View style={styles.navBar}>
-            <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-              <ArrowLeft color={DARK.text} size={22} />
-            </TouchableOpacity>
-            {timeUntil && (
-              <View style={styles.countdownPill}>
-                <Clock color={DARK.green} size={13} />
-                <Text style={styles.countdownText}>{timeUntil}</Text>
-              </View>
-            )}
-          </View>
-
-          {/* Format + Overs */}
-          <Text style={styles.heroTitle}>{formatLabel(game.format)}</Text>
-          {game.custom_overs && (
-            <Text style={styles.heroOvers}>{game.custom_overs} Overs  ·  {game.players_per_side || 11}v{game.players_per_side || 11}</Text>
+        {/* Nav bar — standard Apple back + countdown */}
+        <View style={styles.navBar}>
+          <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+            <ChevronLeft color={Colors.tint} size={28} />
+            <Text style={styles.backText}>Back</Text>
+          </TouchableOpacity>
+          {timeUntil && (
+            <View style={styles.countdownPill}>
+              <Text style={styles.countdownText}>{timeUntil}</Text>
+            </View>
           )}
-          {!game.custom_overs && game.players_per_side && (
-            <Text style={styles.heroOvers}>{game.players_per_side}v{game.players_per_side}</Text>
-          )}
+        </View>
 
-          {/* Tag row */}
+        {/* Title Section */}
+        <View style={styles.titleSection}>
+          <Text style={styles.largeTitle}>{formatLabel(game.format)}</Text>
+          <Text style={styles.titleMeta}>
+            {game.custom_overs ? `${game.custom_overs} Overs` : ''}
+            {game.custom_overs && game.players_per_side ? '  ·  ' : ''}
+            {game.players_per_side ? `${game.players_per_side}v${game.players_per_side}` : ''}
+          </Text>
+
+          {/* Subtle tags */}
           <View style={styles.tagRow}>
             {ballLabel ? (
               <View style={styles.tag}>
-                <Text style={styles.tagText}>{BALL_DOT[game.ball_type] || ''} {ballLabel}</Text>
+                <Text style={styles.tagText}>{ballLabel}</Text>
               </View>
             ) : null}
-            <View style={[styles.tag, { borderColor: skillColor + '60' }]}>
+            <View style={styles.tag}>
               <Text style={[styles.tagText, { color: skillColor }]}>{skillLabel}</Text>
             </View>
           </View>
 
           {/* Status banners */}
           {game.status === 'cancelled' && (
-            <View style={[styles.statusBanner, { backgroundColor: DARK.red + '18' }]}>
-              <Text style={[styles.statusBannerText, { color: DARK.red }]}>Cancelled</Text>
+            <View style={[styles.statusBanner, { backgroundColor: 'rgba(255, 69, 58, 0.12)' }]}>
+              <Text style={[styles.statusBannerText, { color: Colors.red }]}>Cancelled</Text>
             </View>
           )}
           {isPastGame && game.status !== 'cancelled' && (
-            <View style={[styles.statusBanner, { backgroundColor: DARK.green + '18' }]}>
-              <Text style={[styles.statusBannerText, { color: DARK.green }]}>Completed</Text>
+            <View style={[styles.statusBanner, { backgroundColor: Colors.tintMuted }]}>
+              <Text style={[styles.statusBannerText, { color: Colors.tint }]}>Completed</Text>
             </View>
           )}
-        </LinearGradient>
+        </View>
 
-        <View style={styles.body}>
-
-          {/* ── Spots ── */}
-          <View style={styles.spotsRow}>
-            <Users color={isPastGame ? DARK.secondaryText : DARK.green} size={16} />
-            <Text style={styles.spotsText}>
-              {isPastGame ? `${spotsFilled} players` : `${spotsFilled}/${spotsTotal} players`}
-            </Text>
+        {/* ── When & Where — Grouped Section ── */}
+        <Text style={CommonStyles.sectionHeader}>When & Where</Text>
+        <View style={styles.groupedSection}>
+          {/* Date & Time */}
+          <View style={styles.groupedRow}>
+            <Clock color={Colors.secondaryLabel} size={18} />
+            <Text style={styles.rowLabel}>{formatDate(game.date)}  ·  {game.start_time}</Text>
+            <View style={{ flex: 1 }} />
             {!isPastGame && (
-              <View style={styles.progressTrack}>
-                <View style={[styles.progressFill, { width: `${fillPercent * 100}%`, backgroundColor: isFull ? DARK.orange : DARK.green }]} />
-              </View>
-            )}
-            {isPastGame ? null : !isFull ? (
-              <Text style={styles.spotsOpen}>{spotsLeft} open</Text>
-            ) : (
-              <Text style={[styles.spotsOpen, { color: DARK.orange }]}>Full</Text>
-            )}
-          </View>
-
-          <View style={styles.divider} />
-
-          {/* ── Date & Time ── */}
-          <View style={styles.infoRow}>
-            <Clock color={DARK.secondaryText} size={18} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.infoValue}>{formatDate(game.date)}  ·  {game.start_time}</Text>
-            </View>
-            {!isPastGame && (
-              <TouchableOpacity style={styles.calendarBtn} onPress={addToCalendar} activeOpacity={0.7}>
-                <CalendarPlus color={DARK.green} size={18} />
+              <TouchableOpacity onPress={addToCalendar} activeOpacity={0.6}>
+                <CalendarPlus color={Colors.tint} size={20} />
               </TouchableOpacity>
             )}
           </View>
-
-          {/* ── Venue ── */}
+          <View style={styles.rowSeparator} />
+          {/* Venue */}
           <TouchableOpacity
-            style={styles.infoRow}
+            style={styles.groupedRow}
             activeOpacity={game.venue_name ? 0.6 : 1}
             onPress={game.venue_name ? openMaps : undefined}
           >
-            <MapPin color={DARK.secondaryText} size={18} />
+            <MapPin color={Colors.secondaryLabel} size={18} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.infoValue}>{game.venue_name || 'Venue TBD'}</Text>
-              {game.venue_address ? <Text style={styles.infoSub}>{game.venue_address}</Text> : null}
+              <Text style={styles.rowLabel}>{game.venue_name || 'Venue TBD'}</Text>
+              {game.venue_address ? <Text style={styles.rowDetail}>{game.venue_address}</Text> : null}
             </View>
-            {game.venue_name && <Navigation color={DARK.green} size={16} />}
+            {game.venue_name && <Navigation color={Colors.tint} size={16} />}
           </TouchableOpacity>
+        </View>
 
-          <View style={styles.divider} />
+        {/* ── Players — Grouped Section ── */}
+        <Text style={CommonStyles.sectionHeader}>Players</Text>
+        <View style={styles.groupedSection}>
+          <View style={styles.groupedRow}>
+            <Users color={isPastGame ? Colors.secondaryLabel : Colors.tint} size={18} />
+            <Text style={styles.rowLabel}>
+              {isPastGame ? `${spotsFilled} players` : `${spotsFilled} of ${spotsTotal} joined`}
+            </Text>
+            <View style={{ flex: 1 }} />
+            {!isPastGame && (
+              <Text style={[styles.rowDetail, { color: isFull ? Colors.orange : Colors.tint }]}>
+                {isFull ? 'Full' : `${spotsLeft} open`}
+              </Text>
+            )}
+          </View>
+          {!isPastGame && (
+            <>
+              <View style={styles.rowSeparator} />
+              <View style={[styles.groupedRow, { paddingVertical: 8 }]}>
+                <View style={styles.progressTrack}>
+                  <View style={[styles.progressFill, { width: `${fillPercent * 100}%`, backgroundColor: isFull ? Colors.orange : Colors.tint }]} />
+                </View>
+              </View>
+            </>
+          )}
+        </View>
 
-          {/* ── Host ── */}
+        {/* ── Host — Grouped Section ── */}
+        <Text style={CommonStyles.sectionHeader}>Host</Text>
+        <View style={styles.groupedSection}>
           <TouchableOpacity
-            style={styles.hostRow}
+            style={styles.groupedRow}
             onPress={() => { if (game.creator_id) router.push(`/player/${game.creator_id}` as any); }}
             activeOpacity={0.6}
           >
-            <CricketAvatar avatarId={(game as any).creator?.avatar_id} fallbackName={(game as any).creator_name} size={44} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.hostName}>{(game as any).creator_name || 'Unknown'}</Text>
-              <Text style={styles.hostLabel}>Host</Text>
-            </View>
-            <ChevronRight color={DARK.secondaryText} size={18} />
+            <CricketAvatar avatarId={(game as any).creator?.avatar_id} fallbackName={(game as any).creator_name} size={36} />
+            <Text style={[styles.rowLabel, { marginLeft: 4 }]}>{(game as any).creator_name || 'Unknown'}</Text>
+            <View style={{ flex: 1 }} />
+            <ChevronRight color={Colors.tertiaryLabel} size={18} />
           </TouchableOpacity>
+        </View>
 
-          {/* ── Equipment ── */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Equipment</Text>
-            {game.equipment_provided && game.equipment_provided.length > 0 ? (
-              <View style={styles.equipmentRow}>
-                <Text style={styles.equipmentIcon}>✅</Text>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.equipmentSharing}>Host is sharing</Text>
-                  <Text style={styles.equipmentItems}>{game.equipment_provided.join('  ·  ')}</Text>
-                </View>
+        {/* ── Equipment — Grouped Section ── */}
+        <Text style={CommonStyles.sectionHeader}>Equipment</Text>
+        <View style={styles.groupedSection}>
+          {game.equipment_provided && game.equipment_provided.length > 0 ? (
+            <View style={styles.groupedRow}>
+              <Text style={{ fontSize: 18 }}>✅</Text>
+              <View style={{ flex: 1, marginLeft: 4 }}>
+                <Text style={styles.rowLabel}>Host is sharing</Text>
+                <Text style={styles.rowDetail}>{game.equipment_provided.join('  ·  ')}</Text>
               </View>
-            ) : (
-              <View style={styles.equipmentRow}>
-                <Text style={styles.equipmentIcon}>🎒</Text>
-                <Text style={styles.equipmentBring}>Bring your own gear</Text>
-              </View>
-            )}
-          </View>
-
-          {/* ── Notes ── */}
-          {game.description ? (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Notes</Text>
-              <Text style={styles.notesText}>{game.description}</Text>
             </View>
-          ) : null}
-
-          {/* ── Join Requests (Host) ── */}
-          {isCreator && requests.length > 0 && (
-            <View style={styles.section}>
-              <TouchableOpacity style={styles.sectionHeader} onPress={() => setShowRequests(!showRequests)}>
-                <Text style={styles.sectionTitle}>
-                  Requests{pendingRequests.length > 0 ? ` (${pendingRequests.length})` : ''}
-                </Text>
-                {showRequests ? <ChevronUp color={DARK.secondaryText} size={18} /> : <ChevronDown color={DARK.secondaryText} size={18} />}
-              </TouchableOpacity>
-
-              {showRequests && requests.map((req) => {
-                const reqUser = (req as any).user;
-                const score = reqUser?.reliability_score ?? 100;
-                const scoreColor = score >= 80 ? DARK.green : score >= 50 ? DARK.orange : DARK.red;
-                return (
-                  <View key={req.id} style={styles.requestCard}>
-                    <View style={styles.requestInfo}>
-                      <CricketAvatar avatarId={reqUser?.avatar_id} fallbackName={reqUser?.name} size={40} />
-                      <View style={{ flex: 1 }}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                          <Text style={styles.requestName}>{reqUser?.name || 'Player'}</Text>
-                          <View style={[styles.reliabilityBadge, { borderColor: scoreColor }]}>
-                            <Shield color={scoreColor} size={11} />
-                            <Text style={[styles.reliabilityText, { color: scoreColor }]}>{score}%</Text>
-                          </View>
-                        </View>
-                        <Text style={styles.requestMeta}>
-                          {reqUser?.primary_role || 'Player'}
-                          {reqUser?.games_played ? ` · ${reqUser.games_played} games` : ''}
-                        </Text>
-                        {score < 50 && <Text style={styles.reliabilityWarn}>Low reliability — history of late cancellations</Text>}
-                        {req.message && <Text style={styles.requestMsg}>"{req.message}"</Text>}
-                      </View>
-                    </View>
-                    {req.status === 'pending' ? (
-                      <View style={styles.requestActions}>
-                        <TouchableOpacity style={styles.acceptBtn} onPress={() => handleApproveReject(req, 'approved')}>
-                          <Text style={styles.acceptBtnText}>Accept</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity style={styles.declineBtn} onPress={() => handleApproveReject(req, 'rejected')}>
-                          <Text style={styles.declineBtnText}>Decline</Text>
-                        </TouchableOpacity>
-                      </View>
-                    ) : (
-                      <View style={[styles.statusPill, { backgroundColor: req.status === 'approved' ? DARK.green + '20' : DARK.red + '20' }]}>
-                        <Text style={[styles.statusPillText, { color: req.status === 'approved' ? DARK.green : DARK.red }]}>
-                          {req.status === 'approved' ? 'Accepted' : 'Declined'}
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-                );
-              })}
+          ) : (
+            <View style={styles.groupedRow}>
+              <Text style={{ fontSize: 18 }}>🎒</Text>
+              <Text style={[styles.rowLabel, { marginLeft: 4 }]}>Bring your own gear</Text>
             </View>
           )}
+        </View>
 
+        {/* ── Notes ── */}
+        {game.description ? (
+          <>
+            <Text style={CommonStyles.sectionHeader}>Notes</Text>
+            <View style={styles.groupedSection}>
+              <View style={styles.groupedRow}>
+                <Text style={[styles.rowDetail, { flex: 1, lineHeight: 20 }]}>{game.description}</Text>
+              </View>
+            </View>
+          </>
+        ) : null}
 
+        {/* ── Join Requests (Host) ── */}
+        {isCreator && requests.length > 0 && (
+          <>
+            <TouchableOpacity
+              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Layout.screenPadding, paddingTop: Spacing.xxl, paddingBottom: Spacing.sm }}
+              onPress={() => setShowRequests(!showRequests)}
+            >
+              <Text style={[CommonStyles.sectionHeader, { paddingTop: 0, paddingBottom: 0, paddingHorizontal: 0 }]}>
+                Requests{pendingRequests.length > 0 ? ` (${pendingRequests.length})` : ''}
+              </Text>
+              {showRequests ? <ChevronUp color={Colors.secondaryLabel} size={18} /> : <ChevronDown color={Colors.secondaryLabel} size={18} />}
+            </TouchableOpacity>
 
-          {/* ── Request to Join input ── */}
-          {showRequestInput && (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Your Message</Text>
+            {showRequests && (
+              <View style={styles.groupedSection}>
+                {requests.map((req, i) => {
+                  const reqUser = (req as any).user;
+                  const score = reqUser?.reliability_score ?? 100;
+                  const scoreColor = score >= 80 ? Colors.tint : score >= 50 ? Colors.orange : Colors.red;
+                  return (
+                    <View key={req.id}>
+                      {i > 0 && <View style={styles.rowSeparator} />}
+                      <View style={[styles.groupedRow, { flexDirection: 'column', alignItems: 'stretch', gap: 10 }]}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                          <CricketAvatar avatarId={reqUser?.avatar_id} fallbackName={reqUser?.name} size={36} />
+                          <View style={{ flex: 1 }}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                              <Text style={styles.rowLabel}>{reqUser?.name || 'Player'}</Text>
+                              <View style={[styles.reliabilityBadge, { borderColor: scoreColor }]}>
+                                <Shield color={scoreColor} size={10} />
+                                <Text style={[styles.reliabilityText, { color: scoreColor }]}>{score}%</Text>
+                              </View>
+                            </View>
+                            <Text style={styles.rowDetail}>
+                              {reqUser?.primary_role || 'Player'}
+                              {reqUser?.games_played ? ` · ${reqUser.games_played} games` : ''}
+                            </Text>
+                            {score < 50 && <Text style={{ ...Typography.caption1, color: Colors.red, marginTop: 2 }}>Low reliability — history of late cancellations</Text>}
+                            {req.message && <Text style={{ ...Typography.footnote, color: Colors.secondaryLabel, fontStyle: 'italic', marginTop: 4 }}>"{req.message}"</Text>}
+                          </View>
+                        </View>
+                        {req.status === 'pending' ? (
+                          <View style={{ flexDirection: 'row', gap: 10, paddingLeft: 46 }}>
+                            <TouchableOpacity style={styles.acceptBtn} onPress={() => handleApproveReject(req, 'approved')}>
+                              <Text style={styles.acceptBtnText}>Accept</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity style={styles.declineBtn} onPress={() => handleApproveReject(req, 'rejected')}>
+                              <Text style={styles.declineBtnText}>Decline</Text>
+                            </TouchableOpacity>
+                          </View>
+                        ) : (
+                          <View style={[styles.statusPill, { backgroundColor: req.status === 'approved' ? Colors.tintMuted : 'rgba(255, 69, 58, 0.12)', marginLeft: 46, alignSelf: 'flex-start' }]}>
+                            <Text style={[styles.statusPillText, { color: req.status === 'approved' ? Colors.tint : Colors.red }]}>
+                              {req.status === 'approved' ? 'Accepted' : 'Declined'}
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            )}
+          </>
+        )}
+
+        {/* ── Request to Join input ── */}
+        {showRequestInput && (
+          <>
+            <Text style={CommonStyles.sectionHeader}>Your Message</Text>
+            <View style={[styles.groupedSection, { padding: Layout.screenPadding }]}>
               <TextInput
                 style={styles.msgInput}
                 placeholder="Add a message (optional)"
-                placeholderTextColor={DARK.secondaryText}
+                placeholderTextColor={Colors.secondaryLabel}
                 value={requestMessage}
                 onChangeText={setRequestMessage}
                 multiline
@@ -556,33 +544,33 @@ export default function GameDetailScreen() {
               />
               <View style={styles.msgActions}>
                 <TouchableOpacity onPress={() => { setShowRequestInput(false); setRequestMessage(''); }}>
-                  <Text style={styles.msgCancel}>Cancel</Text>
+                  <Text style={{ ...Typography.subheadline, color: Colors.secondaryLabel }}>Cancel</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.msgSendBtn} onPress={handleRequestToJoin} disabled={requestToJoin.isPending}>
-                  {requestToJoin.isPending ? <ActivityIndicator color="#000" size="small" /> : <Text style={styles.msgSendText}>Send Request</Text>}
+                <TouchableOpacity style={styles.sendBtn} onPress={handleRequestToJoin} disabled={requestToJoin.isPending}>
+                  {requestToJoin.isPending ? <ActivityIndicator color="#000" size="small" /> : <Text style={styles.sendBtnText}>Send Request</Text>}
                 </TouchableOpacity>
               </View>
             </View>
-          )}
+          </>
+        )}
 
-          <View style={{ height: 110 }} />
-        </View>
+        <View style={{ height: 110 }} />
       </ScrollView>
 
       {/* ── Bottom CTA ── */}
       {game.status !== 'cancelled' && !isPastGame && (
         <View style={styles.bottomBar}>
           {isCreator ? (
-            <TouchableOpacity style={styles.dangerBtn} onPress={handleCancel}>
-              <Text style={styles.dangerBtnText}>Cancel Match</Text>
+            <TouchableOpacity style={CommonStyles.dangerButton} onPress={handleCancel}>
+              <Text style={CommonStyles.dangerButtonText}>Cancel Match</Text>
             </TouchableOpacity>
           ) : joined ? (
-            <TouchableOpacity style={styles.dangerBtn} onPress={handleLeave}>
-              <Text style={styles.dangerBtnText}>Leave Match</Text>
+            <TouchableOpacity style={CommonStyles.dangerButton} onPress={handleLeave}>
+              <Text style={CommonStyles.dangerButtonText}>Leave Match</Text>
             </TouchableOpacity>
           ) : myRequestStatus === 'pending' ? (
             <View style={styles.pendingBtn}>
-              <Circle color={DARK.orange} size={14} fill={DARK.orange} />
+              <Circle color={Colors.orange} size={12} fill={Colors.orange} />
               <Text style={styles.pendingBtnText}>Request Pending</Text>
             </View>
           ) : myRequestStatus === 'rejected' ? (
@@ -594,8 +582,8 @@ export default function GameDetailScreen() {
               <Text style={styles.disabledBtnText}>Match Full</Text>
             </View>
           ) : (
-            <TouchableOpacity style={styles.primaryBtn} onPress={() => setShowRequestInput(true)}>
-              <Text style={styles.primaryBtnText}>Request to Join</Text>
+            <TouchableOpacity style={CommonStyles.primaryButton} onPress={() => setShowRequestInput(true)}>
+              <Text style={CommonStyles.primaryButtonText}>Request to Join</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -606,127 +594,101 @@ export default function GameDetailScreen() {
   );
 }
 
-// ─────────── Styles ───────────
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: DARK.bg },
+  screen: { flex: 1, backgroundColor: Colors.bg },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12 },
-  loadingText: { fontSize: 15, color: DARK.secondaryText },
-  goBackBtn: { backgroundColor: DARK.green, borderRadius: 12, paddingHorizontal: 24, paddingVertical: 12, marginTop: 20 },
-  goBackBtnText: { color: '#000', fontSize: 15, fontWeight: '700' },
+  loadingText: { ...Typography.subheadline, color: Colors.secondaryLabel },
 
-  // Hero
-  hero: { paddingBottom: 24, paddingHorizontal: 20 },
+  // Nav
   navBar: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingTop: 4, paddingBottom: 16,
+    paddingHorizontal: Layout.screenPadding, paddingVertical: 8,
   },
-  backBtn: {
-    width: 38, height: 38, borderRadius: 19,
-    backgroundColor: DARK.card, justifyContent: 'center', alignItems: 'center',
+  backButton: {
+    flexDirection: 'row', alignItems: 'center',
+  },
+  backText: {
+    ...Typography.body, color: Colors.tint, marginLeft: -4,
   },
   countdownPill: {
-    flexDirection: 'row', alignItems: 'center', gap: 5,
-    backgroundColor: DARK.green + '15', paddingHorizontal: 12, paddingVertical: 6,
-    borderRadius: 20,
+    backgroundColor: Colors.tintMuted,
+    paddingHorizontal: 12, paddingVertical: 5,
+    borderRadius: Layout.pillRadius,
   },
-  countdownText: { fontSize: 13, fontWeight: '700', color: DARK.green },
-  heroTitle: { fontSize: 32, fontWeight: '800', color: DARK.text, letterSpacing: -0.5 },
-  heroOvers: { fontSize: 16, fontWeight: '600', color: DARK.secondaryText, marginTop: 4 },
-  tagRow: { flexDirection: 'row', gap: 8, marginTop: 14 },
+  countdownText: { ...Typography.footnote, fontWeight: '500', color: Colors.tint },
+
+  // Title
+  titleSection: { paddingHorizontal: Layout.screenPadding, paddingBottom: Spacing.lg },
+  largeTitle: { ...Typography.largeTitle, color: Colors.label },
+  titleMeta: { ...Typography.subheadline, color: Colors.secondaryLabel, marginTop: 2 },
+  tagRow: { flexDirection: 'row', gap: 8, marginTop: Spacing.md },
   tag: {
-    paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8,
-    backgroundColor: DARK.card, borderWidth: 1, borderColor: DARK.cardBorder,
+    paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8,
+    backgroundColor: Colors.cardBg,
   },
-  tagText: { fontSize: 13, fontWeight: '600', color: DARK.text },
-  statusBanner: { borderRadius: 10, paddingVertical: 8, marginTop: 16, alignItems: 'center' },
-  statusBannerText: { fontSize: 14, fontWeight: '700' },
+  tagText: { ...Typography.footnote, fontWeight: '500', color: Colors.label },
+  statusBanner: { borderRadius: 8, paddingVertical: 8, marginTop: Spacing.lg, alignItems: 'center' },
+  statusBannerText: { ...Typography.footnote, fontWeight: '600' },
 
-  // Body
-  body: { paddingHorizontal: 20 },
-  divider: { height: 1, backgroundColor: DARK.cardBorder, marginVertical: 16 },
-
-  // Spots
-  spotsRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 16 },
-  spotsText: { fontSize: 14, fontWeight: '600', color: DARK.text },
-  progressTrack: { flex: 1, height: 5, backgroundColor: DARK.card, borderRadius: 3, overflow: 'hidden' },
-  progressFill: { height: 5, borderRadius: 3 },
-  spotsOpen: { fontSize: 13, fontWeight: '700', color: DARK.green },
-
-  // Info rows
-  infoRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 },
-  calendarBtn: {
-    width: 38, height: 38, borderRadius: 10,
-    backgroundColor: DARK.green + '15', justifyContent: 'center', alignItems: 'center',
+  // Grouped sections
+  groupedSection: {
+    backgroundColor: Colors.cardBg,
+    borderRadius: Layout.cardRadius,
+    marginHorizontal: Layout.screenPadding,
+    overflow: 'hidden',
   },
-  infoValue: { fontSize: 15, fontWeight: '600', color: DARK.text },
-  infoSub: { fontSize: 13, color: DARK.secondaryText, marginTop: 2 },
-
-  // Host
-  hostRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 14,
-    backgroundColor: DARK.card, borderRadius: 14, padding: 14,
-    marginTop: 16, borderWidth: 1, borderColor: DARK.cardBorder,
+  groupedRow: {
+    flexDirection: 'row', alignItems: 'center',
+    paddingVertical: 12, paddingHorizontal: Layout.screenPadding,
+    minHeight: 44, gap: 12,
   },
-  hostName: { fontSize: 16, fontWeight: '700', color: DARK.text },
-  hostLabel: { fontSize: 12, fontWeight: '600', color: DARK.green, marginTop: 1 },
+  rowSeparator: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: Colors.separator,
+    marginLeft: Layout.screenPadding,
+  },
+  rowLabel: { ...Typography.body, color: Colors.label },
+  rowDetail: { ...Typography.footnote, color: Colors.secondaryLabel, marginTop: 1 },
+  emptyTitle: { ...Typography.headline, color: Colors.label },
 
-  // Sections
-  section: { marginTop: 24 },
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  sectionTitle: { fontSize: 14, fontWeight: '700', color: DARK.secondaryText, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 12 },
-
-  // Equipment
-  equipmentRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  equipmentIcon: { fontSize: 20 },
-  equipmentSharing: { fontSize: 15, fontWeight: '600', color: DARK.green },
-  equipmentItems: { fontSize: 14, color: DARK.secondaryText, marginTop: 2 },
-  equipmentBring: { fontSize: 15, fontWeight: '600', color: DARK.secondaryText },
-
-  // Notes
-  notesText: { fontSize: 15, color: DARK.text, lineHeight: 22 },
+  // Progress
+  progressTrack: { flex: 1, height: 4, backgroundColor: Colors.elevatedBg, borderRadius: 2, overflow: 'hidden' },
+  progressFill: { height: 4, borderRadius: 2 },
 
   // Requests
-  requestCard: { paddingVertical: 14, borderTopWidth: 1, borderTopColor: DARK.cardBorder },
-  requestInfo: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 },
-  requestName: { fontSize: 15, fontWeight: '600', color: DARK.text },
-  requestMeta: { fontSize: 13, color: DARK.secondaryText, marginTop: 2 },
-  requestMsg: { fontSize: 13, color: DARK.secondaryText, fontStyle: 'italic', marginTop: 4 },
-  reliabilityBadge: { flexDirection: 'row', alignItems: 'center', gap: 3, borderWidth: 1, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2 },
-  reliabilityText: { fontSize: 11, fontWeight: '700' },
-  reliabilityWarn: { fontSize: 12, color: DARK.red, fontWeight: '500', marginTop: 4 },
-  requestActions: { flexDirection: 'row', gap: 10, marginLeft: 52 },
-  acceptBtn: { backgroundColor: DARK.green, borderRadius: 10, paddingHorizontal: 20, paddingVertical: 8 },
-  acceptBtnText: { fontSize: 14, fontWeight: '700', color: '#000' },
-  declineBtn: { backgroundColor: DARK.red + '20', borderRadius: 10, paddingHorizontal: 20, paddingVertical: 8 },
-  declineBtnText: { fontSize: 14, fontWeight: '600', color: DARK.red },
-  statusPill: { marginLeft: 52, alignSelf: 'flex-start', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 4 },
-  statusPillText: { fontSize: 13, fontWeight: '600' },
-
-
+  reliabilityBadge: { flexDirection: 'row', alignItems: 'center', gap: 3, borderWidth: 1, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 },
+  reliabilityText: { ...Typography.caption2, fontWeight: '600' },
+  acceptBtn: { backgroundColor: Colors.tint, borderRadius: 8, paddingHorizontal: 16, paddingVertical: 7 },
+  acceptBtnText: { ...Typography.footnote, fontWeight: '600', color: '#000' },
+  declineBtn: { backgroundColor: 'rgba(255, 69, 58, 0.12)', borderRadius: 8, paddingHorizontal: 16, paddingVertical: 7 },
+  declineBtnText: { ...Typography.footnote, fontWeight: '600', color: Colors.red },
+  statusPill: { borderRadius: 6, paddingHorizontal: 10, paddingVertical: 3 },
+  statusPillText: { ...Typography.footnote, fontWeight: '500' },
 
   // Request input
   msgInput: {
-    backgroundColor: DARK.card, borderRadius: 12, padding: 14,
-    fontSize: 15, color: DARK.text, minHeight: 60, textAlignVertical: 'top',
-    letterSpacing: 0, borderWidth: 1, borderColor: DARK.cardBorder,
+    backgroundColor: Colors.elevatedBg, borderRadius: 10, padding: 12,
+    ...Typography.body, color: Colors.label, minHeight: 56, textAlignVertical: 'top',
+    letterSpacing: 0,
   },
   msgActions: { flexDirection: 'row', gap: 12, justifyContent: 'flex-end', marginTop: 12 },
-  msgCancel: { fontSize: 15, fontWeight: '600', color: DARK.secondaryText, paddingVertical: 10 },
-  msgSendBtn: { backgroundColor: DARK.green, borderRadius: 10, paddingHorizontal: 20, paddingVertical: 10 },
-  msgSendText: { fontSize: 15, fontWeight: '700', color: '#000' },
+  sendBtn: { backgroundColor: Colors.tint, borderRadius: 8, paddingHorizontal: 16, paddingVertical: 8 },
+  sendBtnText: { ...Typography.footnote, fontWeight: '600', color: '#000' },
 
   // Bottom bar
   bottomBar: {
     position: 'absolute', bottom: 0, left: 0, right: 0,
-    backgroundColor: DARK.bg, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 36,
-    borderTopWidth: 1, borderTopColor: DARK.cardBorder,
+    backgroundColor: Colors.bg, paddingHorizontal: Layout.screenPadding, paddingTop: 12, paddingBottom: 36,
+    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Colors.separator,
   },
-  primaryBtn: { backgroundColor: DARK.green, borderRadius: 14, height: 52, justifyContent: 'center', alignItems: 'center' },
-  primaryBtnText: { color: '#000', fontSize: 17, fontWeight: '700' },
-  dangerBtn: { backgroundColor: DARK.red + '15', borderRadius: 14, height: 52, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: DARK.red },
-  dangerBtnText: { color: DARK.red, fontSize: 17, fontWeight: '700' },
-  pendingBtn: { backgroundColor: DARK.orange + '15', borderRadius: 14, height: 52, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: DARK.orange },
-  pendingBtnText: { color: DARK.orange, fontSize: 17, fontWeight: '700' },
-  disabledBtn: { backgroundColor: DARK.cardBorder, borderRadius: 14, height: 52, justifyContent: 'center', alignItems: 'center' },
-  disabledBtnText: { color: DARK.secondaryText, fontSize: 17, fontWeight: '600' },
+  pendingBtn: {
+    backgroundColor: 'rgba(255, 159, 10, 0.12)', borderRadius: Layout.largeButtonRadius,
+    height: 50, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8,
+  },
+  pendingBtnText: { ...Typography.headline, color: Colors.orange },
+  disabledBtn: {
+    backgroundColor: Colors.elevatedBg, borderRadius: Layout.largeButtonRadius,
+    height: 50, justifyContent: 'center', alignItems: 'center',
+  },
+  disabledBtnText: { ...Typography.headline, color: Colors.secondaryLabel },
 });

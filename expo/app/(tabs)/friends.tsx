@@ -1,87 +1,48 @@
 import { View, Text, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Users } from 'lucide-react-native';
-
-const DARK = {
-  bg: '#0F1419',
-  card: '#1A2028',
-  cardBorder: '#2A3038',
-  text: '#FFFFFF',
-  secondaryText: '#8E8E93',
-  green: '#00D084',
-};
+import { Colors, Typography, Spacing, Layout } from '@/lib/design-system';
 
 export default function FriendsScreen() {
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.screen} edges={['top']}>
       <View style={styles.header}>
-        <Text style={styles.title}>Friends</Text>
-        <Text style={styles.subtitle}>Connect with cricket players</Text>
+        <Text style={styles.largeTitle}>Friends</Text>
       </View>
 
       <View style={styles.content}>
         <View style={styles.iconContainer}>
-          <Users color={DARK.green} size={48} strokeWidth={1.5} />
+          <Users color={Colors.tint} size={40} strokeWidth={1.5} />
         </View>
         <Text style={styles.comingTitle}>Coming Soon</Text>
         <Text style={styles.comingText}>
           Add friends, build your cricket crew, and get notified when they host or join games.
         </Text>
-
       </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: DARK.bg,
-  },
+  screen: { flex: 1, backgroundColor: Colors.bg },
   header: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 8,
+    paddingHorizontal: Layout.screenPadding,
+    paddingTop: Spacing.lg,
+    paddingBottom: Spacing.sm,
   },
-  title: {
-    fontSize: 28,
-    fontWeight: '800',
-    color: DARK.text,
-    letterSpacing: -0.5,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: DARK.secondaryText,
-    marginTop: 4,
-  },
+  largeTitle: { ...Typography.largeTitle, color: Colors.label },
   content: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 40,
-    paddingBottom: 80,
+    flex: 1, alignItems: 'center', justifyContent: 'center',
+    paddingHorizontal: 40, paddingBottom: 80,
   },
   iconContainer: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
-    backgroundColor: DARK.green + '15',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 24,
+    width: 80, height: 80, borderRadius: 40,
+    backgroundColor: Colors.tintMuted,
+    alignItems: 'center', justifyContent: 'center', marginBottom: 20,
   },
-  comingTitle: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: DARK.text,
-    marginBottom: 10,
-  },
+  comingTitle: { ...Typography.title2, color: Colors.label, marginBottom: 8 },
   comingText: {
-    fontSize: 15,
-    color: DARK.secondaryText,
-    textAlign: 'center',
-    lineHeight: 22,
-    marginBottom: 24,
+    ...Typography.subheadline, color: Colors.secondaryLabel,
+    textAlign: 'center', lineHeight: 22,
   },
-
 });

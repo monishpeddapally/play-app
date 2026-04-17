@@ -1,27 +1,9 @@
-import { TouchableOpacity, View, Text, StyleSheet, ActivityIndicator } from 'react-native';
-import { MapPin, Clock, Users } from 'lucide-react-native';
+import { TouchableOpacity, View, Text, StyleSheet } from 'react-native';
+import { MapPin, Clock, ChevronRight } from 'lucide-react-native';
 import { Game } from '@/types';
 import { toLocalDateString } from '@/lib/date-utils';
-import { FORMAT_LABELS_SHORT, BALL_LABELS as SHARED_BALL_LABELS, BALL_COLORS as SHARED_BALL_COLORS } from '@/lib/format-labels';
-import CricketAvatar from '@/components/CricketAvatar';
-
-const DARK = {
-  bg: '#0F1419',
-  card: '#1A2028',
-  cardBorder: '#2A3038',
-  text: '#FFFFFF',
-  secondaryText: '#8E8E93',
-  green: '#00D084',
-  red: '#FF453A',
-  orange: '#FF9F0A',
-  yellow: '#FFD60A',
-};
-
-const LEVEL_COLORS: Record<string, string> = {
-  beginner: '#34C759',
-  intermediate: '#FF9F0A',
-  advanced: '#FF453A',
-};
+import { FORMAT_LABELS_SHORT } from '@/lib/format-labels';
+import { Colors, Typography, Spacing, Layout } from '@/lib/design-system';
 
 interface Props {
   game: Game;
@@ -38,13 +20,11 @@ export default function GameCard({
   isJoined,
   isCreator,
   onPress,
-  onAction,
   isPending = false,
   isPast = false,
 }: Props) {
   const spotsLeft = game.max_players - game.current_players;
   const isFull = spotsLeft <= 0;
-  const levelColor = LEVEL_COLORS[game.skill_level] || DARK.secondaryText;
 
   const formatDate = (dateStr: string) => {
     const today = toLocalDateString(new Date());
@@ -56,239 +36,122 @@ export default function GameCard({
   };
 
   const formatLbl = game.format ? (FORMAT_LABELS_SHORT[game.format] || game.format) : 'Cricket';
-  const ballColor = game.ball_type ? (SHARED_BALL_COLORS[game.ball_type] || DARK.secondaryText) : null;
-  const ballLabel = game.ball_type ? (SHARED_BALL_LABELS[game.ball_type] || game.ball_type) : null;
 
+  // Apple-style: clean hierarchy — title · subtitle · detail
   return (
-    <TouchableOpacity style={styles.card} activeOpacity={0.7} onPress={onPress}>
-      {/* Header row: sport name + tag chips */}
-      <View style={styles.cardHeader}>
-        <View style={styles.sportLabel}>
-          <Text style={styles.sportEmoji}>🏏</Text>
-          <Text style={styles.sportName}>Cricket</Text>
-        </View>
-        <View style={styles.tagRow}>
-          {game.format && (
-            <View style={styles.formatTag}>
-              <Text style={styles.formatTagText}>{formatLbl}</Text>
-            </View>
-          )}
-          {ballLabel && (
-            <View style={styles.ballTag}>
-              <View style={[styles.ballDot, { backgroundColor: ballColor || DARK.secondaryText }]} />
-              <Text style={styles.ballTagText}>{ballLabel}</Text>
-            </View>
-          )}
-        </View>
-      </View>
-
-      {/* Venue */}
-      <View style={styles.infoRow}>
-        <MapPin color={DARK.secondaryText} size={14} />
-        <Text style={styles.infoText} numberOfLines={1}>
-          {game.venue_name || 'Venue TBD'}
+    <TouchableOpacity
+      style={styles.row}
+      activeOpacity={0.6}
+      onPress={onPress}
+    >
+      <View style={styles.content}>
+        {/* Primary: Format + Overs */}
+        <Text style={styles.title} numberOfLines={1}>
+          {formatLbl}
+          {game.custom_overs ? ` · ${game.custom_overs} Overs` : ''}
+          {game.players_per_side ? ` · ${game.players_per_side}v${game.players_per_side}` : ''}
         </Text>
-      </View>
 
-      {/* Time */}
-      <View style={styles.infoRow}>
-        <Clock color={DARK.secondaryText} size={14} />
-        <Text style={styles.infoText}>
-          {formatDate(game.date)} · {game.start_time}
-        </Text>
-      </View>
-
-      {/* Players progress row */}
-      <View style={styles.playersRow}>
-        <Users color={isPast ? DARK.secondaryText : DARK.green} size={14} />
-        <Text style={[styles.playersText, isPast && { color: DARK.secondaryText }]}>
-          {isPast ? `${game.current_players} players` : `${game.current_players}/${game.max_players} joined`}
-        </Text>
-        {!isPast && (
-          <View style={styles.progressBarBg}>
-            <View
-              style={[
-                styles.progressBarFill,
-                {
-                  width: `${Math.min((game.current_players / game.max_players) * 100, 100)}%`,
-                  backgroundColor: isFull ? DARK.orange : DARK.green,
-                },
-              ]}
-            />
-          </View>
-        )}
-        <View style={[styles.levelBadge, { borderColor: levelColor }]}>
-          <Text style={[styles.levelText, { color: levelColor }]}>
-            {game.skill_level === 'all' ? 'All Levels' : game.skill_level.charAt(0).toUpperCase() + game.skill_level.slice(1)}
+        {/* Venue */}
+        <View style={styles.detailRow}>
+          <MapPin color={Colors.secondaryLabel} size={13} />
+          <Text style={styles.detailText} numberOfLines={1}>
+            {game.venue_name || 'Venue TBD'}
           </Text>
         </View>
-      </View>
 
-      {/* Footer: host + spots / price */}
-      <View style={styles.cardFooter}>
-        <View style={styles.hostInfo}>
-          <CricketAvatar avatarId={game.creator_avatar_id} fallbackName={game.creator_name} size={28} />
-          <Text style={styles.hostName} numberOfLines={1}>
-            {game.creator_name || 'Unknown'}
+        {/* Date + Time */}
+        <View style={styles.detailRow}>
+          <Clock color={Colors.secondaryLabel} size={13} />
+          <Text style={styles.detailText}>
+            {formatDate(game.date)} · {game.start_time}
           </Text>
         </View>
-        <View style={styles.footerRight}>
-          <Text style={styles.priceText}>Free</Text>
-          {isPast ? (
-            <Text style={[styles.spotsText, { color: DARK.secondaryText }]}>Completed</Text>
-          ) : (
-            <Text style={[styles.spotsText, isFull && { color: DARK.red }]}>
-              {isFull ? 'Full' : `${spotsLeft} spots left`}
-            </Text>
+
+        {/* Players — simple fraction, Apple Sports style */}
+        <View style={styles.metaRow}>
+          <Text style={styles.playersText}>
+            {isPast
+              ? `${game.current_players} players`
+              : `${game.current_players}/${game.max_players} joined`}
+          </Text>
+          {!isPast && !isFull && (
+            <Text style={styles.spotsText}>{spotsLeft} open</Text>
+          )}
+          {!isPast && isFull && (
+            <Text style={styles.fullText}>Full</Text>
+          )}
+          {(isJoined || isCreator) && (
+            <View style={styles.statusPill}>
+              <Text style={styles.statusPillText}>
+                {isCreator ? 'Hosting' : 'Joined'}
+              </Text>
+            </View>
           )}
         </View>
       </View>
+
+      <ChevronRight color={Colors.tertiaryLabel} size={16} />
     </TouchableOpacity>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: DARK.card,
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: DARK.cardBorder,
-  },
-  cardHeader: {
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
+    paddingVertical: 12,
+    paddingHorizontal: Layout.screenPadding,
+    backgroundColor: Colors.cardBg,
   },
-  sportLabel: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+  content: {
+    flex: 1,
+    gap: 3,
   },
-  sportEmoji: {
-    fontSize: 18,
+  title: {
+    ...Typography.headline,
+    color: Colors.label,
+    marginBottom: 2,
   },
-  sportName: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: DARK.green,
-  },
-  tagRow: {
+  detailRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
-  formatTag: {
-    backgroundColor: DARK.green + '22',
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  formatTagText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: DARK.green,
-  },
-  ballTag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: DARK.bg,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  ballDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  ballTagText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: DARK.text,
-  },
-  infoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 8,
-    gap: 8,
-  },
-  infoText: {
-    fontSize: 13,
-    color: DARK.secondaryText,
-    fontWeight: '500',
+  detailText: {
+    ...Typography.footnote,
+    color: Colors.secondaryLabel,
     flex: 1,
   },
-  playersRow: {
+  metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginBottom: 12,
+    gap: Spacing.sm,
+    marginTop: 2,
   },
   playersText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: DARK.green,
-  },
-  progressBarBg: {
-    flex: 1,
-    height: 5,
-    backgroundColor: DARK.cardBorder,
-    borderRadius: 3,
-    overflow: 'hidden',
-  },
-  progressBarFill: {
-    height: '100%',
-    borderRadius: 3,
-  },
-  levelBadge: {
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  levelText: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  cardFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderTopWidth: 1,
-    borderTopColor: DARK.cardBorder,
-    paddingTop: 12,
-    marginTop: 4,
-  },
-  hostInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-    gap: 8,
-  },
-
-  hostName: {
-    fontSize: 13,
-    color: DARK.secondaryText,
-    fontWeight: '500',
-    flex: 1,
-  },
-  footerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  priceText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: DARK.green,
+    ...Typography.footnote,
+    color: Colors.secondaryLabel,
   },
   spotsText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: DARK.orange,
+    ...Typography.footnote,
+    color: Colors.tint,
+    fontWeight: '500',
+  },
+  fullText: {
+    ...Typography.footnote,
+    color: Colors.orange,
+    fontWeight: '500',
+  },
+  statusPill: {
+    backgroundColor: Colors.tintMuted,
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  statusPillText: {
+    ...Typography.caption2,
+    color: Colors.tint,
+    fontWeight: '500',
   },
 });

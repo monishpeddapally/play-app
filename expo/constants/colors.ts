@@ -1,7 +1,7 @@
 const primaryGreen = "#00D084";
 const darkGreen = "#00A86B";
-const darkBg = "#0F1419";
-const cardBg = "#1A2028";
+const darkBg = "#000000";
+const cardBg = "#1C1C1E";
 
 export default {
   light: {

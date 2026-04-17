@@ -9,7 +9,7 @@ import {
   RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Calendar, Clock, MapPin, Users, ChevronRight, Bell, UserPlus, UserMinus, CheckCircle, XCircle } from 'lucide-react-native';
+import { Clock, MapPin, Users, ChevronRight, Bell, UserPlus, UserMinus, CheckCircle, XCircle } from 'lucide-react-native';
 import { Haptics } from '@/lib/haptics';
 import { router } from 'expo-router';
 import { toLocalDateString } from '@/lib/date-utils';
@@ -20,6 +20,7 @@ import { useCustomAlert } from '@/components/CustomAlert';
 import { useUser } from '@/providers/UserProvider';
 import { supabase } from '@/lib/supabase-client';
 import { Game } from '@/types';
+import { Colors, Typography, Spacing, Layout, CommonStyles } from '@/lib/design-system';
 
 interface Notification {
   id: string;
@@ -31,23 +32,9 @@ interface Notification {
   created_at: string;
 }
 
-const DARK = {
-  bg: '#0F1419',
-  card: '#1A2028',
-  cardBorder: '#2A3038',
-  text: '#FFFFFF',
-  secondaryText: '#8E8E93',
-  green: '#00D084',
-  red: '#FF453A',
-  orange: '#FF9F0A',
-  yellow: '#FFD60A',
-};
-
-/** Returns a human-friendly relative date label */
 function relativeDate(dateStr: string, timeStr?: string): string {
   const today = new Date();
   const todayStr = toLocalDateString(today);
-
   const tomorrow = new Date(today);
   tomorrow.setDate(tomorrow.getDate() + 1);
   const tomorrowStr = toLocalDateString(tomorrow);
@@ -55,7 +42,6 @@ function relativeDate(dateStr: string, timeStr?: string): string {
   if (dateStr === todayStr) return timeStr ? `Today · ${timeStr}` : 'Today';
   if (dateStr === tomorrowStr) return timeStr ? `Tomorrow · ${timeStr}` : 'Tomorrow';
 
-  // Within this week
   const diffMs = new Date(dateStr).getTime() - today.getTime();
   const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
   if (diffDays > 0 && diffDays <= 6) {
@@ -63,7 +49,6 @@ function relativeDate(dateStr: string, timeStr?: string): string {
     return timeStr ? `${dayName} · ${timeStr}` : `In ${diffDays} days`;
   }
 
-  // Further out
   const formatted = new Date(dateStr).toLocaleDateString('en-US', {
     weekday: 'short', month: 'short', day: 'numeric',
   });
@@ -88,13 +73,7 @@ export default function MyMatchesScreen() {
   const [showNotifications, setShowNotifications] = useState(false);
   const { user, isSignedIn } = useUser();
   const { showAlert, AlertComponent } = useCustomAlert();
-  const {
-    myCreatedGames,
-    myJoinedGames,
-    isLoading,
-    isGameCreator,
-    refreshGames,
-  } = useGames();
+  const { myCreatedGames, myJoinedGames, isLoading, isGameCreator, refreshGames } = useGames();
 
   const fetchNotifications = useCallback(async () => {
     if (!user?.id) return;
@@ -107,9 +86,7 @@ export default function MyMatchesScreen() {
     if (data) setNotifications(data as Notification[]);
   }, [user?.id]);
 
-  useEffect(() => {
-    fetchNotifications();
-  }, [fetchNotifications]);
+  useEffect(() => { fetchNotifications(); }, [fetchNotifications]);
 
   const unreadCount = notifications.filter(n => !n.read).length;
 
@@ -125,11 +102,11 @@ export default function MyMatchesScreen() {
 
   const getNotificationIcon = (type: string) => {
     switch (type) {
-      case 'join_request': return <UserPlus color={DARK.green} size={18} />;
-      case 'request_approved': return <CheckCircle color={DARK.green} size={18} />;
-      case 'request_rejected': return <XCircle color={DARK.red} size={18} />;
-      case 'player_left': return <UserMinus color={DARK.orange} size={18} />;
-      default: return <Bell color={DARK.secondaryText} size={18} />;
+      case 'join_request': return <UserPlus color={Colors.tint} size={16} />;
+      case 'request_approved': return <CheckCircle color={Colors.tint} size={16} />;
+      case 'request_rejected': return <XCircle color={Colors.red} size={16} />;
+      case 'player_left': return <UserMinus color={Colors.orange} size={16} />;
+      default: return <Bell color={Colors.secondaryLabel} size={16} />;
     }
   };
 
@@ -146,7 +123,6 @@ export default function MyMatchesScreen() {
 
   const todayStr = toLocalDateString(new Date());
 
-  // Dedupe all my games
   const allMyGames = useMemo(() => {
     const all = [...myCreatedGames, ...myJoinedGames];
     const seen = new Set<string>();
@@ -157,22 +133,14 @@ export default function MyMatchesScreen() {
     });
   }, [myCreatedGames, myJoinedGames]);
 
-  // Split into upcoming, pending, past
-  const { upcomingGames, pendingGames, pastGames } = useMemo(() => {
+  const { upcomingGames, pastGames } = useMemo(() => {
     const upcoming = allMyGames
       .filter(g => g.date >= todayStr && g.status !== 'cancelled')
       .sort((a, b) => a.date === b.date ? a.start_time.localeCompare(b.start_time) : a.date.localeCompare(b.date));
-
-    // Pending = games where status is 'pending' (join requests waiting)
-    const pending = allMyGames
-      .filter(g => g.date >= todayStr && g.status === 'pending')
-      .sort((a, b) => a.date.localeCompare(b.date));
-
     const past = allMyGames
       .filter(g => g.date < todayStr || g.status === 'completed' || g.status === 'cancelled')
       .sort((a, b) => b.date.localeCompare(a.date));
-
-    return { upcomingGames: upcoming, pendingGames: pending, pastGames: past };
+    return { upcomingGames: upcoming, pastGames: past };
   }, [allMyGames, todayStr]);
 
   const onRefresh = async () => {
@@ -186,82 +154,56 @@ export default function MyMatchesScreen() {
     router.push(`/game/${game.id}` as any);
   };
 
-  // Compact match card for this screen
-  const MatchCard = ({ game, showRelative = true }: { game: Game; showRelative?: boolean }) => {
+  // Compact row — Apple list style
+  const MatchRow = ({ game, isPast = false }: { game: Game; isPast?: boolean }) => {
     const isHost = isGameCreator(game.id);
     const spotsLeft = game.max_players - game.current_players;
     const isFull = spotsLeft <= 0;
-    const isPast = !showRelative; // past tab passes showRelative=false
 
     return (
-      <TouchableOpacity style={styles.matchCard} activeOpacity={0.7} onPress={() => handleGamePress(game)}>
-        <View style={styles.matchCardLeft}>
-          <View style={styles.matchCardHeader}>
-            <Text style={styles.matchSport}>🏏 Cricket</Text>
+      <TouchableOpacity style={styles.matchRow} activeOpacity={0.6} onPress={() => handleGamePress(game)}>
+        <View style={styles.matchContent}>
+          <View style={styles.matchHeader}>
+            <Text style={styles.matchTitle}>{formatLabel(game.format)}</Text>
             {isHost && (
-              <View style={styles.hostBadge}>
-                <Text style={styles.hostBadgeText}>Hosting</Text>
-              </View>
-            )}
-            {game.format && (
-              <View style={styles.formatTag}>
-                <Text style={styles.formatTagText}>
-                  {formatLabel(game.format)}
-                </Text>
+              <View style={styles.hostPill}>
+                <Text style={styles.hostPillText}>Hosting</Text>
               </View>
             )}
           </View>
 
-          <View style={styles.matchInfoRow}>
-            <Clock color={DARK.secondaryText} size={13} />
-            <Text style={styles.matchInfoText}>
-              {showRelative ? relativeDate(game.date, game.start_time) : relativePast(game.date)}
-            </Text>
-          </View>
+          <Text style={styles.matchDetail}>
+            {isPast ? relativePast(game.date) : relativeDate(game.date, game.start_time)}
+            {' · '}
+            {game.venue_name || 'Venue TBD'}
+          </Text>
 
-          <View style={styles.matchInfoRow}>
-            <MapPin color={DARK.secondaryText} size={13} />
-            <Text style={styles.matchInfoText} numberOfLines={1}>
-              {game.venue_name || 'Venue TBD'}
-            </Text>
-          </View>
-
-          <View style={styles.matchInfoRow}>
-            <Users color={isPast ? DARK.secondaryText : DARK.green} size={13} />
-            <Text style={[styles.matchInfoText, { color: isPast ? DARK.secondaryText : DARK.green }]}>
-              {isPast ? `${game.current_players} players` : `${game.current_players}/${game.max_players} joined`}
-            </Text>
-            {!isPast && !isFull && (
-              <Text style={styles.spotsText}>{spotsLeft} spots left</Text>
-            )}
-            {!isPast && isFull && (
-              <Text style={[styles.spotsText, { color: DARK.orange }]}>Full</Text>
-            )}
-          </View>
+          <Text style={styles.matchMeta}>
+            {isPast
+              ? `${game.current_players} players`
+              : `${game.current_players}/${game.max_players} joined`}
+            {!isPast && !isFull ? `  ·  ${spotsLeft} open` : ''}
+            {!isPast && isFull ? '  ·  Full' : ''}
+          </Text>
         </View>
 
-        <ChevronRight color={DARK.secondaryText} size={18} />
+        <ChevronRight color={Colors.tertiaryLabel} size={16} />
       </TouchableOpacity>
     );
   };
 
-  // Not signed in state
   if (!isSignedIn) {
     return (
-      <SafeAreaView style={styles.container} edges={['top']}>
+      <SafeAreaView style={styles.screen} edges={['top']}>
         <View style={styles.headerSection}>
-          <Text style={styles.title}>My Matches</Text>
-          <Text style={styles.subtitle}>Your personal cricket schedule</Text>
+          <Text style={styles.largeTitle}>My Matches</Text>
         </View>
         <View style={styles.emptyState}>
           <Text style={styles.emptyEmoji}>🏏</Text>
           <Text style={styles.emptyTitle}>Sign in to track matches</Text>
           <Text style={styles.emptySubtitle}>See your upcoming and past games in one place</Text>
-          <TouchableOpacity
-            style={styles.signInButton}
-            onPress={() => router.push('/auth' as any)}
-          >
-            <Text style={styles.signInButtonText}>Sign In</Text>
+          <TouchableOpacity style={[CommonStyles.primaryButton, { paddingHorizontal: 32, marginTop: 20, height: 44 }]} onPress={() => router.push('/auth' as any)}>
+            <Text style={CommonStyles.primaryButtonText}>Sign In</Text>
           </TouchableOpacity>
         </View>
         <AlertComponent />
@@ -273,22 +215,18 @@ export default function MyMatchesScreen() {
   const totalPast = pastGames.length;
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      {/* Header */}
+    <SafeAreaView style={styles.screen} edges={['top']}>
+      {/* Large Title + Bell */}
       <View style={styles.headerSection}>
         <View style={styles.headerRow}>
-          <View>
-            <Text style={styles.title}>My Matches</Text>
-            <Text style={styles.subtitle}>Your personal cricket schedule</Text>
-          </View>
+          <Text style={styles.largeTitle}>My Matches</Text>
           <TouchableOpacity
-            style={styles.bellBtn}
             onPress={() => {
               setShowNotifications(!showNotifications);
               if (!showNotifications && unreadCount > 0) markAllRead();
             }}
           >
-            <Bell color={showNotifications ? DARK.green : DARK.secondaryText} size={22} />
+            <Bell color={showNotifications ? Colors.tint : Colors.secondaryLabel} size={22} />
             {unreadCount > 0 && (
               <View style={styles.bellBadge}>
                 <Text style={styles.bellBadgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
@@ -298,55 +236,36 @@ export default function MyMatchesScreen() {
         </View>
       </View>
 
-      {/* Summary bar */}
-      {totalUpcoming > 0 && (
-        <View style={styles.summaryBar}>
-          <Calendar color={DARK.green} size={16} />
-          <Text style={styles.summaryText}>
-            {totalUpcoming} upcoming {totalUpcoming === 1 ? 'match' : 'matches'}
-          </Text>
-        </View>
-      )}
-
-      {/* Tab Switcher */}
+      {/* Tab Switcher — Apple underline style */}
       <View style={styles.tabsContainer}>
-        <TouchableOpacity
-          style={[styles.tab, selectedTab === 'upcoming' && styles.tabActive]}
-          onPress={() => setSelectedTab('upcoming')}
-        >
-          <Text style={[styles.tabText, selectedTab === 'upcoming' && styles.tabTextActive]}>
-            Upcoming
-          </Text>
-          {totalUpcoming > 0 && (
-            <View style={styles.tabBadge}>
-              <Text style={styles.tabBadgeText}>{totalUpcoming}</Text>
-            </View>
-          )}
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.tab, selectedTab === 'past' && styles.tabActive]}
-          onPress={() => setSelectedTab('past')}
-        >
-          <Text style={[styles.tabText, selectedTab === 'past' && styles.tabTextActive]}>
-            Past
-          </Text>
-          {totalPast > 0 && (
-            <View style={[styles.tabBadge, { backgroundColor: DARK.cardBorder }]}>
-              <Text style={[styles.tabBadgeText, { color: DARK.secondaryText }]}>{totalPast}</Text>
-            </View>
-          )}
-        </TouchableOpacity>
+        {(['upcoming', 'past'] as const).map(tab => (
+          <TouchableOpacity
+            key={tab}
+            style={[styles.tab, selectedTab === tab && styles.tabActive]}
+            onPress={() => setSelectedTab(tab)}
+          >
+            <Text style={[styles.tabText, selectedTab === tab && styles.tabTextActive]}>
+              {tab === 'upcoming' ? 'Upcoming' : 'Past'}
+            </Text>
+            {(tab === 'upcoming' ? totalUpcoming : totalPast) > 0 && (
+              <View style={[styles.tabBadge, tab === 'past' && { backgroundColor: Colors.elevatedBg }]}>
+                <Text style={[styles.tabBadgeText, tab === 'past' && { color: Colors.secondaryLabel }]}>
+                  {tab === 'upcoming' ? totalUpcoming : totalPast}
+                </Text>
+              </View>
+            )}
+          </TouchableOpacity>
+        ))}
       </View>
 
-      {/* Match List */}
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={DARK.green} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.tint} />}
       >
         {isLoading ? (
           <View style={styles.emptyState}>
-            <ActivityIndicator size="large" color={DARK.green} />
+            <ActivityIndicator size="large" color={Colors.tint} />
             <Text style={styles.emptySubtitle}>Loading matches...</Text>
           </View>
         ) : selectedTab === 'upcoming' ? (
@@ -355,17 +274,19 @@ export default function MyMatchesScreen() {
               <Text style={styles.emptyEmoji}>📅</Text>
               <Text style={styles.emptyTitle}>No upcoming matches</Text>
               <Text style={styles.emptySubtitle}>Join or host a match from the Home tab</Text>
-              <TouchableOpacity
-                style={styles.browseButton}
-                onPress={() => router.push('/(tabs)/' as any)}
-              >
-                <Text style={styles.browseButtonText}>Browse Games</Text>
+              <TouchableOpacity style={[CommonStyles.primaryButton, { paddingHorizontal: 24, marginTop: 20, height: 44 }]} onPress={() => router.push('/(tabs)/' as any)}>
+                <Text style={CommonStyles.primaryButtonText}>Browse Games</Text>
               </TouchableOpacity>
             </View>
           ) : (
-            upcomingGames.map((game) => (
-              <MatchCard key={game.id} game={game} showRelative={true} />
-            ))
+            <View style={styles.listContainer}>
+              {upcomingGames.map((game, i) => (
+                <View key={game.id}>
+                  {i > 0 && <View style={styles.rowSeparator} />}
+                  <MatchRow game={game} />
+                </View>
+              ))}
+            </View>
           )
         ) : (
           pastGames.length === 0 ? (
@@ -375,46 +296,53 @@ export default function MyMatchesScreen() {
               <Text style={styles.emptySubtitle}>Your match history will appear here</Text>
             </View>
           ) : (
-            pastGames.map((game) => (
-              <MatchCard key={game.id} game={game} showRelative={false} />
-            ))
+            <View style={styles.listContainer}>
+              {pastGames.map((game, i) => (
+                <View key={game.id}>
+                  {i > 0 && <View style={styles.rowSeparator} />}
+                  <MatchRow game={game} isPast />
+                </View>
+              ))}
+            </View>
           )
         )}
 
         {/* Notifications Panel */}
         {showNotifications && (
-          <View style={styles.notificationsPanel}>
-            <View style={styles.notifHeader}>
-              <Text style={styles.notifHeaderTitle}>Notifications</Text>
+          <View style={[styles.listContainer, { marginTop: Spacing.lg }]}>
+            <View style={[styles.notifHeader]}>
+              <Text style={{ ...Typography.headline, color: Colors.label }}>Notifications</Text>
               {notifications.length > 0 && (
                 <TouchableOpacity onPress={markAllRead}>
-                  <Text style={styles.markReadText}>Mark all read</Text>
+                  <Text style={{ ...Typography.footnote, color: Colors.tint }}>Mark all read</Text>
                 </TouchableOpacity>
               )}
             </View>
             {notifications.length === 0 ? (
-              <View style={styles.notifEmpty}>
-                <Bell color={DARK.secondaryText} size={28} />
-                <Text style={styles.notifEmptyText}>No notifications yet</Text>
+              <View style={{ alignItems: 'center', paddingVertical: 28, gap: 8 }}>
+                <Bell color={Colors.secondaryLabel} size={24} />
+                <Text style={{ ...Typography.footnote, color: Colors.secondaryLabel }}>No notifications yet</Text>
               </View>
             ) : (
-              notifications.map(n => (
-                <TouchableOpacity
-                  key={n.id}
-                  style={[styles.notifItem, !n.read && styles.notifItemUnread]}
-                  activeOpacity={0.7}
-                  onPress={() => n.game_id && router.push(`/game/${n.game_id}` as any)}
-                >
-                  <View style={styles.notifIcon}>
-                    {getNotificationIcon(n.type)}
-                  </View>
-                  <View style={styles.notifContent}>
-                    <Text style={styles.notifTitle}>{n.title}</Text>
-                    <Text style={styles.notifBody} numberOfLines={2}>{n.body}</Text>
-                    <Text style={styles.notifTime}>{notificationTimeAgo(n.created_at)}</Text>
-                  </View>
-                  {!n.read && <View style={styles.unreadDot} />}
-                </TouchableOpacity>
+              notifications.map((n, i) => (
+                <View key={n.id}>
+                  {i > 0 && <View style={styles.rowSeparator} />}
+                  <TouchableOpacity
+                    style={[styles.notifRow, !n.read && styles.notifRowUnread]}
+                    activeOpacity={0.6}
+                    onPress={() => n.game_id && router.push(`/game/${n.game_id}` as any)}
+                  >
+                    <View style={styles.notifIcon}>
+                      {getNotificationIcon(n.type)}
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ ...Typography.footnote, fontWeight: '600', color: Colors.label }}>{n.title}</Text>
+                      <Text style={{ ...Typography.caption1, color: Colors.secondaryLabel }} numberOfLines={2}>{n.body}</Text>
+                      <Text style={{ ...Typography.caption2, color: Colors.tertiaryLabel, marginTop: 2 }}>{notificationTimeAgo(n.created_at)}</Text>
+                    </View>
+                    {!n.read && <View style={styles.unreadDot} />}
+                  </TouchableOpacity>
+                </View>
               ))
             )}
           </View>
@@ -429,307 +357,99 @@ export default function MyMatchesScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: DARK.bg,
-  },
+  screen: { flex: 1, backgroundColor: Colors.bg },
   headerSection: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 4,
+    paddingHorizontal: Layout.screenPadding,
+    paddingTop: Spacing.lg,
+    paddingBottom: Spacing.sm,
   },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-  bellBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: DARK.card,
-    justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 4,
   },
+  largeTitle: { ...Typography.largeTitle, color: Colors.label },
   bellBadge: {
-    position: 'absolute',
-    top: 4,
-    right: 4,
-    backgroundColor: DARK.red,
-    borderRadius: 9,
-    minWidth: 18,
-    height: 18,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 4,
-    borderWidth: 2,
-    borderColor: DARK.card,
+    position: 'absolute', top: -4, right: -4,
+    backgroundColor: Colors.red, borderRadius: 8, minWidth: 16, height: 16,
+    justifyContent: 'center', alignItems: 'center', paddingHorizontal: 3,
   },
-  bellBadgeText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#FFF',
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '800',
-    color: DARK.text,
-    letterSpacing: -0.5,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: DARK.secondaryText,
-    fontWeight: '500',
-    marginTop: 4,
-  },
-  summaryBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    gap: 8,
-  },
-  summaryText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: DARK.green,
-  },
+  bellBadgeText: { ...Typography.caption2, fontWeight: '700', color: '#FFF' },
+
+  // Tabs
   tabsContainer: {
     flexDirection: 'row',
-    paddingHorizontal: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: DARK.cardBorder,
+    paddingHorizontal: Layout.screenPadding,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: Colors.separator,
+    paddingTop: Spacing.sm,
   },
   tab: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginRight: 28,
-    paddingBottom: 12,
-    gap: 6,
+    flexDirection: 'row', alignItems: 'center',
+    marginRight: 28, paddingBottom: 10, gap: 6,
   },
   tabActive: {
-    borderBottomWidth: 2,
-    borderBottomColor: DARK.green,
+    borderBottomWidth: 2, borderBottomColor: Colors.tint,
   },
-  tabText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: DARK.secondaryText,
-  },
-  tabTextActive: {
-    color: DARK.text,
-  },
+  tabText: { ...Typography.subheadline, fontWeight: '500', color: Colors.secondaryLabel },
+  tabTextActive: { color: Colors.label, fontWeight: '600' },
   tabBadge: {
-    backgroundColor: DARK.green,
-    borderRadius: 10,
-    minWidth: 20,
-    height: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 6,
+    backgroundColor: Colors.tint, borderRadius: 10,
+    minWidth: 20, height: 20, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 5,
   },
-  tabBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#000',
-  },
-  scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-  },
+  tabBadgeText: { ...Typography.caption2, fontWeight: '600', color: '#000' },
 
-  // Compact match card
-  matchCard: {
-    backgroundColor: DARK.card,
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: DARK.cardBorder,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  matchCardLeft: {
-    flex: 1,
-  },
-  matchCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 8,
-  },
-  matchSport: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: DARK.green,
-  },
-  hostBadge: {
-    backgroundColor: DARK.green + '22',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  hostBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: DARK.green,
-  },
-  formatTag: {
-    backgroundColor: DARK.green + '22',
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  formatTagText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: DARK.green,
-  },
-  matchInfoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 4,
-  },
-  matchInfoText: {
-    fontSize: 13,
-    color: DARK.secondaryText,
-    fontWeight: '500',
-  },
-  spotsText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: DARK.orange,
-    marginLeft: 8,
-  },
-
-  // Empty states
-  emptyState: {
-    alignItems: 'center',
-    paddingVertical: 60,
-  },
-  emptyEmoji: {
-    fontSize: 48,
-    marginBottom: 8,
-  },
-  emptyTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: DARK.text,
-    marginTop: 8,
-  },
-  emptySubtitle: {
-    fontSize: 14,
-    color: DARK.secondaryText,
-    marginTop: 4,
-    textAlign: 'center',
-  },
-  browseButton: {
-    backgroundColor: DARK.green,
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 12,
-    marginTop: 20,
-  },
-  browseButtonText: {
-    color: '#000',
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  signInButton: {
-    backgroundColor: DARK.green,
-    paddingHorizontal: 32,
-    paddingVertical: 14,
-    borderRadius: 14,
-    marginTop: 24,
-  },
-  signInButtonText: {
-    color: '#000',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-
-  // Notifications panel
-  notificationsPanel: {
-    backgroundColor: DARK.card,
-    borderRadius: 16,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: DARK.cardBorder,
+  scrollContent: { paddingTop: Spacing.md },
+  listContainer: {
+    backgroundColor: Colors.cardBg,
+    borderRadius: Layout.cardRadius,
+    marginHorizontal: Layout.screenPadding,
     overflow: 'hidden',
   },
+  rowSeparator: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: Colors.separator,
+    marginLeft: Layout.screenPadding,
+  },
+
+  // Match row
+  matchRow: {
+    flexDirection: 'row', alignItems: 'center',
+    paddingVertical: 12, paddingHorizontal: Layout.screenPadding,
+  },
+  matchContent: { flex: 1, gap: 2 },
+  matchHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  matchTitle: { ...Typography.headline, color: Colors.label },
+  hostPill: {
+    backgroundColor: Colors.tintMuted, borderRadius: 5,
+    paddingHorizontal: 7, paddingVertical: 1,
+  },
+  hostPillText: { ...Typography.caption2, color: Colors.tint, fontWeight: '500' },
+  matchDetail: { ...Typography.footnote, color: Colors.secondaryLabel },
+  matchMeta: { ...Typography.caption1, color: Colors.tertiaryLabel },
+
+  // Empty
+  emptyState: { alignItems: 'center', paddingVertical: 60 },
+  emptyEmoji: { fontSize: 48, marginBottom: 8 },
+  emptyTitle: { ...Typography.headline, color: Colors.label, marginTop: 8 },
+  emptySubtitle: { ...Typography.footnote, color: Colors.secondaryLabel, marginTop: 4, textAlign: 'center' },
+
+  // Notifications
   notifHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: DARK.cardBorder,
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    paddingVertical: 12, paddingHorizontal: Layout.screenPadding,
+    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Colors.separator,
   },
-  notifHeaderTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: DARK.text,
+  notifRow: {
+    flexDirection: 'row', alignItems: 'flex-start',
+    paddingVertical: 12, paddingHorizontal: Layout.screenPadding, gap: 10,
   },
-  markReadText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: DARK.green,
-  },
-  notifEmpty: {
-    alignItems: 'center',
-    paddingVertical: 32,
-    gap: 8,
-  },
-  notifEmptyText: {
-    fontSize: 14,
-    color: DARK.secondaryText,
-  },
-  notifItem: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    padding: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: DARK.cardBorder,
-    gap: 12,
-  },
-  notifItemUnread: {
-    backgroundColor: DARK.green + '08',
-  },
+  notifRowUnread: { backgroundColor: Colors.tintMuted },
   notifIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: DARK.bg,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 2,
-  },
-  notifContent: {
-    flex: 1,
-  },
-  notifTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: DARK.text,
-    marginBottom: 2,
-  },
-  notifBody: {
-    fontSize: 13,
-    color: DARK.secondaryText,
-    lineHeight: 18,
-  },
-  notifTime: {
-    fontSize: 11,
-    color: DARK.secondaryText,
-    marginTop: 4,
+    width: 30, height: 30, borderRadius: 15,
+    backgroundColor: Colors.bg, justifyContent: 'center', alignItems: 'center', marginTop: 2,
   },
   unreadDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: DARK.green,
-    marginTop: 6,
+    width: 7, height: 7, borderRadius: 4, backgroundColor: Colors.tint, marginTop: 6,
   },
 });

@@ -8,25 +8,14 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowLeft, Star, Check } from 'lucide-react-native';
+import { ChevronLeft, Star, Check, ArrowRight } from 'lucide-react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { safeHaptics, Haptics } from '@/lib/haptics';
 
 import { useUser } from '@/providers/UserProvider';
 import { useCustomAlert } from '@/components/CustomAlert';
 import { supabase } from '@/lib/supabase-client';
-
-const DARK = {
-  bg: '#0F1419',
-  card: '#1A2028',
-  cardBorder: '#2A3038',
-  text: '#FFFFFF',
-  secondaryText: '#8E8E93',
-  green: '#00D084',
-  red: '#FF453A',
-  orange: '#FF9F0A',
-  gold: '#FFD700',
-};
+import { Colors, Typography, Spacing, Layout, Shadows } from '@/lib/design-system';
 
 const RATING_CATEGORIES = [
   { key: 'batting_rating', label: 'Batting', emoji: '🏏' },
@@ -55,7 +44,6 @@ export default function RatePlayersScreen() {
   const fetchPlayers = useCallback(async () => {
     if (!gameId || !user?.id) return;
     try {
-      // Get participants excluding current user
       const { data, error } = await supabase
         .from('game_participants')
         .select('user_id, user:users(name, primary_role)')
@@ -144,8 +132,8 @@ export default function RatePlayersScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.container}>
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={DARK.green} />
+        <View style={styles.centered}>
+          <ActivityIndicator size="large" color={Colors.tint} />
           <Text style={styles.loadingText}>Loading players...</Text>
         </View>
       </SafeAreaView>
@@ -156,13 +144,14 @@ export default function RatePlayersScreen() {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-            <ArrowLeft color={DARK.text} size={22} />
+          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} hitSlop={8}>
+            <ChevronLeft color={Colors.tint} size={22} />
+            <Text style={styles.backText}>Back</Text>
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Rate Players</Text>
-          <View style={{ width: 36 }} />
+          <View style={{ width: 60 }} />
         </View>
-        <View style={styles.loadingContainer}>
+        <View style={styles.centered}>
           <Text style={styles.emptyText}>No players to rate</Text>
         </View>
         <AlertComponent />
@@ -178,29 +167,30 @@ export default function RatePlayersScreen() {
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <ArrowLeft color={DARK.text} size={22} />
+        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} hitSlop={8}>
+          <ChevronLeft color={Colors.tint} size={22} />
+          <Text style={styles.backText}>Back</Text>
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Rate Players</Text>
         <Text style={styles.counterText}>{currentPlayerIndex + 1}/{players.length}</Text>
       </View>
 
-      {/* Progress */}
-      <View style={styles.progressRow}>
+      {/* Progress bar */}
+      <View style={styles.progressTrack}>
         {players.map((_, i) => (
           <View
             key={i}
             style={[
-              styles.progressDot,
-              i <= currentPlayerIndex && styles.progressDotActive,
+              styles.progressSegment,
+              i <= currentPlayerIndex && styles.progressSegmentActive,
             ]}
           />
         ))}
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-        {/* Player */}
-        <View style={styles.playerCard}>
+        {/* Player card */}
+        <View style={styles.playerHero}>
           <View style={styles.playerAvatar}>
             <Text style={styles.playerInitial}>{currentPlayer.name.charAt(0).toUpperCase()}</Text>
           </View>
@@ -208,39 +198,44 @@ export default function RatePlayersScreen() {
           <Text style={styles.playerRole}>{currentPlayer.primary_role}</Text>
         </View>
 
-        {/* Rating Categories */}
-        {RATING_CATEGORIES.map((cat) => (
-          <View key={cat.key} style={styles.ratingCard}>
-            <View style={styles.ratingHeader}>
-              <Text style={styles.ratingEmoji}>{cat.emoji}</Text>
-              <Text style={styles.ratingLabel}>{cat.label}</Text>
+        {/* Rating categories — each in a glass row */}
+        <View style={styles.glassCard}>
+          {RATING_CATEGORIES.map((cat, i) => (
+            <View key={cat.key}>
+              <View style={styles.ratingRow}>
+                <View style={styles.ratingLabelRow}>
+                  <Text style={styles.ratingEmoji}>{cat.emoji}</Text>
+                  <Text style={styles.ratingLabel}>{cat.label}</Text>
+                </View>
+                <View style={styles.starsRow}>
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <TouchableOpacity
+                      key={star}
+                      onPress={() => setRating(cat.key, star)}
+                      hitSlop={4}
+                    >
+                      <Star
+                        color={star <= currentPlayer.ratings[cat.key] ? Colors.gold : Colors.tertiaryLabel}
+                        fill={star <= currentPlayer.ratings[cat.key] ? Colors.gold : 'transparent'}
+                        size={28}
+                      />
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+              {i < RATING_CATEGORIES.length - 1 && <View style={styles.ratingSeparator} />}
             </View>
-            <View style={styles.starsRow}>
-              {[1, 2, 3, 4, 5].map((star) => (
-                <TouchableOpacity
-                  key={star}
-                  onPress={() => setRating(cat.key, star)}
-                  style={styles.starBtn}
-                >
-                  <Star
-                    color={star <= currentPlayer.ratings[cat.key] ? DARK.gold : DARK.cardBorder}
-                    fill={star <= currentPlayer.ratings[cat.key] ? DARK.gold : 'transparent'}
-                    size={32}
-                  />
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
-        ))}
+          ))}
+        </View>
 
         <View style={{ height: 100 }} />
       </ScrollView>
 
-      {/* Bottom */}
+      {/* Bottom CTA */}
       <View style={styles.bottomBar}>
         {isLastPlayer ? (
           <TouchableOpacity
-            style={[styles.submitBtn, !hasRated && styles.btnDisabled]}
+            style={[styles.ctaButton, !hasRated && styles.ctaDisabled]}
             onPress={handleSubmit}
             disabled={!hasRated || saving}
           >
@@ -248,18 +243,19 @@ export default function RatePlayersScreen() {
               <ActivityIndicator color="#000" />
             ) : (
               <>
-                <Check color="#000" size={20} />
-                <Text style={styles.submitBtnText}>Submit All Ratings</Text>
+                <Check color="#000" size={18} />
+                <Text style={styles.ctaText}>Submit All Ratings</Text>
               </>
             )}
           </TouchableOpacity>
         ) : (
           <TouchableOpacity
-            style={[styles.nextBtn, !hasRated && styles.btnDisabled]}
+            style={[styles.ctaButton, !hasRated && styles.ctaDisabled]}
             onPress={handleNext}
             disabled={!hasRated}
           >
-            <Text style={styles.nextBtnText}>Next Player</Text>
+            <Text style={styles.ctaText}>Next Player</Text>
+            <ArrowRight color="#000" size={18} />
           </TouchableOpacity>
         )}
       </View>
@@ -272,159 +268,162 @@ export default function RatePlayersScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: DARK.bg,
+    backgroundColor: Colors.bg,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: DARK.cardBorder,
-  },
-  backBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: DARK.card,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  headerTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: DARK.text,
-  },
-  counterText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: DARK.secondaryText,
-  },
-  progressRow: {
-    flexDirection: 'row',
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    gap: 6,
-  },
-  progressDot: {
-    flex: 1,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: DARK.cardBorder,
-  },
-  progressDotActive: {
-    backgroundColor: DARK.green,
-  },
-  loadingContainer: {
+  centered: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     gap: 12,
   },
-  loadingText: {
-    fontSize: 15,
-    color: DARK.secondaryText,
-  },
-  emptyText: {
-    fontSize: 16,
-    color: DARK.secondaryText,
-  },
-  content: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
-  },
-  playerCard: {
+
+  // Header
+  header: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 24,
+    justifyContent: 'space-between',
+    paddingHorizontal: Layout.screenPadding,
+    paddingVertical: 12,
+  },
+  backBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  backText: {
+    ...Typography.body,
+    color: Colors.tint,
+  },
+  headerTitle: {
+    ...Typography.headline,
+    color: Colors.label,
+  },
+  counterText: {
+    ...Typography.subheadline,
+    fontWeight: '600',
+    color: Colors.secondaryLabel,
+    minWidth: 60,
+    textAlign: 'right',
+  },
+
+  // Progress
+  progressTrack: {
+    flexDirection: 'row',
+    paddingHorizontal: Layout.screenPadding,
+    paddingBottom: Spacing.lg,
+    gap: 4,
+  },
+  progressSegment: {
+    flex: 1,
+    height: 3,
+    borderRadius: 1.5,
+    backgroundColor: Colors.tertiaryLabel,
+  },
+  progressSegmentActive: {
+    backgroundColor: Colors.tint,
+  },
+
+  content: {
+    paddingHorizontal: Layout.screenPadding,
+    paddingTop: Spacing.sm,
+  },
+
+  // Player hero
+  playerHero: {
+    alignItems: 'center',
+    marginBottom: Spacing.xxl,
   },
   playerAvatar: {
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: DARK.green + '30',
+    backgroundColor: Colors.tintMuted,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 12,
   },
   playerInitial: {
     fontSize: 28,
-    fontWeight: '800',
-    color: DARK.green,
+    fontWeight: '700',
+    color: Colors.tint,
   },
   playerName: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: DARK.text,
+    ...Typography.title2,
+    color: Colors.label,
   },
   playerRole: {
-    fontSize: 14,
-    color: DARK.secondaryText,
+    ...Typography.subheadline,
+    color: Colors.secondaryLabel,
     marginTop: 4,
   },
-  ratingCard: {
-    backgroundColor: DARK.card,
-    borderRadius: 14,
-    padding: 16,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: DARK.cardBorder,
+
+  // Glass card
+  glassCard: {
+    backgroundColor: Colors.cardBg,
+    borderRadius: Layout.cardRadius,
+    overflow: 'hidden',
+    ...Shadows.card,
   },
-  ratingHeader: {
+
+  // Rating rows — iOS Settings grouped style
+  ratingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 14,
+    paddingHorizontal: Layout.screenPadding,
+    minHeight: 52,
+  },
+  ratingSeparator: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: Colors.separator,
+    marginLeft: Layout.screenPadding,
+  },
+  ratingLabelRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginBottom: 12,
   },
   ratingEmoji: {
-    fontSize: 20,
+    fontSize: 18,
   },
   ratingLabel: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: DARK.text,
+    ...Typography.body,
+    color: Colors.label,
   },
   starsRow: {
     flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 12,
+    gap: 6,
   },
-  starBtn: {
-    padding: 4,
-  },
+
+  // Bottom bar
   bottomBar: {
-    padding: 16,
-    paddingBottom: 8,
-    borderTopWidth: 1,
-    borderTopColor: DARK.cardBorder,
+    paddingHorizontal: Layout.screenPadding,
+    paddingVertical: 12,
   },
-  submitBtn: {
+  ctaButton: {
     flexDirection: 'row',
-    backgroundColor: DARK.green,
-    borderRadius: 14,
-    height: 52,
+    backgroundColor: Colors.tint,
+    borderRadius: Layout.largeButtonRadius,
+    height: 50,
     justifyContent: 'center',
     alignItems: 'center',
     gap: 8,
   },
-  submitBtnText: {
-    fontSize: 17,
-    fontWeight: '700',
+  ctaDisabled: {
+    backgroundColor: Colors.tertiaryLabel,
+  },
+  ctaText: {
+    ...Typography.headline,
     color: '#000',
   },
-  nextBtn: {
-    backgroundColor: DARK.green,
-    borderRadius: 14,
-    height: 52,
-    justifyContent: 'center',
-    alignItems: 'center',
+
+  loadingText: {
+    ...Typography.body,
+    color: Colors.secondaryLabel,
   },
-  nextBtnText: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: '#000',
-  },
-  btnDisabled: {
-    backgroundColor: DARK.cardBorder,
+  emptyText: {
+    ...Typography.body,
+    color: Colors.secondaryLabel,
   },
 });
