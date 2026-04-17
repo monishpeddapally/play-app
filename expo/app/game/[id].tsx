@@ -492,14 +492,24 @@ export default function GameDetailScreen() {
             <ArrowLeft color={DARK.secondaryText} size={16} style={{ transform: [{ rotate: '180deg' }] }} />
           </TouchableOpacity>
 
-          {/* Equipment badge */}
-          {game.equipment_provided && game.equipment_provided.length > 0 && (
-            <View style={styles.equipmentBadge}>
-              <Text style={styles.equipmentText}>
-                🏏 Host is sharing: {game.equipment_provided.join(', ')}
-              </Text>
-            </View>
-          )}
+          {/* Equipment Info */}
+          <View style={styles.equipmentCard}>
+            <Text style={styles.sectionLabel}>EQUIPMENT</Text>
+            {game.equipment_provided && game.equipment_provided.length > 0 ? (
+              <View style={styles.equipmentProvidedRow}>
+                <Text style={styles.equipmentProvidedEmoji}>✅</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.equipmentProvidedText}>Host is sharing</Text>
+                  <Text style={styles.equipmentItemsList}>{game.equipment_provided.join('  ·  ')}</Text>
+                </View>
+              </View>
+            ) : (
+              <View style={styles.equipmentProvidedRow}>
+                <Text style={styles.equipmentProvidedEmoji}>🎒</Text>
+                <Text style={styles.equipmentBringText}>Bring your own gear</Text>
+              </View>
+            )}
+          </View>
 
           {/* Description */}
           {game.description && (
@@ -953,19 +963,36 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   // Equipment
-  equipmentBadge: {
-    backgroundColor: DARK.green + '12',
-    borderRadius: 14,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
+  equipmentCard: {
+    backgroundColor: DARK.card,
+    borderRadius: 16,
+    padding: 16,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: DARK.green + '25',
+    borderColor: DARK.cardBorder,
   },
-  equipmentText: {
-    fontSize: 14,
+  equipmentProvidedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  equipmentProvidedEmoji: {
+    fontSize: 22,
+  },
+  equipmentProvidedText: {
+    fontSize: 15,
     fontWeight: '600',
     color: DARK.green,
+  },
+  equipmentItemsList: {
+    fontSize: 14,
+    color: DARK.secondaryText,
+    marginTop: 2,
+  },
+  equipmentBringText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: DARK.secondaryText,
   },
   // Notes
   notesCard: {
