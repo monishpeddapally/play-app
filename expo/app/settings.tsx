@@ -131,6 +131,8 @@ const styles = StyleSheet.create({
     borderRadius: Layout.cardRadius,
     marginHorizontal: Layout.screenPadding,
     overflow: 'hidden',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.glassBorder,
     ...Shadows.card,
   },
 

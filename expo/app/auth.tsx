@@ -267,6 +267,8 @@ const styles = StyleSheet.create({
     borderRadius: Layout.cardRadius,
     padding: Layout.screenPadding,
     marginBottom: Spacing.xl,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.glassBorder,
     ...Shadows.card,
   },
 

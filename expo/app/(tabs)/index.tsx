@@ -100,7 +100,7 @@ export default function HomeScreen() {
             )}
           </View>
 
-          {/* Host Button — bordered prominent, not card-style */}
+          {/* Host Button — compact pill, Apple HIG inline style */}
           <TouchableOpacity
             style={styles.hostButton}
             onPress={() => {
@@ -116,7 +116,7 @@ export default function HomeScreen() {
             }}
             activeOpacity={0.7}
           >
-            <Plus color="#000" size={18} strokeWidth={2.5} />
+            <Plus color={Colors.tint} size={16} strokeWidth={2.5} />
             <Text style={styles.hostButtonText}>Host a Game</Text>
           </TouchableOpacity>
         </View>
@@ -212,18 +212,22 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   hostButton: {
-    backgroundColor: Colors.tint,
+    backgroundColor: Colors.tintMuted,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    alignSelf: 'stretch',
-    paddingVertical: 12,
-    borderRadius: Layout.largeButtonRadius,
-    gap: 6,
+    alignSelf: 'flex-start',
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: Layout.pillRadius,
+    gap: 5,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.tintGlass,
   },
   hostButtonText: {
-    ...Typography.headline,
-    color: '#000',
+    ...Typography.subheadline,
+    fontWeight: '600' as const,
+    color: Colors.tint,
   },
   filterRow: {
     flexDirection: 'row',
@@ -237,6 +241,8 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: 8,
     backgroundColor: Colors.cardBg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.glassBorder,
   },
   filterChipActive: {
     backgroundColor: Colors.label,
@@ -262,6 +268,8 @@ const styles = StyleSheet.create({
     borderRadius: Layout.cardRadius,
     marginHorizontal: Layout.screenPadding,
     overflow: 'hidden',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.glassBorder,
   },
   separator: {
     height: StyleSheet.hairlineWidth,

@@ -3,6 +3,7 @@ import { Home, Swords, Users, User } from "lucide-react-native";
 import React from "react";
 import { StyleSheet, View, Pressable, Text, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { BlurView } from "expo-blur";
 import { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { Colors, Typography } from "@/lib/design-system";
 import { safeHaptics, Haptics } from "@/lib/haptics";
@@ -13,7 +14,9 @@ function AppleTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
 
   return (
-    <View
+    <BlurView
+      intensity={40}
+      tint="dark"
       style={[
         styles.tabBar,
         {
@@ -21,7 +24,7 @@ function AppleTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
         },
       ]}
     >
-      {/* Top separator */}
+      {/* Top separator — hairline for glass edge */}
       <View style={styles.tabBarSeparator} />
 
       <View style={styles.tabsRow}>
@@ -61,7 +64,7 @@ function AppleTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
           );
         })}
       </View>
-    </View>
+    </BlurView>
   );
 }
 
@@ -108,14 +111,8 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: 'rgba(28, 28, 30, 0.88)',
-    // Mimic native tab bar blur — on iOS this looks like vibrancy
-    ...Platform.select({
-      ios: {
-        // Note: true blur needs BlurView, but translucent bg is a good approximation
-      },
-      default: {},
-    }),
+    // BlurView provides the translucent vibrancy — no opaque bg needed
+    overflow: 'hidden',
   },
   tabBarSeparator: {
     height: StyleSheet.hairlineWidth,

@@ -287,6 +287,8 @@ const styles = StyleSheet.create({
     borderRadius: Layout.cardRadius,
     padding: 14,
     alignItems: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.glassBorder,
     ...Shadows.card,
   },
   statValue: {
@@ -322,6 +324,8 @@ const styles = StyleSheet.create({
     borderRadius: Layout.cardRadius,
     marginHorizontal: Layout.screenPadding,
     overflow: 'hidden',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.glassBorder,
     ...Shadows.card,
   },
 

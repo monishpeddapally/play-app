@@ -39,6 +39,8 @@ const styles = StyleSheet.create({
     width: 80, height: 80, borderRadius: 40,
     backgroundColor: Colors.tintMuted,
     alignItems: 'center', justifyContent: 'center', marginBottom: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.tintGlass,
   },
   comingTitle: { ...Typography.title2, color: Colors.label, marginBottom: 8 },
   comingText: {
