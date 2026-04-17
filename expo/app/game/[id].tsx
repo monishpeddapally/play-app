@@ -12,7 +12,8 @@ import {
   Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { MapPin, Users, ArrowLeft, Shield, Circle, ChevronDown, ChevronUp, Clock, Navigation, ChevronRight } from 'lucide-react-native';
+import { MapPin, Users, ArrowLeft, Shield, Circle, ChevronDown, ChevronUp, Clock, Navigation, ChevronRight, CalendarPlus } from 'lucide-react-native';
+import * as Calendar from 'expo-calendar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { safeHaptics, Haptics } from '@/lib/haptics';
@@ -148,6 +149,58 @@ export default function GameDetailScreen() {
     if (hours >= 48) return `in ${Math.floor(hours / 24)}d`;
     if (hours > 0) return `in ${hours}h ${minutes}m`;
     return `in ${minutes}m`;
+  };
+
+  const addToCalendar = async () => {
+    try {
+      const { status } = await Calendar.requestCalendarPermissionsAsync();
+      if (status !== 'granted') {
+        showAlert('Permission Needed', 'Calendar access is required to add this match to your calendar.');
+        return;
+      }
+
+      const gameDate = parseGameDateTime(game!.date, game!.start_time);
+      const endDate = new Date(gameDate.getTime() + 3 * 60 * 60 * 1000); // 3 hours
+
+      // Get default calendar
+      let calendarId: string | undefined;
+      if (Platform.OS === 'ios') {
+        const defaultCal = await Calendar.getDefaultCalendarAsync();
+        calendarId = defaultCal.id;
+      } else {
+        const calendars = await Calendar.getCalendarsAsync(Calendar.EntityTypes.EVENT);
+        const writeable = calendars.find(c => c.allowsModifications);
+        calendarId = writeable?.id;
+      }
+
+      if (!calendarId) {
+        showAlert('Error', 'No writable calendar found on this device.');
+        return;
+      }
+
+      const title = `${formatLabel(game!.format)} Cricket Match`;
+      const location = game!.venue_address || game!.venue_name || '';
+      const notes = [
+        game!.players_per_side ? `${game!.players_per_side}v${game!.players_per_side}` : '',
+        game!.ball_type ? `Ball: ${BALL_LABELS[game!.ball_type] || game!.ball_type}` : '',
+        game!.description || '',
+      ].filter(Boolean).join('\n');
+
+      await Calendar.createEventAsync(calendarId, {
+        title,
+        startDate: gameDate,
+        endDate,
+        location,
+        notes,
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      });
+
+      safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
+      showAlert('Added to Calendar', `"${title}" has been added to your calendar.`);
+    } catch (e: any) {
+      console.warn('Calendar error:', e);
+      showAlert('Error', 'Failed to add event to calendar.');
+    }
   };
 
   const openMaps = () => {
@@ -364,6 +417,11 @@ export default function GameDetailScreen() {
             <View style={{ flex: 1 }}>
               <Text style={styles.infoValue}>{formatDate(game.date)}  ·  {game.start_time}</Text>
             </View>
+            {!isPastGame && (
+              <TouchableOpacity style={styles.calendarBtn} onPress={addToCalendar} activeOpacity={0.7}>
+                <CalendarPlus color={DARK.green} size={18} />
+              </TouchableOpacity>
+            )}
           </View>
 
           {/* ── Venue ── */}
@@ -621,6 +679,10 @@ const styles = StyleSheet.create({
 
   // Info rows
   infoRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 },
+  calendarBtn: {
+    width: 38, height: 38, borderRadius: 10,
+    backgroundColor: DARK.green + '15', justifyContent: 'center', alignItems: 'center',
+  },
   infoValue: { fontSize: 15, fontWeight: '600', color: DARK.text },
   infoSub: { fontSize: 13, color: DARK.secondaryText, marginTop: 2 },
 
