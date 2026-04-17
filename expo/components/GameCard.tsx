@@ -30,6 +30,7 @@ interface Props {
   onPress: () => void;
   onAction?: () => void;
   isPending?: boolean;
+  isPast?: boolean;
 }
 
 export default function GameCard({
@@ -39,6 +40,7 @@ export default function GameCard({
   onPress,
   onAction,
   isPending = false,
+  isPast = false,
 }: Props) {
   const spotsLeft = game.max_players - game.current_players;
   const isFull = spotsLeft <= 0;
@@ -98,21 +100,23 @@ export default function GameCard({
 
       {/* Players progress row */}
       <View style={styles.playersRow}>
-        <Users color={DARK.green} size={14} />
-        <Text style={styles.playersText}>
-          {game.current_players}/{game.max_players} joined
+        <Users color={isPast ? DARK.secondaryText : DARK.green} size={14} />
+        <Text style={[styles.playersText, isPast && { color: DARK.secondaryText }]}>
+          {isPast ? `${game.current_players} players` : `${game.current_players}/${game.max_players} joined`}
         </Text>
-        <View style={styles.progressBarBg}>
-          <View
-            style={[
-              styles.progressBarFill,
-              {
-                width: `${Math.min((game.current_players / game.max_players) * 100, 100)}%`,
-                backgroundColor: isFull ? DARK.orange : DARK.green,
-              },
-            ]}
-          />
-        </View>
+        {!isPast && (
+          <View style={styles.progressBarBg}>
+            <View
+              style={[
+                styles.progressBarFill,
+                {
+                  width: `${Math.min((game.current_players / game.max_players) * 100, 100)}%`,
+                  backgroundColor: isFull ? DARK.orange : DARK.green,
+                },
+              ]}
+            />
+          </View>
+        )}
         <View style={[styles.levelBadge, { borderColor: levelColor }]}>
           <Text style={[styles.levelText, { color: levelColor }]}>
             {game.skill_level === 'all' ? 'All Levels' : game.skill_level.charAt(0).toUpperCase() + game.skill_level.slice(1)}
@@ -130,9 +134,13 @@ export default function GameCard({
         </View>
         <View style={styles.footerRight}>
           <Text style={styles.priceText}>Free</Text>
-          <Text style={[styles.spotsText, isFull && { color: DARK.red }]}>
-            {isFull ? 'Full' : `${spotsLeft} spots left`}
-          </Text>
+          {isPast ? (
+            <Text style={[styles.spotsText, { color: DARK.secondaryText }]}>Completed</Text>
+          ) : (
+            <Text style={[styles.spotsText, isFull && { color: DARK.red }]}>
+              {isFull ? 'Full' : `${spotsLeft} spots left`}
+            </Text>
+          )}
         </View>
       </View>
     </TouchableOpacity>

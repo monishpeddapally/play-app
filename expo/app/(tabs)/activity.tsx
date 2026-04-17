@@ -191,6 +191,7 @@ export default function MyMatchesScreen() {
     const isHost = isGameCreator(game.id);
     const spotsLeft = game.max_players - game.current_players;
     const isFull = spotsLeft <= 0;
+    const isPast = !showRelative; // past tab passes showRelative=false
 
     return (
       <TouchableOpacity style={styles.matchCard} activeOpacity={0.7} onPress={() => handleGamePress(game)}>
@@ -226,14 +227,14 @@ export default function MyMatchesScreen() {
           </View>
 
           <View style={styles.matchInfoRow}>
-            <Users color={DARK.green} size={13} />
-            <Text style={[styles.matchInfoText, { color: DARK.green }]}>
-              {game.current_players}/{game.max_players} joined
+            <Users color={isPast ? DARK.secondaryText : DARK.green} size={13} />
+            <Text style={[styles.matchInfoText, { color: isPast ? DARK.secondaryText : DARK.green }]}>
+              {isPast ? `${game.current_players} players` : `${game.current_players}/${game.max_players} joined`}
             </Text>
-            {!isFull && (
+            {!isPast && !isFull && (
               <Text style={styles.spotsText}>{spotsLeft} spots left</Text>
             )}
-            {isFull && (
+            {!isPast && isFull && (
               <Text style={[styles.spotsText, { color: DARK.orange }]}>Full</Text>
             )}
           </View>

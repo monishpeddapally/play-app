@@ -395,18 +395,20 @@ export default function GameDetailScreen() {
 
           {/* ── Spots ── */}
           <View style={styles.spotsRow}>
-            <Users color={DARK.green} size={16} />
+            <Users color={isPastGame ? DARK.secondaryText : DARK.green} size={16} />
             <Text style={styles.spotsText}>
-              {spotsFilled}/{spotsTotal} players
+              {isPastGame ? `${spotsFilled} players` : `${spotsFilled}/${spotsTotal} players`}
             </Text>
-            <View style={styles.progressTrack}>
-              <View style={[styles.progressFill, { width: `${fillPercent * 100}%`, backgroundColor: isFull ? DARK.orange : DARK.green }]} />
-            </View>
-            {!isFull && !isPastGame ? (
+            {!isPastGame && (
+              <View style={styles.progressTrack}>
+                <View style={[styles.progressFill, { width: `${fillPercent * 100}%`, backgroundColor: isFull ? DARK.orange : DARK.green }]} />
+              </View>
+            )}
+            {isPastGame ? null : !isFull ? (
               <Text style={styles.spotsOpen}>{spotsLeft} open</Text>
-            ) : isFull ? (
+            ) : (
               <Text style={[styles.spotsOpen, { color: DARK.orange }]}>Full</Text>
-            ) : null}
+            )}
           </View>
 
           <View style={styles.divider} />

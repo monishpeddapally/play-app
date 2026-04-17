@@ -367,6 +367,7 @@ export const [GamesProvider, useGames] = createContextHook(() => {
           game_id: gameId,
           event_type: eventType,
           points: PENALTY,
+          penalty_applied: true,
         });
 
         // Update user reliability score
