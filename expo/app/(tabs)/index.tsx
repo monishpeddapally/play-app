@@ -196,6 +196,7 @@ export default function HomeScreen() {
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.filterRow}
+          style={styles.filterScroll}
         >
           {(['week', 'today', 'tomorrow', 'weekend', 'all'] as DateFilter[]).map((f) => (
             <TouchableOpacity
@@ -267,7 +268,7 @@ const styles = StyleSheet.create({
   header: {
     paddingHorizontal: 20,
     paddingTop: 8,
-    paddingBottom: 12,
+    paddingBottom: 16,
   },
   headerTop: {
     flexDirection: 'row',
@@ -313,11 +314,15 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
   },
+  filterScroll: {
+    flexGrow: 0,
+    flexShrink: 0,
+    marginBottom: 12,
+  },
   filterRow: {
     flexDirection: 'row',
     paddingHorizontal: 20,
     gap: 8,
-    marginBottom: 12,
     alignItems: 'center',
   },
   filterChip: {
@@ -377,7 +382,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 20,
-    marginBottom: 10,
+    marginBottom: 12,
   },
   sectionTitle: {
     fontSize: 18,
@@ -391,7 +396,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 20,
-    paddingTop: 4,
+    paddingTop: 0,
   },
   emptyState: {
     alignItems: 'center',

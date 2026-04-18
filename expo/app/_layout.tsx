@@ -6,21 +6,27 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { ThemeProvider, DarkTheme } from "@react-navigation/native";
 import * as SystemUI from "expo-system-ui";
 import { StyleSheet, View, Image, StatusBar } from "react-native";
-import * as Sentry from "@sentry/react-native";
+// Sentry is a native module — it only works in dev/prod builds, not Expo Go.
+// Use a require so the import doesn't break when running in Expo Go.
+import Constants, { ExecutionEnvironment } from "expo-constants";
+const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+const Sentry: any = isExpoGo ? null : require("@sentry/react-native");
+
 import { GamesProvider } from "@/providers/GamesProvider";
 import { UserProvider } from "@/providers/UserProvider";
 import { FriendsProvider } from "@/providers/FriendsProvider";
 import { initializeDB } from "@/backend/db";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 
-// Sentry crash reporting — no-op if DSN isn't set.
+// Sentry crash reporting — no-op if DSN isn't set or we're in Expo Go.
 const SENTRY_DSN = process.env.EXPO_PUBLIC_SENTRY_DSN;
-if (SENTRY_DSN) {
+const sentryEnabled = !!SENTRY_DSN && !isExpoGo && Sentry;
+if (sentryEnabled) {
   Sentry.init({
     dsn: SENTRY_DSN,
     debug: false,
     enableAutoSessionTracking: true,
-    // Sample 100% of events in production. Adjust tracesSampleRate if volume grows.
+    // Sample 20% of traces in production. Adjust if volume grows.
     tracesSampleRate: 0.2,
   });
 }
@@ -219,6 +225,6 @@ const styles = StyleSheet.create({
   },
 });
 
-// Wrap root with Sentry so it captures uncaught errors. Safe to wrap even when
-// DSN isn't configured — Sentry.wrap becomes a pass-through.
-export default SENTRY_DSN ? Sentry.wrap(RootLayout) : RootLayout;
+// Wrap root with Sentry so it captures uncaught errors. Falls back to a plain
+// export when running in Expo Go or when no DSN is configured.
+export default sentryEnabled ? Sentry.wrap(RootLayout) : RootLayout;
