@@ -154,7 +154,7 @@ export const [GamesProvider, useGames] = createContextHook(() => {
       ball_type?: string;
       date: string;
       start_time: string;
-      end_time: string;
+      end_time?: string | null;
       max_players: number;
       spots_total?: number;
       skill_level: 'beginner' | 'intermediate' | 'advanced';
@@ -180,7 +180,7 @@ export const [GamesProvider, useGames] = createContextHook(() => {
         ball_type: input.ball_type || null,
         date: input.date,
         start_time: input.start_time,
-        end_time: input.end_time,
+        end_time: input.end_time ?? null,
         max_players: input.max_players,
         spots_total: input.spots_total || input.max_players,
         current_players: 1,

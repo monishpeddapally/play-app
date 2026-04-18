@@ -514,7 +514,12 @@ export default function CreateGameScreen() {
         ball_type: ballType,
         date,
         start_time: startTime,
-        end_time: startTime, // end time determined by format/overs
+        // end_time intentionally omitted — we don't ask the host for an
+        // end time and the real duration depends on overs + innings. The
+        // activity/home time filters use start_time + a 3h buffer when
+        // end_time is absent, which is accurate enough for T20-length
+        // matches. Previously we set end_time = start_time as a placeholder,
+        // which made matches look 'over' the instant the start minute passed.
         max_players: totalPlayers,
         spots_total: openSlots + 1, // +1 for host
         skill_level: skillLevel,

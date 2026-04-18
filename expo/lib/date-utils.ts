@@ -49,7 +49,11 @@ export const isGameUpcoming = (
 ): boolean => {
   const MATCH_BUFFER_MS = 3 * 60 * 60 * 1000; // 3h fallback window
 
-  if (game.end_time) {
+  // Only trust end_time when it's actually a distinct time from start_time.
+  // create-game historically set end_time = start_time as a placeholder,
+  // which would make every match instantly "past" the moment its start
+  // minute rolled over. If they're equal, fall through to the buffer.
+  if (game.end_time && game.end_time !== game.start_time) {
     const end = parseGameDateTime(game.date, game.end_time);
     if (!isNaN(end.getTime())) return end.getTime() > now.getTime();
   }
