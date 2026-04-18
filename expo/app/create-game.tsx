@@ -127,16 +127,25 @@ const generateDateOptions = () => {
 };
 
 // Apple-style scroll wheel column
-function WheelColumn({ items, selected, onSelect, width = 56 }: {
+function WheelColumn({ items, selected, onSelect, width = 56, isDisabled }: {
   items: string[];
   selected: string;
   onSelect: (value: string) => void;
   width?: number;
+  // Optional predicate to grey out individual items. Disabled items are
+  // still rendered (so the wheel layout stays stable) but dimmed, non-
+  // tappable, and if the user scrolls to land on one we snap forward to
+  // the next enabled item. Used to block past start times when the host
+  // has picked today's date.
+  isDisabled?: (item: string) => boolean;
 }) {
   const scrollY = useRef(new Animated.Value(0)).current;
   const scrollRef = useRef<ScrollView>(null);
   const centerOffset = Math.floor(VISIBLE_ITEMS / 2); // padding items above/below
 
+  // Re-scroll whenever `selected` changes (not just mount), so when the
+  // parent auto-advances past a now-disabled item the wheel visually
+  // catches up instead of lying about the current choice.
   useEffect(() => {
     const idx = items.indexOf(selected);
     if (idx >= 0 && scrollRef.current) {
@@ -146,14 +155,35 @@ function WheelColumn({ items, selected, onSelect, width = 56 }: {
         (scrollRef.current as any)?.getNode?.()?.scrollTo?.({ y: idx * WHEEL_ITEM_HEIGHT, animated: false });
       }, 50);
     }
-  }, []);
+  }, [selected, items]);
 
   const handleScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const y = e.nativeEvent.contentOffset.y;
     const index = Math.round(y / WHEEL_ITEM_HEIGHT);
     const clamped = Math.max(0, Math.min(index, items.length - 1));
-    if (items[clamped] !== selected) {
-      onSelect(items[clamped]);
+
+    // If the user landed on a disabled item, hop forward to the next
+    // enabled one. Falls back to the last enabled one if we're past the
+    // end (shouldn't happen given how we build these lists, but safe).
+    let finalIdx = clamped;
+    if (isDisabled && isDisabled(items[finalIdx])) {
+      const forward = items.findIndex((it, i) => i >= clamped && !isDisabled(it));
+      if (forward >= 0) finalIdx = forward;
+      else {
+        // all remaining disabled — try the last enabled overall
+        for (let i = items.length - 1; i >= 0; i--) {
+          if (!isDisabled(items[i])) { finalIdx = i; break; }
+        }
+      }
+      // Visually snap to the corrected position
+      setTimeout(() => {
+        (scrollRef.current as any)?.scrollTo?.({ y: finalIdx * WHEEL_ITEM_HEIGHT, animated: true });
+        (scrollRef.current as any)?.getNode?.()?.scrollTo?.({ y: finalIdx * WHEEL_ITEM_HEIGHT, animated: true });
+      }, 0);
+    }
+
+    if (items[finalIdx] !== selected) {
+      onSelect(items[finalIdx]);
     }
   };
 
@@ -204,11 +234,15 @@ function WheelColumn({ items, selected, onSelect, width = 56 }: {
             extrapolate: 'clamp',
           });
 
+          const disabled = !!(isDisabled && isDisabled(item));
+
           return (
             <TouchableOpacity
               key={item}
-              activeOpacity={0.7}
+              activeOpacity={disabled ? 1 : 0.7}
+              disabled={disabled}
               onPress={() => {
+                if (disabled) return;
                 (scrollRef.current as any)?.scrollTo?.({ y: index * WHEEL_ITEM_HEIGHT, animated: true });
                 (scrollRef.current as any)?.getNode?.()?.scrollTo?.({ y: index * WHEEL_ITEM_HEIGHT, animated: true });
                 onSelect(item);
@@ -218,7 +252,10 @@ function WheelColumn({ items, selected, onSelect, width = 56 }: {
                 style={[
                   styles.wheelItem,
                   {
-                    opacity,
+                    // Disabled items dim further on top of the
+                    // distance-based opacity so they read as
+                    // unavailable at any scroll position.
+                    opacity: disabled ? Animated.multiply(opacity, 0.35) : opacity,
                     transform: [
                       { perspective: 500 },
                       { rotateX },
@@ -227,7 +264,7 @@ function WheelColumn({ items, selected, onSelect, width = 56 }: {
                   },
                 ]}
               >
-                <Text style={styles.wheelItemText}>{item}</Text>
+                <Text style={[styles.wheelItemText, disabled && styles.wheelItemTextDisabled]}>{item}</Text>
               </Animated.View>
             </TouchableOpacity>
           );
@@ -282,6 +319,80 @@ export default function CreateGameScreen() {
   const [startMinute, setStartMinute] = useState('00');
   const [startMeridiem, setStartMeridiem] = useState('AM');
   const startTime = `${startHour}:${startMinute} ${startMeridiem}`;
+
+  // ======= Past-time guard for the time wheels =======
+  // When the host picks today, any start time that's already in the past
+  // should be visibly unavailable in the wheel — not just blocked at
+  // submit. We compute three predicates (one per wheel) against a single
+  // `now` timestamp that refreshes when `date` changes or the relevant
+  // sibling selections change, so disabled slots stay accurate.
+  //
+  // A 2-minute grace window matches handleCreate: don't immediately grey
+  // out 4:00 PM the instant the clock ticks to 4:00:01.
+  const todayStr = toLocalDateString(new Date());
+  const isToday = date === todayStr;
+  const nowMs = Date.now();
+  const GRACE_MS = 2 * 60 * 1000;
+
+  const combineToMs = (h: string, m: string, mer: string): number => {
+    return parseGameDateTime(date, `${h}:${m} ${mer}`).getTime();
+  };
+
+  // A slot is 'past' if its start time + grace is already before now.
+  const isPast = (ms: number) => !isNaN(ms) && ms + GRACE_MS < nowMs;
+
+  // Hour disabled: no (minute, meridiem) combo with this hour is still future.
+  const isHourDisabled = (h: string): boolean => {
+    if (!isToday) return false;
+    // Check every minute × meridiem combination for this hour. If at least
+    // one is still in the future, the hour stays enabled. Meridiem is
+    // narrowed to the currently selected one to respect AM/PM context —
+    // otherwise 09 AM would look valid at 4pm because 09 PM is still future.
+    return MINUTES.every((m) => isPast(combineToMs(h, m, startMeridiem)));
+  };
+
+  // Minute disabled: (selected hour, this minute, selected meridiem) is past.
+  const isMinuteDisabled = (m: string): boolean => {
+    if (!isToday) return false;
+    return isPast(combineToMs(startHour, m, startMeridiem));
+  };
+
+  // Meridiem disabled: every hour×minute combo in this half-day is past.
+  const isMeridiemDisabled = (mer: string): boolean => {
+    if (!isToday) return false;
+    return HOURS.every((h) => MINUTES.every((m) => isPast(combineToMs(h, m, mer))));
+  };
+
+  // Auto-advance: if the currently-selected time is now in the past (e.g.
+  // the user just switched the date to today, or the clock rolled past
+  // their selection), jump to the earliest valid slot so the wheel never
+  // displays a disabled value in its highlight row.
+  useEffect(() => {
+    if (!isToday) return;
+    const selectedMs = combineToMs(startHour, startMinute, startMeridiem);
+    if (!isPast(selectedMs)) return;
+
+    // Find the first valid (mer, hour, minute) combo in chronological order.
+    for (const mer of MERIDIEMS) {
+      for (const h of HOURS) {
+        // Wheel order is 01..12, but chronological order within a half-day
+        // starts at 12 then 01..11. Translate wheel hour to clock hour.
+        // We simply try all 12 — first future one wins.
+        for (const m of MINUTES) {
+          if (!isPast(combineToMs(h, m, mer))) {
+            if (mer !== startMeridiem) setStartMeridiem(mer);
+            if (h !== startHour) setStartHour(h);
+            if (m !== startMinute) setStartMinute(m);
+            return;
+          }
+        }
+      }
+    }
+    // If nothing valid today (after ~11:30 PM), leave selection alone —
+    // handleCreate will still block at submit. In practice users would
+    // just pick tomorrow.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [date]);
   const [skillLevel, setSkillLevel] = useState<'beginner' | 'intermediate' | 'advanced'>('intermediate');
   const [description, setDescription] = useState('');
   const [equipmentAvailable, setEquipmentAvailable] = useState(false);
@@ -605,17 +716,20 @@ export default function CreateGameScreen() {
               items={HOURS}
               selected={startHour}
               onSelect={(v) => { setStartHour(v); safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light); }}
+              isDisabled={isHourDisabled}
             />
             <Text style={styles.wheelColon}>:</Text>
             <WheelColumn
               items={MINUTES}
               selected={startMinute}
               onSelect={(v) => { setStartMinute(v); safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light); }}
+              isDisabled={isMinuteDisabled}
             />
             <WheelColumn
               items={MERIDIEMS}
               selected={startMeridiem}
               onSelect={(v) => { setStartMeridiem(v); safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light); }}
+              isDisabled={isMeridiemDisabled}
             />
           </View>
 
@@ -918,6 +1032,11 @@ const styles = StyleSheet.create({
   wheelItemText: {
     fontSize: 20, fontWeight: '600', color: DARK.text,
     letterSpacing: 1,
+  },
+  wheelItemTextDisabled: {
+    color: DARK.secondaryText,
+    textDecorationLine: 'line-through',
+    fontWeight: '500',
   },
   wheelHighlight: {
     position: 'absolute',
