@@ -436,15 +436,18 @@ export const [GamesProvider, useGames] = createContextHook(() => {
           .eq('id', gameId);
       }
 
-      // Record reliability event based on penalty tier
+      // Record reliability event based on penalty tier. event_type must
+      // match the reliability_events_event_type_check constraint in the
+      // database: ('joined','left','left_late','no_show','completed').
+      // Both late tiers map to 'left_late' — the severity is captured
+      // by the `points` column, not a separate event_type.
       if (penaltyTier !== 'none') {
         const PENALTY = penaltyTier === 'severe' ? -25 : -10;
-        const eventType = penaltyTier === 'severe' ? 'critical_late_leave' : 'late_leave';
 
         await supabase.from('reliability_events').insert({
           user_id: user.id,
           game_id: gameId,
-          event_type: eventType,
+          event_type: 'left_late',
           points: PENALTY,
           penalty_applied: true,
         });
@@ -502,10 +505,37 @@ export const [GamesProvider, useGames] = createContextHook(() => {
     },
   });
 
-  // Cancel game mutation
+  // Cancel game mutation. Hosts who cancel within 24 hours of start take
+  // a reliability hit, mirroring the late-leave logic for players (but
+  // tuned slightly heavier since a host cancel disrupts everyone who
+  // joined). Severity is captured in `points`; event_type reuses the
+  // 'left_late' value to satisfy the reliability_events check constraint.
+  //
+  // We also optimistically drop the cancelled game from the ['games']
+  // browse cache and flip its status in ['myGames'] so the home banner
+  // and browse list update instantly — without this, the cancelled match
+  // lingers on screen until the refetch lands.
   const cancelGameMutation = useMutation({
     mutationFn: async (gameId: string) => {
       if (!user?.id) throw new Error('Must be signed in to cancel a game');
+
+      // Look up start time so we can compute the penalty tier.
+      const { data: gameInfo } = await supabase
+        .from('games')
+        .select('date, start_time, venue_name')
+        .eq('id', gameId)
+        .maybeSingle();
+
+      let penaltyTier: 'none' | 'moderate' | 'severe' = 'none';
+      if (gameInfo?.date && gameInfo?.start_time) {
+        const gameDateTime = parseGameDateTime(gameInfo.date, gameInfo.start_time);
+        const hoursUntilGame = (gameDateTime.getTime() - Date.now()) / (1000 * 60 * 60);
+        if (hoursUntilGame <= 12 && hoursUntilGame > 0) {
+          penaltyTier = 'severe';   // -15 points
+        } else if (hoursUntilGame <= 24 && hoursUntilGame > 0) {
+          penaltyTier = 'moderate'; // -7 points
+        }
+      }
 
       const { error } = await supabase
         .from('games')
@@ -514,9 +544,80 @@ export const [GamesProvider, useGames] = createContextHook(() => {
         .eq('creator_id', user.id);
 
       if (error) throw error;
-      return { success: true };
+
+      // Reliability penalty + audit row for late cancels.
+      if (penaltyTier !== 'none') {
+        const PENALTY = penaltyTier === 'severe' ? -15 : -7;
+
+        await supabase.from('reliability_events').insert({
+          user_id: user.id,
+          game_id: gameId,
+          event_type: 'left_late',
+          points: PENALTY,
+          penalty_applied: true,
+        });
+
+        const { data: userData } = await supabase
+          .from('users')
+          .select('reliability_score')
+          .eq('id', user.id)
+          .maybeSingle();
+
+        if (userData) {
+          const newScore = Math.max(0, (userData.reliability_score ?? 100) + PENALTY);
+          await supabase
+            .from('users')
+            .update({ reliability_score: newScore })
+            .eq('id', user.id);
+        }
+      }
+
+      return { success: true, penaltyTier };
     },
-    onSuccess: () => {
+    // Optimistically drop / flip status in cached arrays so the home
+    // banner and browse list react instantly instead of waiting on the
+    // next refetch. onError rollback is unnecessary — if the server
+    // update fails we also refetch on settle, which will restore state.
+    onMutate: async (gameId: string) => {
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: ['games'] }),
+        queryClient.cancelQueries({ queryKey: ['myGames'] }),
+      ]);
+
+      const prevGames = queryClient.getQueryData<Game[]>(['games']);
+      const prevMyGames = queryClient.getQueryData<{ created: Game[]; joined: Game[] }>([
+        'myGames',
+        user?.id,
+      ]);
+
+      if (prevGames) {
+        queryClient.setQueryData<Game[]>(
+          ['games'],
+          prevGames.filter((g) => g.id !== gameId),
+        );
+      }
+
+      if (prevMyGames) {
+        queryClient.setQueryData(['myGames', user?.id], {
+          created: prevMyGames.created.map((g) =>
+            g.id === gameId ? { ...g, status: 'cancelled' } : g,
+          ),
+          joined: prevMyGames.joined,
+        });
+      }
+
+      return { prevGames, prevMyGames };
+    },
+    onError: (_err, _gameId, context) => {
+      // Roll back on failure so the UI matches server truth.
+      if (context?.prevGames) {
+        queryClient.setQueryData(['games'], context.prevGames);
+      }
+      if (context?.prevMyGames) {
+        queryClient.setQueryData(['myGames', user?.id], context.prevMyGames);
+      }
+    },
+    onSettled: () => {
       refreshGames();
     },
   });

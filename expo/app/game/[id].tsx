@@ -451,10 +451,31 @@ export default function GameDetailScreen() {
     ]);
   };
 
+  // Hosts who cancel close to start time damage everyone's plans, so we
+  // mirror the late-leave warning ladder for players. The penalty points
+  // (−15 / −7) live in cancelGameMutation; the copy here has to match.
   const handleCancel = () => {
-    showAlert('Cancel Match?', 'This will cancel the match for all players.', [
+    const gameDateTime = parseGameDateTime(game!.date, game!.start_time);
+    const hoursUntil = (gameDateTime.getTime() - Date.now()) / (1000 * 60 * 60);
+    let title: string, message: string, confirmLabel: string;
+
+    if (hoursUntil <= 12 && hoursUntil > 0) {
+      title = 'Cancel Within 12 Hours?';
+      message = 'This match starts very soon and players are counting on you. Cancelling now will:\n\n• Reduce your reliability score by 15 points\n• A low reliability score is visible to players deciding whether to join your future matches.\n\nIf you must cancel, let the squad know why.';
+      confirmLabel = 'Cancel Anyway (−15)';
+    } else if (hoursUntil <= 24 && hoursUntil > 0) {
+      title = 'Cancel Within 24 Hours?';
+      message = 'This match starts within 24 hours. Cancelling now will:\n\n• Reduce your reliability score by 7 points\n• Players can see a host’s reliability score before joining future matches.\n\nTry to give more notice next time.';
+      confirmLabel = 'Cancel Anyway (−7)';
+    } else {
+      title = 'Cancel Match?';
+      message = 'This will cancel the match for all players. No reliability penalty at this notice.';
+      confirmLabel = 'Cancel Match';
+    }
+
+    showAlert(title, message, [
       { text: 'Keep', style: 'cancel' },
-      { text: 'Cancel Match', style: 'destructive', onPress: async () => {
+      { text: confirmLabel, style: 'destructive', onPress: async () => {
         try {
           await cancelGame.mutateAsync(game!.id);
           safeHaptics.notification(Haptics.NotificationFeedbackType.Success);

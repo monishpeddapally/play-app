@@ -86,8 +86,16 @@ export default function HomeScreen() {
     // by date >= today but that keeps this morning's 9am match in the list
     // all afternoon. isGameUpcoming looks at end_time (or start_time + 3h)
     // so a match disappears from Browse once it's actually over.
+    //
+    // Also defensively filter by status client-side: the server query
+    // already restricts to ['open','full'], but a host who just cancelled
+    // their own match sees it linger in the Browse list until the cache
+    // refetches. A cached game whose status has flipped to 'cancelled'
+    // (via optimistic update) or 'completed' must not appear here.
     const now = new Date();
-    const liveGames = games.filter(g => isGameUpcoming(g, now));
+    const liveGames = games.filter(
+      g => (g.status === 'open' || g.status === 'full') && isGameUpcoming(g, now),
+    );
 
     if (dateFilter === 'all') return liveGames;
 
