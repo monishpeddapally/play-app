@@ -52,11 +52,16 @@ export const [GamesProvider, useGames] = createContextHook(() => {
   // Shorter staleTime + refetchOnMount ensures that when the home screen is
   // focused right after creating/joining a match, the new match shows up
   // immediately instead of waiting on the stale 2-minute window.
+  //
+  // `today` uses the LOCAL date (not UTC) — create-game stores dates in
+  // local-timezone YYYY-MM-DD, so filtering by UTC split('T')[0] would drop
+  // today's games for any user west of UTC after ~4pm local.
   const gamesQuery = useQuery({
     queryKey: ['games'],
     queryFn: async () => {
       try {
-        const today = new Date().toISOString().split('T')[0];
+        const now = new Date();
+        const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
         const { data, error } = await supabase
           .from('games')
           .select('*, venues(name, location, image), users!games_creator_id_fkey(name, avatar_id)')
@@ -65,13 +70,14 @@ export const [GamesProvider, useGames] = createContextHook(() => {
           .order('date', { ascending: true });
 
         if (error) {
-          console.warn('Failed to fetch games:', error);
+          console.warn('[gamesQuery] Failed:', error);
           return [];
         }
 
+        console.log(`[gamesQuery] Fetched ${data?.length ?? 0} games (today>=${today})`);
         return (data || []).map(mapGame);
       } catch (error) {
-        console.warn('Failed to fetch games:', error);
+        console.warn('[gamesQuery] Threw:', error);
         return [];
       }
     },
@@ -84,7 +90,10 @@ export const [GamesProvider, useGames] = createContextHook(() => {
   const myGamesQuery = useQuery({
     queryKey: ['myGames', user?.id],
     queryFn: async () => {
-      if (!user?.id) return { created: [], joined: [] };
+      if (!user?.id) {
+        console.log('[myGamesQuery] Skipping — no user.id');
+        return { created: [], joined: [] };
+      }
 
       try {
         const { data: created, error: createdError } = await supabase
@@ -93,7 +102,7 @@ export const [GamesProvider, useGames] = createContextHook(() => {
           .eq('creator_id', user.id)
           .order('date', { ascending: false });
 
-        if (createdError) console.warn('Failed to fetch created games:', createdError);
+        if (createdError) console.warn('[myGamesQuery] created err:', createdError);
 
         const { data: participations, error: joinedError } = await supabase
           .from('game_participants')
@@ -101,16 +110,19 @@ export const [GamesProvider, useGames] = createContextHook(() => {
           .eq('user_id', user.id)
           .eq('status', 'joined');
 
-        if (joinedError) console.warn('Failed to fetch joined games:', joinedError);
+        if (joinedError) console.warn('[myGamesQuery] joined err:', joinedError);
 
         const createdGames = (created || []).map(mapGame);
         const joinedGames = (participations || [])
           .map((p: any) => (p.games ? mapGame(p.games) : null))
           .filter((g: any): g is Game => g !== null && g.creator_id !== user.id);
 
+        console.log(
+          `[myGamesQuery] user=${user.id} created=${createdGames.length} joined=${joinedGames.length}`,
+        );
         return { created: createdGames, joined: joinedGames };
       } catch (error) {
-        console.warn('Failed to fetch my games:', error);
+        console.warn('[myGamesQuery] threw:', error);
         return { created: [], joined: [] };
       }
     },
