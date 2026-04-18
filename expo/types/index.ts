@@ -27,7 +27,7 @@ export interface Game {
   current_players: number;
   spots_total?: number;
   spots_filled?: number;
-  skill_level: 'beginner' | 'intermediate' | 'advanced';
+  skill_level: 'beginner' | 'intermediate' | 'advanced' | 'all';
   price_per_player: number | null;
   status: 'open' | 'full' | 'cancelled' | 'completed';
   description: string | null;

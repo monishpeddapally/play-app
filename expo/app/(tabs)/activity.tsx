@@ -163,10 +163,11 @@ export default function MyMatchesScreen() {
       .filter(g => g.date >= todayStr && g.status !== 'cancelled')
       .sort((a, b) => a.date === b.date ? a.start_time.localeCompare(b.start_time) : a.date.localeCompare(b.date));
 
-    // Pending = games where status is 'pending' (join requests waiting)
-    const pending = allMyGames
-      .filter(g => g.date >= todayStr && g.status === 'pending')
-      .sort((a, b) => a.date.localeCompare(b.date));
+    // Pending = games I've requested to join but haven't been approved for yet.
+    // Game.status doesn't track this (it's a property of game_requests, not games),
+    // so we currently surface no pending games here. Wire this to an outgoing
+    // game_requests query if/when we want a dedicated Pending tab.
+    const pending: typeof allMyGames = [];
 
     const past = allMyGames
       .filter(g => g.date < todayStr || g.status === 'completed' || g.status === 'cancelled')

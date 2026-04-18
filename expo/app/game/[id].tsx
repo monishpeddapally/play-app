@@ -471,7 +471,7 @@ export default function GameDetailScreen() {
   const pendingRequests = requests.filter(r => r.status === 'pending');
   const isPastGame = game.status === 'completed' || game.date < toLocalDateString(new Date());
   const timeUntil = !isPastGame ? getTimeUntil(game.date, game.start_time) : null;
-  const ballLabel = BALL_LABELS[game.ball_type] || game.ball_type || '';
+  const ballLabel = game.ball_type ? (BALL_LABELS[game.ball_type] || game.ball_type) : '';
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
@@ -507,7 +507,7 @@ export default function GameDetailScreen() {
           <View style={styles.tagRow}>
             {ballLabel ? (
               <View style={styles.tag}>
-                <Text style={styles.tagText}>{BALL_DOT[game.ball_type] || ''} {ballLabel}</Text>
+                <Text style={styles.tagText}>{(game.ball_type && BALL_DOT[game.ball_type]) || ''} {ballLabel}</Text>
               </View>
             ) : null}
             <View style={[styles.tag, { borderColor: skillColor + '60' }]}>

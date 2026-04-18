@@ -134,7 +134,7 @@ function WheelColumn({ items, selected, onSelect, width = 56 }: {
   width?: number;
 }) {
   const scrollY = useRef(new Animated.Value(0)).current;
-  const scrollRef = useRef<Animated.ScrollView>(null);
+  const scrollRef = useRef<ScrollView>(null);
   const centerOffset = Math.floor(VISIBLE_ITEMS / 2); // padding items above/below
 
   useEffect(() => {
@@ -331,7 +331,8 @@ export default function CreateGameScreen() {
     if (g.ball_type) setBallType(g.ball_type);
     if (g.venue_name) setVenueName(g.venue_name);
     if (g.venue_address) setVenueAddress(g.venue_address);
-    setSkillLevel(g.skill_level);
+    // 'all' is only valid for browsing filters, not for hosting — coerce to intermediate
+    setSkillLevel(g.skill_level === 'all' ? 'intermediate' : g.skill_level);
     // Keep the time of day the host typically plays at; default date = today.
     setDate(toLocalDateString(new Date()));
     if (g.start_time) {
