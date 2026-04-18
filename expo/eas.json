@@ -20,7 +20,7 @@
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://oujjhnxozcxpevmuogfv.supabase.co",
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im91ampobnhvemN4cGV2bXVvZ2Z2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjU3MDU2NzIsImV4cCI6MjA4MTI4MTY3Mn0.StQjrhfN6smsfoIG4djqDUSNkHAaNpGLsB8xgdOM5VU",
-        "EXPO_PUBLIC_SENTRY_DSN": ""
+        "EXPO_PUBLIC_SENTRY_DSN": "https://08e4f35c53a7f5128a27d528ad0bbeac@o4511240665759744.ingest.us.sentry.io/4511240667922432"
       },
       "ios": {
         "simulator": false
