@@ -297,8 +297,6 @@ const styles = StyleSheet.create({
   rolePill: {
     alignSelf: 'center', backgroundColor: Colors.tintMuted,
     borderRadius: 8, paddingHorizontal: 12, paddingVertical: 4, marginTop: 8,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.tintGlass,
   },
   rolePillText: { ...Typography.footnote, fontWeight: '500', color: Colors.tint },
 
@@ -323,8 +321,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center',
     backgroundColor: Colors.cardBg, borderRadius: Layout.cardRadius,
     marginHorizontal: Layout.screenPadding, paddingVertical: Spacing.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.glassBorder,
   },
   statItem: { flex: 1, alignItems: 'center' },
   statDivider: { width: StyleSheet.hairlineWidth, height: 28, backgroundColor: Colors.separator },
@@ -335,8 +331,6 @@ const styles = StyleSheet.create({
   groupedSection: {
     backgroundColor: Colors.cardBg, borderRadius: Layout.cardRadius,
     marginHorizontal: Layout.screenPadding, overflow: 'hidden',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.glassBorder,
   },
   groupedRow: {
     flexDirection: 'row', alignItems: 'center',
@@ -355,7 +349,5 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.tintMuted, borderRadius: Layout.cardRadius,
     paddingHorizontal: Layout.screenPadding, paddingVertical: 12,
     marginHorizontal: Layout.screenPadding, marginTop: Spacing.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.tintGlass,
   },
 });

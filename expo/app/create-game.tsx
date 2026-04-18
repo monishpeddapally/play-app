@@ -608,8 +608,8 @@ export default function CreateGameScreen() {
           <View style={{ height: 100 }} />
         </ScrollView>
 
-        {/* Sticky CTA — frosted glass bar */}
-        <BlurView intensity={40} tint="dark" style={styles.ctaContainer}>
+        {/* Sticky CTA */}
+        <View style={styles.ctaContainer}>
           <TouchableOpacity
             style={[styles.ctaButton, (isCreating || createGame.isPending) && styles.ctaDisabled]}
             onPress={handleCreate}
@@ -621,7 +621,7 @@ export default function CreateGameScreen() {
               <Text style={styles.ctaText}>Create Game</Text>
             )}
           </TouchableOpacity>
-        </BlurView>
+        </View>
       </KeyboardAvoidingView>
 
       <AlertComponent />
@@ -678,8 +678,6 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.cardBg,
     borderRadius: Layout.cardRadius,
     padding: Layout.screenPadding,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.glassBorder,
     ...Shadows.card,
   },
 
@@ -838,8 +836,6 @@ const styles = StyleSheet.create({
     borderRadius: Layout.cardRadius,
     paddingVertical: 10,
     width: 60,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.glassBorder,
     ...Shadows.card,
   },
   dateCardActive: {
@@ -944,7 +940,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Layout.screenPadding,
     paddingBottom: Platform.OS === 'ios' ? 30 : 20,
     paddingTop: 12,
-    overflow: 'hidden',
+    backgroundColor: Colors.bg,
   },
   ctaButton: {
     backgroundColor: Colors.tint,

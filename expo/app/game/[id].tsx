@@ -12,7 +12,6 @@ import {
   Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BlurView } from 'expo-blur';
 import { ChevronLeft, Users, Shield, ChevronDown, ChevronUp, Clock, Navigation, ChevronRight, CalendarPlus, MapPin, Circle } from 'lucide-react-native';
 import * as Calendar from 'expo-calendar';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -558,9 +557,9 @@ export default function GameDetailScreen() {
         <View style={{ height: 110 }} />
       </ScrollView>
 
-      {/* ── Bottom CTA — frosted glass bar ── */}
+      {/* ── Bottom CTA ── */}
       {game.status !== 'cancelled' && !isPastGame && (
-        <BlurView intensity={40} tint="dark" style={styles.bottomBar}>
+        <View style={styles.bottomBar}>
           {isCreator ? (
             <TouchableOpacity style={CommonStyles.dangerButton} onPress={handleCancel}>
               <Text style={CommonStyles.dangerButtonText}>Cancel Match</Text>
@@ -587,7 +586,7 @@ export default function GameDetailScreen() {
               <Text style={CommonStyles.primaryButtonText}>Request to Join</Text>
             </TouchableOpacity>
           )}
-        </BlurView>
+        </View>
       )}
 
       <AlertComponent />
@@ -615,8 +614,6 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.tintMuted,
     paddingHorizontal: 12, paddingVertical: 5,
     borderRadius: Layout.pillRadius,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.tintGlass,
   },
   countdownText: { ...Typography.footnote, fontWeight: '500', color: Colors.tint },
 
@@ -628,8 +625,6 @@ const styles = StyleSheet.create({
   tag: {
     paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8,
     backgroundColor: Colors.cardBg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.glassBorder,
   },
   tagText: { ...Typography.footnote, fontWeight: '500', color: Colors.label },
   statusBanner: { borderRadius: 8, paddingVertical: 8, marginTop: Spacing.lg, alignItems: 'center' },
@@ -641,8 +636,6 @@ const styles = StyleSheet.create({
     borderRadius: Layout.cardRadius,
     marginHorizontal: Layout.screenPadding,
     overflow: 'hidden',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.glassBorder,
   },
   groupedRow: {
     flexDirection: 'row', alignItems: 'center',
@@ -685,9 +678,8 @@ const styles = StyleSheet.create({
   // Bottom bar
   bottomBar: {
     position: 'absolute', bottom: 0, left: 0, right: 0,
-    paddingHorizontal: Layout.screenPadding, paddingTop: 12, paddingBottom: 36,
+    backgroundColor: Colors.bg, paddingHorizontal: Layout.screenPadding, paddingTop: 12, paddingBottom: 36,
     borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Colors.separator,
-    overflow: 'hidden',
   },
   pendingBtn: {
     backgroundColor: 'rgba(255, 159, 10, 0.12)', borderRadius: Layout.largeButtonRadius,

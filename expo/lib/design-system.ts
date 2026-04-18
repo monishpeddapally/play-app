@@ -170,14 +170,12 @@ export const Shadows = {
 import { StyleSheet, Platform } from 'react-native';
 
 export const CommonStyles = StyleSheet.create({
-  // Grouped list section (iOS Settings — Liquid Glass with specular edge)
+  // Grouped list section (iOS Settings — now with glass bg)
   groupedSection: {
     backgroundColor: Colors.cardBg,
     borderRadius: Layout.cardRadius,
     marginHorizontal: Layout.screenPadding,
     overflow: 'hidden',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.glassBorder,
   },
   // Glass surface — the iOS 26 signature material
   glassSurface: {
