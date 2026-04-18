@@ -12,7 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Calendar, Clock, MapPin, Users, ChevronRight, Bell, UserPlus, UserMinus, CheckCircle, XCircle } from 'lucide-react-native';
 import { Haptics } from '@/lib/haptics';
 import { router, useFocusEffect } from 'expo-router';
-import { toLocalDateString } from '@/lib/date-utils';
+import { toLocalDateString, isGameUpcoming } from '@/lib/date-utils';
 import { formatLabel } from '@/lib/format-labels';
 
 import { useGames } from '@/providers/GamesProvider';
@@ -167,10 +167,15 @@ export default function MyMatchesScreen() {
     });
   }, [myCreatedGames, myJoinedGames]);
 
-  // Split into upcoming, pending, past
+  // Split into upcoming, pending, past.
+  //
+  // "Upcoming" is time-aware (not just date-aware): a 9am match shouldn't
+  // still be in Upcoming at 2pm. isGameUpcoming uses end_time when present,
+  // otherwise start_time + a 3h buffer, otherwise end of the calendar day.
   const { upcomingGames, pendingGames, pastGames } = useMemo(() => {
+    const now = new Date();
     const upcoming = allMyGames
-      .filter(g => g.date >= todayStr && g.status !== 'cancelled')
+      .filter(g => g.status !== 'cancelled' && g.status !== 'completed' && isGameUpcoming(g, now))
       .sort((a, b) => a.date === b.date ? a.start_time.localeCompare(b.start_time) : a.date.localeCompare(b.date));
 
     // Pending = games I've requested to join but haven't been approved for yet.
@@ -180,7 +185,11 @@ export default function MyMatchesScreen() {
     const pending: typeof allMyGames = [];
 
     const past = allMyGames
-      .filter(g => g.date < todayStr || g.status === 'completed' || g.status === 'cancelled')
+      .filter(g =>
+        g.status === 'completed' ||
+        g.status === 'cancelled' ||
+        !isGameUpcoming(g, now)
+      )
       .sort((a, b) => b.date.localeCompare(a.date));
 
     return { upcomingGames: upcoming, pendingGames: pending, pastGames: past };

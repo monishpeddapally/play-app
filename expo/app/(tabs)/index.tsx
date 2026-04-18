@@ -19,7 +19,7 @@ import { Game } from '@/types';
 import GameCard from '@/components/GameCard';
 import CricketAvatar from '@/components/CricketAvatar';
 import { useCustomAlert } from '@/components/CustomAlert';
-import { toLocalDateString } from '@/lib/date-utils';
+import { toLocalDateString, isGameUpcoming } from '@/lib/date-utils';
 
 const DARK = {
   bg: '#0F1419',
@@ -59,11 +59,14 @@ export default function HomeScreen() {
   // show. If there are multiple, pick the earliest by start_time.
   const todaysMatch = useMemo<Game | null>(() => {
     if (!isSignedIn) return null;
-    const today = toLocalDateString(new Date());
+    const now = new Date();
+    const today = toLocalDateString(now);
+    // Only show matches that are today AND haven't already ended — otherwise
+    // a 9am match stays on the banner all afternoon.
     const mine: Game[] = [
       ...(myCreatedGames || []),
       ...(myJoinedGames || []),
-    ].filter((g) => g && g.date === today && g.status !== 'cancelled');
+    ].filter((g) => g && g.date === today && g.status !== 'cancelled' && isGameUpcoming(g, now));
     if (mine.length === 0) return null;
     // Stable: earliest start_time first. start_time format is 'HH:MM AM/PM'.
     return [...mine].sort((a, b) => {
@@ -79,13 +82,19 @@ export default function HomeScreen() {
   }, [isSignedIn, myCreatedGames, myJoinedGames]);
 
   const filteredGames = useMemo(() => {
-    if (dateFilter === 'all') return games;
+    // Drop matches that have already happened today. Server query filters
+    // by date >= today but that keeps this morning's 9am match in the list
+    // all afternoon. isGameUpcoming looks at end_time (or start_time + 3h)
+    // so a match disappears from Browse once it's actually over.
+    const now = new Date();
+    const liveGames = games.filter(g => isGameUpcoming(g, now));
 
-    const today = toLocalDateString(new Date());
+    if (dateFilter === 'all') return liveGames;
+
+    const today = toLocalDateString(now);
     const tomorrow = toLocalDateString(new Date(Date.now() + 86400000));
 
     // Find next Saturday and Sunday
-    const now = new Date();
     const dayOfWeek = now.getDay();
     const daysUntilSat = (6 - dayOfWeek + 7) % 7 || 7;
     const sat = new Date(now);
@@ -103,7 +112,7 @@ export default function HomeScreen() {
       weekSet.add(toLocalDateString(new Date(Date.now() + i * 86400000)));
     }
 
-    let result = games;
+    let result = liveGames;
     if (dateFilter === 'today') {
       result = result.filter(g => g.date === today);
     } else if (dateFilter === 'tomorrow') {

@@ -27,3 +27,41 @@ export const parseGameDateTime = (dateStr: string, timeStr: string): Date => {
   // Fallback: maybe it's already 24-hour
   return new Date(`${dateStr}T${timeStr}`);
 };
+
+/**
+ * Returns true if a match should still be considered upcoming (i.e. not yet
+ * over). Used by the home screen's browse list and the activity screen's
+ * upcoming/past split so that a 9am match isn't still showing as "upcoming"
+ * at 2pm the same day.
+ *
+ * Logic, most-precise-first:
+ *   1. If end_time is set, match is past once end_time has passed.
+ *   2. Else if start_time is set, assume a typical match window and treat
+ *      it as over start_time + 3h (enough for a T20; generous enough that
+ *      we don't yank it off the board while players are still on the pitch).
+ *   3. Else fall back to date-only: past once the calendar day rolls over.
+ *
+ * `now` is an injectable clock for tests; defaults to Date.now().
+ */
+export const isGameUpcoming = (
+  game: { date: string; start_time?: string | null; end_time?: string | null },
+  now: Date = new Date()
+): boolean => {
+  const MATCH_BUFFER_MS = 3 * 60 * 60 * 1000; // 3h fallback window
+
+  if (game.end_time) {
+    const end = parseGameDateTime(game.date, game.end_time);
+    if (!isNaN(end.getTime())) return end.getTime() > now.getTime();
+  }
+
+  if (game.start_time) {
+    const start = parseGameDateTime(game.date, game.start_time);
+    if (!isNaN(start.getTime())) {
+      return start.getTime() + MATCH_BUFFER_MS > now.getTime();
+    }
+  }
+
+  // Last resort: keep it upcoming through the end of the stored date.
+  const endOfDay = new Date(`${game.date}T23:59:59`);
+  return endOfDay.getTime() > now.getTime();
+};
