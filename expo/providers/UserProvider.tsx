@@ -2,9 +2,8 @@ import { useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import createContextHook from '@nkzw/create-context-hook';
 import { useQueryClient } from '@tanstack/react-query';
-import { signInWithGoogle, signInWithApple, signInWithPhoneNumber, verifyPhoneOtp } from '@/lib/auth';
+import { signInWithPhoneNumber, verifyPhoneOtp } from '@/lib/auth';
 import { getUser, updateUser as dbUpdateUser } from '@/backend/db';
-import { trpcVanilla as trpc } from '@/lib/trpc';
 
 export interface UserProfile {
   id: string;
@@ -79,21 +78,6 @@ export const [UserProvider, useUser] = createContextHook(() => {
                 setUser(profile);
                 await AsyncStorage.setItem('user', JSON.stringify(profile));
               }
-              
-              // Check if we need to regenerate auth token
-              const currentToken = await AsyncStorage.getItem('authToken');
-              if (!currentToken) {
-                console.log('No auth token found, attempting to get fresh token via /me endpoint...');
-                try {
-                  const meResult = await trpc.auth.me.query();
-                  if (meResult.token) {
-                    await AsyncStorage.setItem('authToken', meResult.token);
-                    console.log('Auth token regenerated successfully');
-                  }
-                } catch (tokenError) {
-                  console.log('Could not regenerate token (user may need to re-login):', tokenError);
-                }
-              }
             }
           })
           .catch((error) => {
@@ -108,79 +92,6 @@ export const [UserProvider, useUser] = createContextHook(() => {
       setIsGuest(true);
     } finally {
       setIsLoading(false);
-    }
-  };
-
-  const signIn = async (email: string, password: string) => {
-    setIsAuthenticating(true);
-    try {
-      console.log('Signing in with email:', email);
-      const result = await trpc.auth.login.mutate({ email, password });
-      console.log('Sign in successful, user ID:', result.user.id, 'Role:', result.user.role);
-      
-      // Store token FIRST before setting user state
-      await AsyncStorage.setItem('authToken', result.token);
-      await AsyncStorage.setItem('isAuthenticated', 'true');
-      
-      const userProfile: UserProfile = {
-        id: result.user.id,
-        name: result.user.name,
-        email: result.user.email,
-        role: result.user.role,
-        stats: result.user.stats,
-      };
-      
-      console.log('Setting user profile with role:', userProfile.role);
-      await AsyncStorage.setItem('user', JSON.stringify(userProfile));
-      
-      // Invalidate all queries to ensure fresh data with new auth
-      await queryClient.invalidateQueries();
-      
-      setUser(userProfile);
-      setIsGuest(false);
-      console.log('Sign in complete, user state updated');
-    } catch (error: any) {
-      console.warn('Sign in error:', error.message);
-      throw error;
-    } finally {
-      setIsAuthenticating(false);
-    }
-  };
-
-  const signUp = async (name: string, email: string, password: string) => {
-    console.log('Starting sign up for:', email);
-    setIsAuthenticating(true);
-    
-    try {
-      console.log('Creating user account...');
-      const result = await trpc.auth.register.mutate({ name, email, password });
-      console.log('User account created with ID:', result.user.id);
-      
-      // Store token FIRST before setting user state
-      await AsyncStorage.setItem('authToken', result.token);
-      await AsyncStorage.setItem('isAuthenticated', 'true');
-      
-      const userProfile: UserProfile = {
-        id: result.user.id,
-        name: result.user.name,
-        email: result.user.email,
-        role: result.user.role,
-        stats: result.user.stats,
-      };
-      
-      await AsyncStorage.setItem('user', JSON.stringify(userProfile));
-      
-      // Invalidate all queries to ensure fresh data with new auth
-      await queryClient.invalidateQueries();
-      
-      setUser(userProfile);
-      setIsGuest(false);
-      console.log('User profile saved successfully!');
-    } catch (error: any) {
-      console.warn('Sign up error:', error.message);
-      throw error;
-    } finally {
-      setIsAuthenticating(false);
     }
   };
 
@@ -207,45 +118,6 @@ export const [UserProvider, useUser] = createContextHook(() => {
     } catch (error) {
       console.warn('Error signing out:', error);
       throw error;
-    }
-  };
-
-  const signInWithOAuth = async (provider: 'google' | 'apple') => {
-    setIsAuthenticating(true);
-    try {
-      console.log(`Signing in with ${provider}...`);
-      const authUser = provider === 'google' 
-        ? await signInWithGoogle() 
-        : await signInWithApple();
-      
-      console.log('OAuth sign in successful, user ID:', authUser.id);
-      
-      // Generate a JWT token for OAuth users via backend
-      const tokenResult = await trpc.auth.login.mutate({ 
-        email: authUser.email, 
-        password: '' // OAuth users use empty password
-      }).catch(() => null);
-      
-      const userProfile: UserProfile = {
-        id: authUser.id,
-        name: authUser.name,
-        email: authUser.email,
-        role: authUser.role,
-        stats: authUser.stats,
-      };
-      
-      setUser(userProfile);
-      setIsGuest(false);
-      await AsyncStorage.setItem('user', JSON.stringify(userProfile));
-      await AsyncStorage.setItem('isAuthenticated', 'true');
-      if (tokenResult?.token) {
-        await AsyncStorage.setItem('authToken', tokenResult.token);
-      }
-    } catch (error: any) {
-      console.warn(`${provider} sign in error:`, error.message);
-      throw error;
-    } finally {
-      setIsAuthenticating(false);
     }
   };
 
@@ -332,9 +204,6 @@ export const [UserProvider, useUser] = createContextHook(() => {
     isSignedIn: !isGuest && user !== null,
     isLoading,
     isAuthenticating,
-    signIn,
-    signUp,
-    signInWithOAuth,
     signInWithPhone,
     verifyOtp,
     signOut,
