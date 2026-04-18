@@ -1,4 +1,4 @@
-import { useRef, useEffect } from 'react';
+import { useRef, useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -38,13 +38,25 @@ interface Props {
 export default function AvatarPicker({ visible, currentAvatar, onSelect, onClose }: Props) {
   const translateY = useRef(new Animated.Value(SHEET_HEIGHT)).current;
   const backdropOpacity = useRef(new Animated.Value(0)).current;
-  const isVisible = useRef(false);
 
-  // Track the current translateY value for the pan responder
+  // `mounted` controls whether the Modal is actually shown. We keep it mounted
+  // through the exit animation (so the sheet can slide down) and unmount
+  // after the animation finishes. Must be state, not a ref — ref changes
+  // don't re-render the Modal, which left a zero-opacity backdrop sitting
+  // on top of the whole screen intercepting every subsequent tap (including
+  // the avatar edit badge), so users could only change avatar once.
+  const [mounted, setMounted] = useState(false);
+
+  // Track the current translateY value for the pan responder. Listener
+  // registered once via useEffect (not on every render) to avoid piling up
+  // duplicate subscriptions that leak memory and multiply work per frame.
   const currentTranslateY = useRef(0);
-  translateY.addListener(({ value }) => {
-    currentTranslateY.current = value;
-  });
+  useEffect(() => {
+    const id = translateY.addListener(({ value }) => {
+      currentTranslateY.current = value;
+    });
+    return () => translateY.removeListener(id);
+  }, [translateY]);
 
   const panResponder = useRef(
     PanResponder.create({
@@ -77,7 +89,12 @@ export default function AvatarPicker({ visible, currentAvatar, onSelect, onClose
   ).current;
 
   const show = () => {
-    isVisible.current = true;
+    setMounted(true);
+    // Reset to off-screen state before the entrance animation so re-opens
+    // (2nd, 3rd, … time) don't skip the slide-up because the values are
+    // already at their target from a prior show().
+    translateY.setValue(SHEET_HEIGHT);
+    backdropOpacity.setValue(0);
     Animated.parallel([
       Animated.spring(translateY, {
         toValue: 0,
@@ -106,20 +123,29 @@ export default function AvatarPicker({ visible, currentAvatar, onSelect, onClose
         useNativeDriver: true,
       }),
     ]).start(() => {
-      isVisible.current = false;
+      // Unmount first so the backdrop stops catching touches immediately,
+      // THEN notify the parent. Previously the Modal stayed mounted with
+      // an invisible backdrop on top of the whole app until the parent's
+      // visible prop flipped — but onClose's setShowAvatarPicker(false)
+      // was a no-op when state was already false, so no re-render ever
+      // happened and the Modal was stuck.
+      setMounted(false);
       onClose();
     });
   };
 
   useEffect(() => {
-    if (visible && !isVisible.current) {
+    if (visible && !mounted) {
       show();
-    } else if (!visible && isVisible.current) {
+    } else if (!visible && mounted) {
       dismiss();
     }
+    // mounted intentionally excluded — show/dismiss set it themselves and
+    // we only want visible prop changes to drive transitions.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
 
-  if (!visible && !isVisible.current) return null;
+  if (!mounted) return null;
 
   // Render inside a native Modal so the sheet sits above the custom tab bar
   // (which lives in its own absolute layer). Previously the sheet rendered
@@ -127,7 +153,7 @@ export default function AvatarPicker({ visible, currentAvatar, onSelect, onClose
   // grid and Done button.
   return (
     <Modal
-      visible={visible || isVisible.current}
+      visible={mounted}
       transparent
       animationType="none"
       statusBarTranslucent
