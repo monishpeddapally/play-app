@@ -28,7 +28,17 @@ import { ROLE_LABELS, BATTING_LABELS, BOWLING_LABELS, FIELDING_LABELS, displayLa
 import CricketAvatar from '@/components/CricketAvatar';
 import AvatarPicker from '@/components/AvatarPicker';
 import { AvatarId } from '@/types';
-import { Colors, Typography, Spacing, Layout, CommonStyles } from '@/lib/design-system';
+
+const DARK = {
+  bg: '#0F1419',
+  card: '#1A2028',
+  cardBorder: '#2A3038',
+  text: '#FFFFFF',
+  secondaryText: '#8E8E93',
+  green: '#00D084',
+  red: '#FF453A',
+  orange: '#FF9F0A',
+};
 
 export default function ProfileScreen() {
   const { user, isGuest, signOut, updateProfile } = useUser();
@@ -39,20 +49,22 @@ export default function ProfileScreen() {
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
   const [name, setName] = useState(user?.name || '');
 
+  // Format phone for display: +14582727080 → (458) 272-7080
   const formatPhone = (phone?: string) => {
     if (!phone) return null;
     let digits = phone.replace(/\D/g, '');
+    // Strip country code
     if (digits.startsWith('1') && digits.length === 11) digits = digits.slice(1);
     if (digits.length === 10) {
       return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
     }
-    return phone;
+    return phone; // Fallback to raw
   };
 
   const totalGames = (myCreatedGames?.length || 0) + (myJoinedGames?.length || 0);
   const gamesPlayed = (user as any)?.games_played || totalGames;
   const reliabilityScore = (user as any)?.reliability_score ?? 100;
-  const reliabilityColor = reliabilityScore >= 80 ? Colors.tint : reliabilityScore >= 50 ? Colors.orange : Colors.red;
+  const reliabilityColor = reliabilityScore >= 80 ? DARK.green : reliabilityScore >= 50 ? DARK.orange : DARK.red;
 
   const handleSave = async () => {
     if (!name.trim()) {
@@ -73,6 +85,7 @@ export default function ProfileScreen() {
     setIsEditing(false);
   };
 
+  // Collect cricket detail tags
   const cricketTags: { label: string; value: string }[] = [];
   if ((user as any)?.primary_role) cricketTags.push({ label: 'Role', value: ROLE_LABELS[(user as any).primary_role] || (user as any).primary_role });
   if ((user as any)?.batting_position) cricketTags.push({ label: 'Batting', value: displayLabel((user as any).batting_position, BATTING_LABELS) });
@@ -81,13 +94,13 @@ export default function ProfileScreen() {
 
   if (isGuest) {
     return (
-      <SafeAreaView style={styles.screen} edges={['top']}>
+      <SafeAreaView style={styles.container} edges={['top']}>
         <View style={styles.guestContainer}>
-          <CricketAvatar size={72} />
+          <CricketAvatar size={80} />
           <Text style={styles.guestTitle}>Welcome to Play</Text>
           <Text style={styles.guestSubtitle}>Sign in to track your matches, build your cricket profile, and connect with players.</Text>
-          <TouchableOpacity style={[CommonStyles.primaryButton, { paddingHorizontal: 40, height: 44 }]} onPress={() => router.push('/auth' as Href)}>
-            <Text style={CommonStyles.primaryButtonText}>Sign In</Text>
+          <TouchableOpacity style={styles.signInButton} onPress={() => router.push('/auth' as Href)}>
+            <Text style={styles.signInText}>Sign In</Text>
           </TouchableOpacity>
         </View>
         <AlertComponent />
@@ -96,22 +109,25 @@ export default function ProfileScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top']}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <ScrollView showsVerticalScrollIndicator={false}>
-        {/* Large Title + Settings */}
-        <View style={styles.headerRow}>
-          <Text style={styles.largeTitle}>Profile</Text>
-          <TouchableOpacity onPress={() => router.push('/settings' as Href)}>
-            <Settings color={Colors.secondaryLabel} size={22} />
+        {/* Top bar with settings */}
+        <View style={styles.topBar}>
+          <Text style={styles.topBarTitle}>Profile</Text>
+          <TouchableOpacity
+            style={styles.settingsBtn}
+            onPress={() => router.push('/settings' as Href)}
+          >
+            <Settings color={DARK.secondaryText} size={20} />
           </TouchableOpacity>
         </View>
 
-        {/* Avatar + Name — centered */}
+        {/* Profile hero — centered avatar + name */}
         <View style={styles.heroSection}>
           <TouchableOpacity onPress={() => setShowAvatarPicker(true)} activeOpacity={0.7}>
-            <CricketAvatar avatarId={user?.avatar_id} fallbackName={user?.name} size={80} />
+            <CricketAvatar avatarId={user?.avatar_id} fallbackName={user?.name} size={88} />
             <View style={styles.editAvatarBadge}>
-              <Edit3 color={Colors.label} size={10} />
+              <Edit3 color={DARK.text} size={11} />
             </View>
           </TouchableOpacity>
 
@@ -122,29 +138,33 @@ export default function ProfileScreen() {
                 value={name}
                 onChangeText={setName}
                 placeholder="Your name"
-                placeholderTextColor={Colors.secondaryLabel}
+                placeholderTextColor={DARK.secondaryText}
                 textAlign="center"
                 autoFocus
               />
-              {user?.phone && <Text style={styles.heroPhone}>{formatPhone(user.phone)}</Text>}
+              {user?.phone ? (
+                <Text style={styles.heroPhone}>{formatPhone(user.phone)}</Text>
+              ) : null}
               <View style={styles.editActions}>
                 <TouchableOpacity style={styles.cancelBtn} onPress={handleCancel}>
-                  <X color={Colors.secondaryLabel} size={16} />
-                  <Text style={{ ...Typography.footnote, fontWeight: '500', color: Colors.secondaryLabel }}>Cancel</Text>
+                  <X color={DARK.secondaryText} size={18} />
+                  <Text style={styles.cancelBtnText}>Cancel</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.saveBtn} onPress={handleSave}>
-                  <Check color="#000" size={16} />
-                  <Text style={{ ...Typography.footnote, fontWeight: '600', color: '#000' }}>Save</Text>
+                  <Check color="#000" size={18} />
+                  <Text style={styles.saveBtnText}>Save</Text>
                 </TouchableOpacity>
               </View>
             </View>
           ) : (
             <TouchableOpacity onPress={() => setIsEditing(true)} activeOpacity={0.7}>
               <Text style={styles.heroName}>{user?.name || 'Player'}</Text>
-              {user?.phone && <Text style={styles.heroPhone}>{formatPhone(user.phone)}</Text>}
+              {user?.phone ? (
+                <Text style={styles.heroPhone}>{formatPhone(user.phone)}</Text>
+              ) : null}
               {(user as any)?.primary_role && (
-                <View style={styles.rolePill}>
-                  <Text style={styles.rolePillText}>
+                <View style={styles.roleBadge}>
+                  <Text style={styles.roleBadgeText}>
                     {ROLE_LABELS[(user as any).primary_role] || (user as any).primary_role}
                   </Text>
                 </View>
@@ -153,8 +173,8 @@ export default function ProfileScreen() {
           )}
         </View>
 
-        {/* Stats — horizontal metrics row (Apple Fitness style) */}
-        <View style={styles.statsContainer}>
+        {/* Stats row */}
+        <View style={styles.statsRow}>
           <View style={styles.statItem}>
             <Text style={styles.statValue}>{gamesPlayed}</Text>
             <Text style={styles.statLabel}>Matches</Text>
@@ -166,30 +186,27 @@ export default function ProfileScreen() {
           </View>
           <View style={styles.statDivider} />
           <View style={styles.statItem}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <Shield color={reliabilityColor} size={14} />
+            <View style={styles.reliabilityRow}>
+              <Shield color={reliabilityColor} size={15} />
               <Text style={[styles.statValue, { color: reliabilityColor }]}>{reliabilityScore}%</Text>
             </View>
             <Text style={styles.statLabel}>Reliability</Text>
           </View>
         </View>
 
-        {/* Cricket Profile — grouped section */}
+        {/* Cricket Profile card */}
         {cricketTags.length > 0 && (
-          <>
-            <Text style={CommonStyles.sectionHeader}>Cricket Profile</Text>
-            <View style={styles.groupedSection}>
+          <View style={styles.cricketCard}>
+            <Text style={styles.sectionLabel}>CRICKET PROFILE</Text>
+            <View style={styles.cricketGrid}>
               {cricketTags.map((tag, i) => (
-                <View key={i}>
-                  {i > 0 && <View style={styles.rowSeparator} />}
-                  <View style={styles.groupedRow}>
-                    <Text style={{ ...Typography.body, color: Colors.label, flex: 1 }}>{tag.label}</Text>
-                    <Text style={{ ...Typography.body, color: Colors.secondaryLabel }}>{tag.value}</Text>
-                  </View>
+                <View key={i} style={styles.cricketGridItem}>
+                  <Text style={styles.cricketGridLabel}>{tag.label}</Text>
+                  <Text style={styles.cricketGridValue}>{tag.value}</Text>
                 </View>
               ))}
             </View>
-          </>
+          </View>
         )}
 
         {/* Complete profile CTA */}
@@ -198,30 +215,30 @@ export default function ProfileScreen() {
             style={styles.completeProfileBtn}
             onPress={() => router.push('/onboarding' as Href)}
           >
-            <Text style={{ ...Typography.subheadline, fontWeight: '500', color: Colors.tint }}>Complete Cricket Profile</Text>
-            <ChevronRight color={Colors.tint} size={18} />
+            <Text style={styles.completeProfileText}>Complete Cricket Profile</Text>
+            <ChevronRight color={DARK.green} size={18} />
           </TouchableOpacity>
         )}
 
-        {/* Menu — grouped section */}
-        <Text style={CommonStyles.sectionHeader}> </Text>
-        <View style={styles.groupedSection}>
+        {/* Menu card */}
+        <View style={styles.menuCard}>
           <TouchableOpacity
-            style={styles.groupedRow}
+            style={styles.menuItem}
             onPress={() => {
               safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
               showAlert('Help & Support', 'Need help? Contact us at:\n\nsupport@playapp.com\n\nWe typically respond within 24 hours.');
             }}
           >
-            <HelpCircle color={Colors.secondaryLabel} size={20} />
-            <Text style={{ ...Typography.body, color: Colors.label, flex: 1, marginLeft: 4 }}>Help & Support</Text>
-            <ChevronRight color={Colors.tertiaryLabel} size={16} />
+            <HelpCircle color={DARK.secondaryText} size={20} />
+            <Text style={styles.menuLabel}>Help & Support</Text>
+            <View style={{ flex: 1 }} />
+            <ChevronRight color={DARK.secondaryText} size={16} />
           </TouchableOpacity>
 
-          <View style={styles.rowSeparator} />
+          <View style={styles.menuDivider} />
 
           <TouchableOpacity
-            style={styles.groupedRow}
+            style={styles.menuItem}
             onPress={() => {
               showAlert('Sign Out', 'Are you sure you want to sign out?', [
                 { text: 'Cancel', style: 'cancel' },
@@ -236,8 +253,8 @@ export default function ProfileScreen() {
               ]);
             }}
           >
-            <LogOut color={Colors.red} size={20} />
-            <Text style={{ ...Typography.body, color: Colors.red, marginLeft: 4 }}>Sign Out</Text>
+            <LogOut color={DARK.red} size={20} />
+            <Text style={[styles.menuLabel, { color: DARK.red }]}>Sign Out</Text>
           </TouchableOpacity>
         </View>
 
@@ -264,90 +281,291 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Colors.bg },
+  container: {
+    flex: 1,
+    backgroundColor: DARK.bg,
+  },
 
-  // Guest
+  // Guest state
   guestContainer: {
-    flex: 1, alignItems: 'center', justifyContent: 'center',
-    paddingHorizontal: 40, paddingBottom: 80,
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 40,
+    paddingBottom: 80,
   },
-  guestTitle: { ...Typography.title2, color: Colors.label, marginTop: 20 },
+  guestTitle: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: DARK.text,
+    marginTop: 20,
+  },
   guestSubtitle: {
-    ...Typography.subheadline, color: Colors.secondaryLabel,
-    textAlign: 'center', lineHeight: 22, marginTop: 8, marginBottom: 28,
+    fontSize: 15,
+    color: DARK.secondaryText,
+    textAlign: 'center',
+    lineHeight: 22,
+    marginTop: 8,
+    marginBottom: 28,
+  },
+  signInButton: {
+    backgroundColor: DARK.green,
+    paddingVertical: 14,
+    paddingHorizontal: 48,
+    borderRadius: 14,
+  },
+  signInText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#000',
   },
 
-  // Header
-  headerRow: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: Layout.screenPadding, paddingTop: Spacing.lg, paddingBottom: Spacing.xs,
+  // Top bar
+  topBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 4,
   },
-  largeTitle: { ...Typography.largeTitle, color: Colors.label },
+  topBarTitle: {
+    fontSize: 28,
+    fontWeight: '800',
+    color: DARK.text,
+    letterSpacing: -0.5,
+  },
+  settingsBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: DARK.card,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
 
   // Hero
-  heroSection: { alignItems: 'center', paddingTop: Spacing.lg, paddingBottom: Spacing.xxl },
+  heroSection: {
+    alignItems: 'center',
+    paddingTop: 20,
+    paddingBottom: 24,
+  },
   editAvatarBadge: {
-    position: 'absolute', bottom: 2, right: 2,
-    width: 24, height: 24, borderRadius: 12,
-    backgroundColor: Colors.elevatedBg, justifyContent: 'center', alignItems: 'center',
-    borderWidth: 2, borderColor: Colors.bg,
+    position: 'absolute',
+    bottom: 2,
+    right: 2,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: DARK.cardBorder,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: DARK.bg,
   },
-  heroName: { ...Typography.title2, color: Colors.label, textAlign: 'center', marginTop: 12 },
-  heroPhone: { ...Typography.subheadline, color: Colors.secondaryLabel, textAlign: 'center', marginTop: 4 },
-  rolePill: {
-    alignSelf: 'center', backgroundColor: Colors.tintMuted,
-    borderRadius: 8, paddingHorizontal: 12, paddingVertical: 4, marginTop: 8,
+  heroName: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: DARK.text,
+    textAlign: 'center',
+    marginTop: 14,
   },
-  rolePillText: { ...Typography.footnote, fontWeight: '500', color: Colors.tint },
+  heroPhone: {
+    fontSize: 15,
+    color: DARK.secondaryText,
+    textAlign: 'center',
+    marginTop: 6,
+    letterSpacing: 0.3,
+  },
+  roleBadge: {
+    alignSelf: 'center',
+    backgroundColor: DARK.green + '20',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 5,
+    marginTop: 10,
+  },
+  roleBadgeText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: DARK.green,
+  },
 
   // Edit form
-  editForm: { width: '100%', paddingHorizontal: 32, marginTop: 16, gap: 10 },
-  editInput: {
-    backgroundColor: Colors.cardBg, borderRadius: Layout.cardRadius,
-    padding: 12, ...Typography.body, color: Colors.label, letterSpacing: 0,
+  editForm: {
+    width: '100%',
+    paddingHorizontal: 32,
+    marginTop: 16,
+    gap: 10,
   },
-  editActions: { flexDirection: 'row', gap: 12, justifyContent: 'center', marginTop: 4 },
+  editInput: {
+    backgroundColor: DARK.card,
+    borderRadius: 12,
+    padding: 14,
+    fontSize: 15,
+    color: DARK.text,
+    borderWidth: 1,
+    borderColor: DARK.cardBorder,
+    letterSpacing: 0,
+  },
+  editActions: {
+    flexDirection: 'row',
+    gap: 12,
+    justifyContent: 'center',
+    marginTop: 4,
+  },
   cancelBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8, backgroundColor: Colors.cardBg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: DARK.card,
+    gap: 6,
+  },
+  cancelBtnText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: DARK.secondaryText,
   },
   saveBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    backgroundColor: Colors.tint, borderRadius: 8, paddingHorizontal: 16, paddingVertical: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: DARK.green,
+    borderRadius: 12,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    gap: 6,
+  },
+  saveBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#000',
   },
 
-  // Stats — Apple Fitness-style metrics row
-  statsContainer: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: Colors.cardBg, borderRadius: Layout.cardRadius,
-    marginHorizontal: Layout.screenPadding, paddingVertical: Spacing.lg,
+  // Stats
+  statsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: DARK.card,
+    marginHorizontal: 16,
+    borderRadius: 16,
+    paddingVertical: 18,
+    borderWidth: 1,
+    borderColor: DARK.cardBorder,
   },
-  statItem: { flex: 1, alignItems: 'center' },
-  statDivider: { width: StyleSheet.hairlineWidth, height: 28, backgroundColor: Colors.separator },
-  statValue: { ...Typography.title2, color: Colors.label },
-  statLabel: { ...Typography.caption1, color: Colors.secondaryLabel, marginTop: 2 },
+  statItem: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  statDivider: {
+    width: 1,
+    height: 32,
+    backgroundColor: DARK.cardBorder,
+  },
+  statValue: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: DARK.text,
+  },
+  statLabel: {
+    fontSize: 12,
+    color: DARK.secondaryText,
+    fontWeight: '600',
+    marginTop: 4,
+  },
+  reliabilityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
 
-  // Grouped sections
-  groupedSection: {
-    backgroundColor: Colors.cardBg, borderRadius: Layout.cardRadius,
-    marginHorizontal: Layout.screenPadding, overflow: 'hidden',
+  // Cricket profile card
+  cricketCard: {
+    backgroundColor: DARK.card,
+    marginHorizontal: 16,
+    marginTop: 16,
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: DARK.cardBorder,
   },
-  groupedRow: {
-    flexDirection: 'row', alignItems: 'center',
-    paddingVertical: 11, paddingHorizontal: Layout.screenPadding,
-    minHeight: 44, gap: 10,
+  sectionLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: DARK.secondaryText,
+    letterSpacing: 0.8,
+    marginBottom: 12,
   },
-  rowSeparator: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: Colors.separator,
-    marginLeft: Layout.screenPadding,
+  cricketGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  cricketGridItem: {
+    width: '47%' as any,
+    backgroundColor: DARK.bg,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  cricketGridLabel: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: DARK.secondaryText,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 4,
+  },
+  cricketGridValue: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: DARK.text,
   },
 
   // Complete profile
   completeProfileBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    backgroundColor: Colors.tintMuted, borderRadius: Layout.cardRadius,
-    paddingHorizontal: Layout.screenPadding, paddingVertical: 12,
-    marginHorizontal: Layout.screenPadding, marginTop: Spacing.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: DARK.green + '15',
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    marginHorizontal: 16,
+    marginTop: 16,
+  },
+  completeProfileText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: DARK.green,
+  },
+
+  // Menu card
+  menuCard: {
+    backgroundColor: DARK.card,
+    marginHorizontal: 16,
+    marginTop: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: DARK.cardBorder,
+    overflow: 'hidden',
+  },
+  menuItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    gap: 12,
+  },
+  menuLabel: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: DARK.text,
+  },
+  menuDivider: {
+    height: 1,
+    backgroundColor: DARK.cardBorder,
+    marginHorizontal: 16,
   },
 });

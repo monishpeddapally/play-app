@@ -9,7 +9,7 @@ import {
   RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Plus } from 'lucide-react-native';
+import { MapPin, Clock, Users, ChevronRight } from 'lucide-react-native';
 import { router, Href } from 'expo-router';
 import { safeHaptics, Haptics } from '@/lib/haptics';
 
@@ -20,9 +20,17 @@ import GameCard from '@/components/GameCard';
 import CricketAvatar from '@/components/CricketAvatar';
 import { useCustomAlert } from '@/components/CustomAlert';
 import { toLocalDateString } from '@/lib/date-utils';
-import { Colors, Typography, Spacing, Layout, CommonStyles } from '@/lib/design-system';
 
-type DateFilter = 'all' | 'today' | 'tomorrow' | 'weekend';
+const DARK = {
+  bg: '#0F1419',
+  card: '#1A2028',
+  cardBorder: '#2A3038',
+  text: '#FFFFFF',
+  secondaryText: '#8E8E93',
+  green: '#00D084',
+};
+
+type DateFilter = 'today' | 'tomorrow' | 'weekend' | 'all';
 
 export default function HomeScreen() {
   const [dateFilter, setDateFilter] = useState<DateFilter>('all');
@@ -37,6 +45,7 @@ export default function HomeScreen() {
     const today = toLocalDateString(new Date());
     const tomorrow = toLocalDateString(new Date(Date.now() + 86400000));
 
+    // Find next Saturday and Sunday
     const now = new Date();
     const dayOfWeek = now.getDay();
     const daysUntilSat = (6 - dayOfWeek + 7) % 7 || 7;
@@ -74,33 +83,27 @@ export default function HomeScreen() {
     router.push(`/game/${game.id}` as any);
   };
 
-  const filters: { key: DateFilter; label: string }[] = [
-    { key: 'all', label: 'All' },
-    { key: 'today', label: 'Today' },
-    { key: 'tomorrow', label: 'Tomorrow' },
-    { key: 'weekend', label: 'Weekend' },
-  ];
-
   return (
     <View style={styles.container}>
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-        {/* Large Title Header — Apple style */}
+        {/* Header */}
         <View style={styles.header}>
           <View style={styles.headerTop}>
             <View>
-              <Text style={styles.largeTitle}>Open Games</Text>
-              <Text style={styles.subtitle}>Pacific Northwest</Text>
+              <Text style={styles.title}>Play</Text>
+              <View style={styles.locationRow}>
+                <MapPin color={DARK.secondaryText} size={13} />
+                <Text style={styles.subtitle}>Pacific Northwest</Text>
+              </View>
             </View>
             {user && (
               <TouchableOpacity
                 onPress={() => router.push('/(tabs)/profile' as Href)}
               >
-                <CricketAvatar avatarId={user.avatar_id} fallbackName={user.name} size={36} />
+                <CricketAvatar avatarId={user.avatar_id} fallbackName={user.name} size={40} />
               </TouchableOpacity>
             )}
           </View>
-
-          {/* Host Button — bordered prominent, not card-style */}
           <TouchableOpacity
             style={styles.hostButton}
             onPress={() => {
@@ -114,68 +117,65 @@ export default function HomeScreen() {
               }
               router.push('/create-game' as Href);
             }}
-            activeOpacity={0.7}
           >
-            <Plus color="#000" size={18} strokeWidth={2.5} />
+            <Text style={styles.hostButtonIcon}>+</Text>
             <Text style={styles.hostButtonText}>Host a Game</Text>
           </TouchableOpacity>
         </View>
 
-        {/* Filter Tabs — Apple segmented style */}
+        {/* Open Games Header + Filters */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Open Games</Text>
+          {!isLoading && <Text style={styles.sectionCount}>{filteredGames.length} games</Text>}
+        </View>
+
         <View style={styles.filterRow}>
-          {filters.map((f) => (
+          {(['all', 'today', 'tomorrow', 'weekend'] as DateFilter[]).map((f) => (
             <TouchableOpacity
-              key={f.key}
-              style={[styles.filterChip, dateFilter === f.key && styles.filterChipActive]}
+              key={f}
+              style={[styles.filterChip, dateFilter === f && styles.filterChipActive]}
               onPress={() => {
-                setDateFilter(f.key);
+                setDateFilter(f);
                 safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
               }}
             >
-              <Text style={[styles.filterText, dateFilter === f.key && styles.filterTextActive]}>
-                {f.label}
+              <Text style={[styles.filterText, dateFilter === f && styles.filterTextActive]}>
+                {f === 'all' ? 'All' : f === 'weekend' ? 'This Weekend' : f.charAt(0).toUpperCase() + f.slice(1)}
               </Text>
             </TouchableOpacity>
           ))}
-          {!isLoading && (
-            <Text style={styles.countLabel}>{filteredGames.length}</Text>
-          )}
         </View>
 
-        {/* Games List — inset grouped list pattern */}
+        {/* Games List */}
         <ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.tint} />
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={DARK.green} />
           }
         >
           {isLoading ? (
             <View style={styles.emptyState}>
-              <ActivityIndicator size="large" color={Colors.tint} />
+              <ActivityIndicator size="large" color={DARK.green} />
               <Text style={styles.emptySubtitle}>Loading games...</Text>
             </View>
           ) : filteredGames.length === 0 ? (
             <View style={styles.emptyState}>
               <Text style={styles.emptyEmoji}>🏏</Text>
               <Text style={styles.emptyTitle}>No games available</Text>
-              <Text style={styles.emptySubtitle}>Create one and invite friends</Text>
+              <Text style={styles.emptySubtitle}>Create one and invite friends!</Text>
             </View>
           ) : (
-            <View style={styles.listContainer}>
-              {filteredGames.map((game, index) => (
-                <View key={game.id}>
-                  {index > 0 && <View style={styles.separator} />}
-                  <GameCard
-                    game={game}
-                    isJoined={isGameJoined(game.id)}
-                    isCreator={isGameCreator(game.id)}
-                    onPress={() => handleGamePress(game)}
-                    isPending={false}
-                  />
-                </View>
-              ))}
-            </View>
+            filteredGames.map((game) => (
+              <GameCard
+                key={game.id}
+                game={game}
+                isJoined={isGameJoined(game.id)}
+                isCreator={isGameCreator(game.id)}
+                onPress={() => handleGamePress(game)}
+                isPending={false}
+              />
+            ))
           )}
 
           <View style={{ height: 100 }} />
@@ -189,101 +189,121 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.bg,
+    backgroundColor: DARK.bg,
   },
   header: {
-    paddingHorizontal: Layout.screenPadding,
+    paddingHorizontal: 20,
     paddingTop: 8,
-    paddingBottom: Spacing.md,
+    paddingBottom: 12,
   },
   headerTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: Spacing.lg,
+    alignItems: 'center',
+    marginBottom: 14,
   },
-  largeTitle: {
-    ...Typography.largeTitle,
-    color: Colors.label,
+  title: {
+    fontSize: 32,
+    fontWeight: '800',
+    color: DARK.green,
+    letterSpacing: -0.8,
   },
-  subtitle: {
-    ...Typography.footnote,
-    color: Colors.secondaryLabel,
+  locationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     marginTop: 2,
   },
+  subtitle: {
+    fontSize: 14,
+    color: DARK.secondaryText,
+    fontWeight: '500',
+  },
+
   hostButton: {
-    backgroundColor: Colors.tint,
+    backgroundColor: DARK.green,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
     alignSelf: 'stretch',
-    paddingVertical: 12,
-    borderRadius: Layout.largeButtonRadius,
-    gap: 6,
+    paddingVertical: 14,
+    borderRadius: 14,
+    gap: 8,
+  },
+  hostButtonIcon: {
+    color: '#FFFFFF',
+    fontSize: 20,
+    fontWeight: '600',
   },
   hostButtonText: {
-    ...Typography.headline,
-    color: '#000',
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '700',
   },
   filterRow: {
     flexDirection: 'row',
-    paddingHorizontal: Layout.screenPadding,
-    gap: 6,
-    marginBottom: Spacing.md,
-    alignItems: 'center',
+    paddingHorizontal: 20,
+    gap: 8,
+    marginBottom: 12,
   },
   filterChip: {
     paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 8,
-    backgroundColor: Colors.cardBg,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: DARK.card,
+    borderWidth: 1,
+    borderColor: DARK.cardBorder,
   },
   filterChipActive: {
-    backgroundColor: Colors.label,
+    backgroundColor: DARK.green + '20',
+    borderColor: DARK.green,
   },
   filterText: {
-    ...Typography.footnote,
-    fontWeight: '500',
-    color: Colors.secondaryLabel,
+    fontSize: 13,
+    fontWeight: '600',
+    color: DARK.secondaryText,
   },
   filterTextActive: {
-    color: Colors.bg,
+    color: DARK.green,
   },
-  countLabel: {
-    ...Typography.footnote,
-    color: Colors.secondaryLabel,
-    marginLeft: 'auto',
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    marginBottom: 10,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: DARK.text,
+  },
+  sectionCount: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: DARK.secondaryText,
   },
   scrollContent: {
-    paddingTop: 0,
-  },
-  listContainer: {
-    backgroundColor: Colors.cardBg,
-    borderRadius: Layout.cardRadius,
-    marginHorizontal: Layout.screenPadding,
-    overflow: 'hidden',
-  },
-  separator: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: Colors.separator,
-    marginLeft: Layout.screenPadding,
+    paddingHorizontal: 20,
+    paddingTop: 4,
   },
   emptyState: {
     alignItems: 'center',
     paddingVertical: 60,
   },
   emptyEmoji: {
-    fontSize: 48,
+    fontSize: 56,
     marginBottom: 12,
   },
   emptyTitle: {
-    ...Typography.headline,
-    color: Colors.label,
+    fontSize: 18,
+    fontWeight: '600',
+    color: DARK.text,
     marginTop: 8,
   },
   emptySubtitle: {
-    ...Typography.footnote,
-    color: Colors.secondaryLabel,
+    fontSize: 14,
+    color: DARK.secondaryText,
     marginTop: 4,
   },
 });

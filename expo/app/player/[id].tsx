@@ -8,7 +8,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronLeft, Shield, UserPlus, UserCheck } from 'lucide-react-native';
+import { ArrowLeft, Shield, UserPlus, UserCheck } from 'lucide-react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 
 import { useUser } from '@/providers/UserProvider';
@@ -16,7 +16,19 @@ import { useFriends } from '@/providers/FriendsProvider';
 import { useCustomAlert } from '@/components/CustomAlert';
 import { supabase } from '@/lib/supabase-client';
 import { ROLE_LABELS, BATTING_LABELS, BOWLING_LABELS, FIELDING_LABELS, displayLabel } from '@/lib/format-labels';
-import { Colors, Typography, Spacing, Layout, Shadows } from '@/lib/design-system';
+
+const DARK = {
+  bg: '#0F1419',
+  card: '#1A2028',
+  cardBorder: '#2A3038',
+  text: '#FFFFFF',
+  secondaryText: '#8E8E93',
+  green: '#00D084',
+  red: '#FF453A',
+  orange: '#FF9F0A',
+};
+
+
 
 export default function PlayerProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -58,8 +70,8 @@ export default function PlayerProfileScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.container}>
-        <View style={styles.centered}>
-          <ActivityIndicator size="large" color={Colors.tint} />
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={DARK.green} />
         </View>
       </SafeAreaView>
     );
@@ -69,15 +81,19 @@ export default function PlayerProfileScreen() {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} hitSlop={8}>
-            <ChevronLeft color={Colors.tint} size={22} />
-            <Text style={styles.backText}>Back</Text>
+          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+            <ArrowLeft color={DARK.text} size={22} />
           </TouchableOpacity>
+          <Text style={styles.headerTitle}>Player Profile</Text>
+          <View style={{ width: 36 }} />
         </View>
-        <View style={styles.centered}>
-          <Text style={styles.emptyText}>Player not found</Text>
-          <TouchableOpacity style={styles.goBackBtn} onPress={() => router.back()}>
-            <Text style={styles.goBackText}>Go Back</Text>
+        <View style={styles.loadingContainer}>
+          <Text style={{ fontSize: 15, color: DARK.secondaryText }}>Player not found</Text>
+          <TouchableOpacity
+            style={{ backgroundColor: DARK.green, borderRadius: 12, paddingHorizontal: 24, paddingVertical: 12, marginTop: 16 }}
+            onPress={() => router.back()}
+          >
+            <Text style={{ color: '#000', fontSize: 15, fontWeight: '700' }}>Go Back</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -87,52 +103,53 @@ export default function PlayerProfileScreen() {
   const isMe = user?.id === profile.id;
   const alreadyFriend = isFriend(profile.id);
   const reliabilityScore = profile.reliability_score ?? 100;
-  const reliabilityColor = reliabilityScore >= 80 ? Colors.tint : reliabilityScore >= 50 ? Colors.orange : Colors.red;
+  const reliabilityColor = reliabilityScore >= 80 ? DARK.green : reliabilityScore >= 50 ? DARK.orange : DARK.red;
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      {/* Header — iOS 26 back chevron */}
+      {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} hitSlop={8}>
-          <ChevronLeft color={Colors.tint} size={22} />
-          <Text style={styles.backText}>Back</Text>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+          <ArrowLeft color={DARK.text} size={22} />
         </TouchableOpacity>
+        <Text style={styles.headerTitle}>Player Profile</Text>
+        <View style={{ width: 36 }} />
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false}>
-        {/* Profile hero */}
-        <View style={styles.heroSection}>
+        {/* Avatar + Name */}
+        <View style={styles.profileSection}>
           <View style={styles.avatar}>
             <Text style={styles.avatarText}>{(profile.name || '?').charAt(0).toUpperCase()}</Text>
           </View>
           <Text style={styles.name}>{profile.name || 'Player'}</Text>
           {profile.primary_role && (
-            <Text style={styles.roleTag}>{ROLE_LABELS[profile.primary_role] || profile.primary_role}</Text>
+            <Text style={styles.role}>{ROLE_LABELS[profile.primary_role] || profile.primary_role}</Text>
           )}
 
-          {/* Friend action */}
+          {/* Add Friend Button */}
           {!isMe && !alreadyFriend && (
             <TouchableOpacity style={styles.addFriendBtn} onPress={handleAddFriend}>
-              <UserPlus color="#000" size={16} />
+              <UserPlus color="#000" size={18} />
               <Text style={styles.addFriendText}>Add Friend</Text>
             </TouchableOpacity>
           )}
           {!isMe && alreadyFriend && (
             <View style={styles.friendBadge}>
-              <UserCheck color={Colors.tint} size={15} />
+              <UserCheck color={DARK.green} size={16} />
               <Text style={styles.friendBadgeText}>Friends</Text>
             </View>
           )}
         </View>
 
-        {/* Stats row */}
+        {/* Stats */}
         <View style={styles.statsRow}>
           <View style={styles.statCard}>
             <Text style={styles.statValue}>{profile.games_played || 0}</Text>
             <Text style={styles.statLabel}>Matches</Text>
           </View>
           <View style={styles.statCard}>
-            <View style={styles.reliabilityInline}>
+            <View style={styles.reliabilityRow}>
               <Shield color={reliabilityColor} size={14} />
               <Text style={[styles.statValue, { color: reliabilityColor }]}>{reliabilityScore}%</Text>
             </View>
@@ -140,44 +157,37 @@ export default function PlayerProfileScreen() {
           </View>
         </View>
 
-        {/* Cricket Profile — grouped card */}
-        <Text style={styles.sectionLabel}>CRICKET PROFILE</Text>
-        <View style={styles.glassCard}>
-          {profile.primary_role && (
-            <View style={styles.profileRow}>
-              <Text style={styles.profileRowLabel}>Role</Text>
-              <Text style={styles.profileRowValue}>{ROLE_LABELS[profile.primary_role] || profile.primary_role}</Text>
-            </View>
-          )}
-          {profile.batting_position && (
-            <>
-              <View style={styles.profileSeparator} />
-              <View style={styles.profileRow}>
-                <Text style={styles.profileRowLabel}>Batting</Text>
-                <Text style={styles.profileRowValue}>{displayLabel(profile.batting_position, BATTING_LABELS)}</Text>
+        {/* Cricket Profile */}
+        <View style={styles.cricketCard}>
+          <Text style={styles.sectionLabel}>CRICKET PROFILE</Text>
+          <View style={styles.cricketGrid}>
+            {profile.batting_position && (
+              <View style={styles.cricketItem}>
+                <Text style={styles.cricketItemLabel}>Batting</Text>
+                <Text style={styles.cricketItemValue}>{displayLabel(profile.batting_position, BATTING_LABELS)}</Text>
               </View>
-            </>
-          )}
-          {profile.bowling_type && (
-            <>
-              <View style={styles.profileSeparator} />
-              <View style={styles.profileRow}>
-                <Text style={styles.profileRowLabel}>Bowling</Text>
-                <Text style={styles.profileRowValue}>{displayLabel(profile.bowling_type, BOWLING_LABELS)}</Text>
+            )}
+            {profile.bowling_type && (
+              <View style={styles.cricketItem}>
+                <Text style={styles.cricketItemLabel}>Bowling</Text>
+                <Text style={styles.cricketItemValue}>{displayLabel(profile.bowling_type, BOWLING_LABELS)}</Text>
               </View>
-            </>
-          )}
-          {profile.fielding_position && (
-            <>
-              <View style={styles.profileSeparator} />
-              <View style={styles.profileRow}>
-                <Text style={styles.profileRowLabel}>Fielding</Text>
-                <Text style={styles.profileRowValue}>{displayLabel(profile.fielding_position, FIELDING_LABELS)}</Text>
+            )}
+            {profile.fielding_position && (
+              <View style={styles.cricketItem}>
+                <Text style={styles.cricketItemLabel}>Fielding</Text>
+                <Text style={styles.cricketItemValue}>{displayLabel(profile.fielding_position, FIELDING_LABELS)}</Text>
               </View>
-            </>
-          )}
+            )}
+            {profile.primary_role && (
+              <View style={styles.cricketItem}>
+                <Text style={styles.cricketItemLabel}>Role</Text>
+                <Text style={styles.cricketItemValue}>{ROLE_LABELS[profile.primary_role] || profile.primary_role}</Text>
+              </View>
+            )}
+          </View>
           {!profile.batting_position && !profile.bowling_type && !profile.primary_role && (
-            <Text style={styles.emptyText}>No cricket profile set up yet</Text>
+            <Text style={styles.noCricketData}>No cricket profile set up yet</Text>
           )}
         </View>
 
@@ -189,180 +199,61 @@ export default function PlayerProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.bg,
-  },
-  centered: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 12,
-  },
-
-  // Header
+  container: { flex: 1, backgroundColor: DARK.bg },
   header: {
-    paddingHorizontal: Layout.screenPadding,
-    paddingVertical: 12,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: 16, paddingVertical: 12,
+    borderBottomWidth: 1, borderBottomColor: DARK.cardBorder,
   },
   backBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
+    width: 36, height: 36, borderRadius: 18, backgroundColor: DARK.card,
+    justifyContent: 'center', alignItems: 'center',
   },
-  backText: {
-    ...Typography.body,
-    color: Colors.tint,
-  },
-
-  // Hero
-  heroSection: {
-    alignItems: 'center',
-    paddingVertical: Spacing.xxl,
-  },
+  headerTitle: { fontSize: 17, fontWeight: '700', color: DARK.text },
+  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  profileSection: { alignItems: 'center', paddingVertical: 28 },
   avatar: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: Colors.tint,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 12,
+    width: 80, height: 80, borderRadius: 40, backgroundColor: DARK.green,
+    justifyContent: 'center', alignItems: 'center', marginBottom: 12,
   },
-  avatarText: {
-    fontSize: 32,
-    fontWeight: '700',
-    color: '#000',
-  },
-  name: {
-    ...Typography.title2,
-    color: Colors.label,
-  },
-  roleTag: {
-    ...Typography.subheadline,
-    fontWeight: '600',
-    color: Colors.tint,
-    marginTop: 4,
-  },
+  avatarText: { fontSize: 32, fontWeight: '800', color: '#000' },
+  name: { fontSize: 22, fontWeight: '700', color: DARK.text },
+  role: { fontSize: 14, fontWeight: '600', color: DARK.green, marginTop: 4 },
   addFriendBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.tint,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: Layout.pillRadius,
-    gap: 6,
-    marginTop: 16,
+    flexDirection: 'row', alignItems: 'center', backgroundColor: DARK.green,
+    paddingHorizontal: 20, paddingVertical: 10, borderRadius: 20, gap: 6, marginTop: 16,
   },
-  addFriendText: {
-    ...Typography.subheadline,
-    fontWeight: '700',
-    color: '#000',
-  },
+  addFriendText: { fontSize: 14, fontWeight: '700', color: '#000' },
   friendBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 16,
-    backgroundColor: Colors.tintMuted,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: Layout.pillRadius,
+    flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 16,
+    backgroundColor: DARK.green + '20', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20,
   },
-  friendBadgeText: {
-    ...Typography.subheadline,
-    fontWeight: '600',
-    color: Colors.tint,
-  },
-
-  // Stats
-  statsRow: {
-    flexDirection: 'row',
-    paddingHorizontal: Layout.screenPadding,
-    gap: 10,
-  },
+  friendBadgeText: { fontSize: 14, fontWeight: '600', color: DARK.green },
+  statsRow: { flexDirection: 'row', paddingHorizontal: 16, gap: 10 },
   statCard: {
-    flex: 1,
-    backgroundColor: Colors.cardBg,
-    borderRadius: Layout.cardRadius,
-    padding: 14,
-    alignItems: 'center',
-    ...Shadows.card,
+    flex: 1, backgroundColor: DARK.card, borderRadius: 14, padding: 14,
+    alignItems: 'center', borderWidth: 1, borderColor: DARK.cardBorder,
   },
-  statValue: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: Colors.label,
+  statValue: { fontSize: 22, fontWeight: '800', color: DARK.text },
+  statLabel: { fontSize: 12, color: DARK.secondaryText, marginTop: 4, fontWeight: '600' },
+  reliabilityRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  cricketCard: {
+    backgroundColor: DARK.card, marginHorizontal: 16, marginTop: 12,
+    borderRadius: 16, padding: 16, borderWidth: 1, borderColor: DARK.cardBorder,
   },
-  statLabel: {
-    ...Typography.caption1,
-    color: Colors.secondaryLabel,
-    marginTop: 4,
-  },
-  reliabilityInline: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-
-  // Section label
   sectionLabel: {
-    ...Typography.footnote,
-    fontWeight: '600',
-    color: Colors.secondaryLabel,
-    textTransform: 'uppercase',
-    paddingHorizontal: Layout.screenPadding + 4,
-    paddingTop: Spacing.xxl,
-    paddingBottom: Spacing.sm,
+    fontSize: 12, fontWeight: '700', color: DARK.secondaryText,
+    letterSpacing: 0.8, marginBottom: 12,
   },
-
-  // Glass card
-  glassCard: {
-    backgroundColor: Colors.cardBg,
-    borderRadius: Layout.cardRadius,
-    marginHorizontal: Layout.screenPadding,
-    overflow: 'hidden',
-    ...Shadows.card,
+  cricketGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  cricketItem: {
+    backgroundColor: DARK.bg, borderRadius: 10, paddingHorizontal: 14,
+    paddingVertical: 10, minWidth: '45%', flex: 1,
   },
-
-  // Profile rows — iOS Settings style
-  profileRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: Layout.screenPadding,
-    minHeight: 44,
+  cricketItemLabel: {
+    fontSize: 11, fontWeight: '600', color: DARK.secondaryText,
+    textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4,
   },
-  profileSeparator: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: Colors.separator,
-    marginLeft: Layout.screenPadding,
-  },
-  profileRowLabel: {
-    ...Typography.body,
-    color: Colors.label,
-  },
-  profileRowValue: {
-    ...Typography.body,
-    color: Colors.secondaryLabel,
-  },
-
-  emptyText: {
-    ...Typography.body,
-    color: Colors.secondaryLabel,
-    textAlign: 'center',
-    paddingVertical: 16,
-  },
-  goBackBtn: {
-    backgroundColor: Colors.tint,
-    borderRadius: Layout.buttonRadius,
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-  },
-  goBackText: {
-    ...Typography.subheadline,
-    fontWeight: '700',
-    color: '#000',
-  },
+  cricketItemValue: { fontSize: 15, fontWeight: '700', color: DARK.text },
+  noCricketData: { fontSize: 14, color: DARK.secondaryText, textAlign: 'center', paddingVertical: 12 },
 });

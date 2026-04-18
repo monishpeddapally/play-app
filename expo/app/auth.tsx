@@ -15,11 +15,21 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { safeHaptics, Haptics } from '@/lib/haptics';
-import { X } from 'lucide-react-native';
+import { Smartphone, X } from 'lucide-react-native';
 
 import { useUser } from '@/providers/UserProvider';
 import { useCustomAlert } from '@/components/CustomAlert';
-import { Colors, Typography, Spacing, Layout, Shadows } from '@/lib/design-system';
+
+const DARK = {
+  bg: '#0F1419',
+  card: '#1A2028',
+  cardBorder: '#2A3038',
+  text: '#FFFFFF',
+  secondaryText: '#8E8E93',
+  green: '#00D084',
+  red: '#FF453A',
+  orange: '#FF9F0A',
+};
 
 export default function AuthScreen() {
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
@@ -89,24 +99,19 @@ export default function AuthScreen() {
     <SafeAreaView style={styles.container} edges={['top']}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={{ flex: 1 }}
+        style={styles.keyboardView}
       >
         <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
         <View style={{ flex: 1 }}>
-        {/* Header — iOS 26 minimal, text-button close */}
         <View style={styles.header}>
-          <View style={{ width: 44 }} />
-          <Text style={styles.headerTitle}>
-            {step === 'phone' ? 'Sign In' : 'Verify'}
-          </Text>
           <TouchableOpacity
+            style={styles.closeButton}
             onPress={() => {
               safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
               router.back();
             }}
-            hitSlop={8}
           >
-            <X color={Colors.secondaryLabel} size={22} />
+            <X color={DARK.text} size={24} />
           </TouchableOpacity>
         </View>
 
@@ -116,102 +121,113 @@ export default function AuthScreen() {
           showsVerticalScrollIndicator={false}
           bounces={false}
         >
-          {/* Title area */}
-          <View style={styles.titleArea}>
-            <Text style={styles.title}>
-              {step === 'phone' ? 'Welcome' : 'Verify Code'}
-            </Text>
-            <Text style={styles.subtitle}>
-              {step === 'phone'
-                ? 'Enter your phone number to get started'
-                : `Enter the 6-digit code sent to +1 ${phoneNumber}`}
-            </Text>
+          <View style={styles.iconContainer}>
+            <Smartphone color={DARK.green} size={48} />
           </View>
 
-          {/* Form — iOS 26 glass card */}
-          <View style={styles.glassCard}>
+          <Text style={styles.title}>
+            {step === 'phone' ? 'Welcome' : 'Verify Code'}
+          </Text>
+          <Text style={styles.subtitle}>
+            {step === 'phone'
+              ? 'Enter your phone number to sign in or sign up'
+              : `Enter the 6-digit code sent to +1 ${phoneNumber}`}
+          </Text>
+
+          <View style={styles.form}>
             {step === 'phone' ? (
               <>
-                <Text style={styles.inputLabel}>Phone Number</Text>
-                <View style={styles.phoneInputWrapper}>
-                  <Text style={styles.countryCode}>+1</Text>
-                  <View style={styles.phoneDivider} />
-                  <TextInput
-                    style={styles.phoneInput}
-                    value={phoneNumber}
-                    onChangeText={(text) => {
-                      const cleaned = text.replace(/\D/g, '');
-                      const formattedNumber = formatPhoneNumber(cleaned);
-                      if (formattedNumber.replace(/\D/g, '').length <= 10) {
-                        setPhoneNumber(formattedNumber);
-                      }
-                    }}
-                    placeholder="(555) 123-4567"
-                    placeholderTextColor={Colors.tertiaryLabel}
-                    keyboardType="phone-pad"
-                    autoComplete="tel"
-                  />
+                <View style={styles.inputContainer}>
+                  <Text style={styles.inputLabel}>Phone Number</Text>
+                  <View style={styles.phoneInputWrapper}>
+                    <View style={styles.countryCodeContainer}>
+                      <Text style={styles.countryCodeText}>+1</Text>
+                    </View>
+                    <TextInput
+                      style={styles.phoneInput}
+                      value={phoneNumber}
+                      onChangeText={(text) => {
+                        const cleaned = text.replace(/\D/g, '');
+                        const formattedNumber = formatPhoneNumber(cleaned);
+                        if (formattedNumber.replace(/\D/g, '').length <= 10) {
+                          setPhoneNumber(formattedNumber);
+                        }
+                      }}
+                      placeholder="(555) 123-4567"
+                      placeholderTextColor={DARK.secondaryText}
+                      keyboardType="phone-pad"
+                      autoComplete="tel"
+                    />
+                  </View>
                 </View>
+
+                <TouchableOpacity
+                  style={[styles.authButton, isAuthenticating && styles.authButtonDisabled]}
+                  onPress={handleSendOtp}
+                  disabled={isAuthenticating}
+                >
+                  {isAuthenticating ? (
+                    <ActivityIndicator color="#000" />
+                  ) : (
+                    <Text style={styles.authButtonText}>Send Code</Text>
+                  )}
+                </TouchableOpacity>
               </>
             ) : (
               <>
-                <Text style={styles.inputLabel}>Verification Code</Text>
-                <TextInput
-                  style={styles.otpInput}
-                  value={otp}
-                  onChangeText={(text) => setOtp(text.replace(/\D/g, ''))}
-                  placeholder="000000"
-                  placeholderTextColor={Colors.tertiaryLabel}
-                  keyboardType="number-pad"
-                  maxLength={6}
-                  autoFocus
-                />
+                <View style={styles.inputContainer}>
+                  <Text style={styles.inputLabel}>Verification Code</Text>
+                  <TextInput
+                    style={[styles.input, styles.otpInput]}
+                    value={otp}
+                    onChangeText={(text) => setOtp(text.replace(/\D/g, ''))}
+                    placeholder="000000"
+                    placeholderTextColor={DARK.secondaryText}
+                    keyboardType="number-pad"
+                    maxLength={6}
+                    autoFocus
+                  />
+                </View>
+
+                <TouchableOpacity
+                  style={[styles.authButton, isAuthenticating && styles.authButtonDisabled]}
+                  onPress={handleVerifyOtp}
+                  disabled={isAuthenticating}
+                >
+                  {isAuthenticating ? (
+                    <ActivityIndicator color="#000" />
+                  ) : (
+                    <Text style={styles.authButtonText}>Verify & Continue</Text>
+                  )}
+                </TouchableOpacity>
+
+                <View style={styles.switchContainer}>
+                  <TouchableOpacity
+                    onPress={() => {
+                      safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
+                      setStep('phone');
+                      setOtp('');
+                    }}
+                  >
+                    <Text style={styles.switchLink}>Change phone number</Text>
+                  </TouchableOpacity>
+                </View>
+
+                <View style={styles.switchContainer}>
+                  <Text style={styles.switchText}>Didn&apos;t receive code?</Text>
+                  <TouchableOpacity
+                    onPress={() => {
+                      safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
+                      handleSendOtp();
+                    }}
+                    disabled={isAuthenticating}
+                  >
+                    <Text style={styles.switchLink}>Resend</Text>
+                  </TouchableOpacity>
+                </View>
               </>
             )}
           </View>
-
-          {/* CTA */}
-          <TouchableOpacity
-            style={[styles.ctaButton, isAuthenticating && styles.ctaDisabled]}
-            onPress={step === 'phone' ? handleSendOtp : handleVerifyOtp}
-            disabled={isAuthenticating}
-          >
-            {isAuthenticating ? (
-              <ActivityIndicator color="#000" />
-            ) : (
-              <Text style={styles.ctaText}>
-                {step === 'phone' ? 'Send Code' : 'Verify & Continue'}
-              </Text>
-            )}
-          </TouchableOpacity>
-
-          {/* Secondary actions for OTP step */}
-          {step === 'otp' && (
-            <View style={styles.secondaryActions}>
-              <TouchableOpacity
-                onPress={() => {
-                  safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
-                  setStep('phone');
-                  setOtp('');
-                }}
-              >
-                <Text style={styles.linkText}>Change phone number</Text>
-              </TouchableOpacity>
-
-              <View style={styles.resendRow}>
-                <Text style={styles.secondaryText}>Didn&apos;t receive code?</Text>
-                <TouchableOpacity
-                  onPress={() => {
-                    safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
-                    handleSendOtp();
-                  }}
-                  disabled={isAuthenticating}
-                >
-                  <Text style={styles.linkText}> Resend</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          )}
         </ScrollView>
         </View>
         </TouchableWithoutFeedback>
@@ -224,133 +240,138 @@ export default function AuthScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.bg,
+    backgroundColor: DARK.bg,
   },
-
-  // Header
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Layout.screenPadding,
-    paddingVertical: 14,
-  },
-  headerTitle: {
-    ...Typography.headline,
-    color: Colors.label,
-  },
-
-  content: {
-    flexGrow: 1,
-    paddingHorizontal: Layout.screenPadding,
-    paddingTop: 40,
-    paddingBottom: 40,
-  },
-
-  // Title area
-  titleArea: {
-    marginBottom: 32,
-  },
-  title: {
-    ...Typography.largeTitle,
-    color: Colors.label,
-    marginBottom: Spacing.sm,
-  },
-  subtitle: {
-    ...Typography.body,
-    color: Colors.secondaryLabel,
-  },
-
-  // Glass card
-  glassCard: {
-    backgroundColor: Colors.cardBg,
-    borderRadius: Layout.cardRadius,
-    padding: Layout.screenPadding,
-    marginBottom: Spacing.xl,
-    ...Shadows.card,
-  },
-
-  inputLabel: {
-    ...Typography.footnote,
-    fontWeight: '600',
-    color: Colors.secondaryLabel,
-    textTransform: 'uppercase',
-    marginBottom: Spacing.sm,
-  },
-
-  phoneInputWrapper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.bg,
-    borderRadius: 8,
-    paddingLeft: 14,
-  },
-  countryCode: {
-    ...Typography.body,
-    fontWeight: '600',
-    color: Colors.label,
-    paddingRight: 12,
-  },
-  phoneDivider: {
-    width: StyleSheet.hairlineWidth,
-    height: 24,
-    backgroundColor: Colors.separator,
-    marginRight: 12,
-  },
-  phoneInput: {
+  keyboardView: {
     flex: 1,
-    paddingVertical: 14,
-    paddingRight: 14,
-    ...Typography.body,
-    color: Colors.label,
-    letterSpacing: 0,
   },
-
-  otpInput: {
-    backgroundColor: Colors.bg,
-    borderRadius: 8,
-    paddingVertical: 16,
-    paddingHorizontal: 14,
-    fontSize: 24,
-    fontWeight: '600',
-    color: Colors.label,
-    textAlign: 'center',
-    letterSpacing: 8,
+  header: {
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    alignItems: 'flex-end',
   },
-
-  // CTA
-  ctaButton: {
-    backgroundColor: Colors.tint,
-    borderRadius: Layout.largeButtonRadius,
-    height: 50,
+  closeButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: DARK.card,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  ctaDisabled: {
-    opacity: 0.5,
+  content: {
+    flexGrow: 1,
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 40,
   },
-  ctaText: {
-    ...Typography.headline,
-    color: '#000',
-  },
-
-  // Secondary actions
-  secondaryActions: {
+  iconContainer: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    backgroundColor: DARK.card,
+    justifyContent: 'center',
     alignItems: 'center',
-    gap: 16,
-    marginTop: Spacing.xxl,
+    alignSelf: 'center',
+    marginBottom: 24,
+    borderWidth: 1,
+    borderColor: DARK.cardBorder,
   },
-  linkText: {
-    ...Typography.subheadline,
+  title: {
+    fontSize: 32,
+    fontWeight: '700',
+    color: DARK.text,
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  subtitle: {
+    fontSize: 16,
+    color: DARK.secondaryText,
+    textAlign: 'center',
+    marginBottom: 40,
+  },
+  form: {
+    gap: 20,
+  },
+  inputContainer: {
+    gap: 8,
+  },
+  inputLabel: {
+    fontSize: 14,
     fontWeight: '600',
-    color: Colors.tint,
+    color: DARK.text,
   },
-  resendRow: {
+  input: {
+    backgroundColor: DARK.card,
+    borderRadius: 16,
+    padding: 16,
+    fontSize: 16,
+    color: DARK.text,
+    borderWidth: 1,
+    borderColor: DARK.cardBorder,
+  },
+  phoneInputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: DARK.card,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: DARK.cardBorder,
+    paddingLeft: 16,
   },
-  secondaryText: {
-    ...Typography.subheadline,
-    color: Colors.secondaryLabel,
+  countryCodeContainer: {
+    paddingRight: 12,
+    borderRightWidth: 1,
+    borderRightColor: DARK.cardBorder,
+    marginRight: 12,
+  },
+  countryCodeText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: DARK.text,
+  },
+  phoneInput: {
+    flex: 1,
+    paddingVertical: 16,
+    paddingRight: 16,
+    fontSize: 16,
+    color: DARK.text,
+    letterSpacing: 0,
+  },
+  otpInput: {
+    fontSize: 24,
+    fontWeight: '600',
+    textAlign: 'center',
+    letterSpacing: 8,
+  },
+  authButton: {
+    backgroundColor: DARK.green,
+    paddingVertical: 18,
+    borderRadius: 16,
+    alignItems: 'center',
+    marginTop: 12,
+  },
+  authButtonDisabled: {
+    opacity: 0.6,
+  },
+  authButtonText: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#000',
+  },
+  switchContainer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 16,
+  },
+  switchText: {
+    fontSize: 15,
+    color: DARK.secondaryText,
+  },
+  switchLink: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: DARK.green,
   },
 });

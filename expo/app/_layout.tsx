@@ -15,7 +15,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 
 // Set native root view background to match app theme — prevents white flash
 // during navigation transitions (industry best practice for dark-themed apps)
-SystemUI.setBackgroundColorAsync('#000000');
+SystemUI.setBackgroundColorAsync('#0F1419');
 
 // Custom dark navigation theme matching our design system
 const AppNavigationTheme = {
@@ -24,10 +24,10 @@ const AppNavigationTheme = {
   colors: {
     ...DarkTheme.colors,
     primary: '#00D084',
-    background: '#000000',
-    card: '#1C1C1E',
+    background: '#0F1419',
+    card: '#1A2028',
     text: '#FFFFFF',
-    border: 'rgba(84, 84, 88, 0.36)',
+    border: '#2A3038',
     notification: '#00D084',
   },
 };
@@ -50,10 +50,10 @@ function RootLayoutNav() {
     <Stack
       screenOptions={{
         headerBackTitle: "Back",
-        headerStyle: { backgroundColor: '#000000' },
+        headerStyle: { backgroundColor: '#0F1419' },
         headerTintColor: '#FFFFFF',
         headerTitleStyle: { color: '#FFFFFF' },
-        contentStyle: { backgroundColor: '#000000' },
+        contentStyle: { backgroundColor: '#0F1419' },
       }}
     >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -154,7 +154,7 @@ export default function RootLayout() {
 
   return (
     <ErrorBoundary>
-      <StatusBar barStyle="light-content" backgroundColor="#000000" />
+      <StatusBar barStyle="light-content" backgroundColor="#0F1419" />
       <ThemeProvider value={AppNavigationTheme}>
         <trpc.Provider client={trpcClient} queryClient={queryClient}>
           <QueryClientProvider client={queryClient}>
@@ -177,11 +177,11 @@ export default function RootLayout() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#000000',
+    backgroundColor: '#0F1419',
   },
   welcomeContainer: {
     flex: 1,
-    backgroundColor: '#000000',
+    backgroundColor: '#0F1419',
     alignItems: 'center',
     justifyContent: 'center',
   },

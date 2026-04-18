@@ -19,9 +19,9 @@ const SHEET_HEIGHT = 420;
 const DISMISS_THRESHOLD = 100;
 
 const DARK = {
-  bg: '#000000',
-  card: '#1C1C1E',
-  cardBorder: 'rgba(84, 84, 88, 0.36)',
+  bg: '#0F1419',
+  card: '#1A2028',
+  cardBorder: '#2A3038',
   text: '#FFFFFF',
   secondaryText: '#8E8E93',
   green: '#00D084',

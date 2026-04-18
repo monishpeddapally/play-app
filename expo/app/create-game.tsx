@@ -23,12 +23,20 @@ import {
 import { router } from 'expo-router';
 import { safeHaptics, Haptics } from '@/lib/haptics';
 import { toLocalDateString } from '@/lib/date-utils';
-import { BlurView } from 'expo-blur';
 
 import { useGames } from '@/providers/GamesProvider';
 import { useCustomAlert } from '@/components/CustomAlert';
 import { CricketFormat, BallType } from '@/types';
-import { Colors, Typography, Spacing, Layout, Shadows } from '@/lib/design-system';
+
+const DARK = {
+  bg: '#0F1419',
+  card: '#1A2028',
+  cardBorder: '#2A3038',
+  text: '#FFFFFF',
+  secondaryText: '#8E8E93',
+  green: '#00D084',
+  red: '#FF453A',
+};
 
 const CRICKET_FORMATS: {
   name: CricketFormat;
@@ -127,13 +135,14 @@ function WheelColumn({ items, selected, onSelect, width = 56 }: {
 }) {
   const scrollY = useRef(new Animated.Value(0)).current;
   const scrollRef = useRef<Animated.ScrollView>(null);
-  const centerOffset = Math.floor(VISIBLE_ITEMS / 2);
+  const centerOffset = Math.floor(VISIBLE_ITEMS / 2); // padding items above/below
 
   useEffect(() => {
     const idx = items.indexOf(selected);
     if (idx >= 0 && scrollRef.current) {
       setTimeout(() => {
         (scrollRef.current as any)?.scrollTo?.({ y: idx * WHEEL_ITEM_HEIGHT, animated: false });
+        // For Animated.ScrollView, need getNode() fallback
         (scrollRef.current as any)?.getNode?.()?.scrollTo?.({ y: idx * WHEEL_ITEM_HEIGHT, animated: false });
       }, 50);
     }
@@ -225,7 +234,7 @@ function WheelColumn({ items, selected, onSelect, width = 56 }: {
         })}
       </Animated.ScrollView>
 
-      {/* Selection indicator — subtle line separators */}
+      {/* Selection indicator — subtle line separators like Apple */}
       <View style={styles.wheelHighlight} pointerEvents="none" />
     </View>
   );
@@ -244,6 +253,7 @@ export default function CreateGameScreen() {
   const [venueAddress, setVenueAddress] = useState('');
   const [showVenueSuggestions, setShowVenueSuggestions] = useState(false);
 
+  // Filter venues based on typed text
   const venueSuggestions = venueName.trim().length >= 2
     ? PNW_VENUES.filter((v) =>
         v.name.toLowerCase().includes(venueName.toLowerCase()) ||
@@ -269,13 +279,14 @@ export default function CreateGameScreen() {
 
   const dateOptions = generateDateOptions();
 
+  // When format changes, update defaults
   const handleFormatChange = (f: CricketFormat) => {
     setFormat(f);
     const fmt = CRICKET_FORMATS.find(c => c.name === f);
     if (fmt) {
       if (fmt.overs) setCustomOvers(fmt.overs);
       setPlayersPerSide(fmt.players);
-      setOpenSlots(fmt.players * 2 - 1);
+      setOpenSlots(fmt.players * 2 - 1); // minus the host
       setBallType(fmt.ballDefault);
     }
     safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
@@ -302,9 +313,9 @@ export default function CreateGameScreen() {
         ball_type: ballType,
         date,
         start_time: startTime,
-        end_time: startTime,
+        end_time: startTime, // end time determined by format/overs
         max_players: totalPlayers,
-        spots_total: openSlots + 1,
+        spots_total: openSlots + 1, // +1 for host
         skill_level: skillLevel,
         description: description || null,
         equipment_provided: equipmentAvailable && selectedEquipment.length > 0 ? selectedEquipment : undefined,
@@ -318,6 +329,8 @@ export default function CreateGameScreen() {
         safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
       } catch (_) { /* ignore haptics failures */ }
 
+      // Navigate back immediately — the new game will appear in the matches list.
+      // Industry standard: don't block with a dialog after a successful create action.
       setIsCreating(false);
       router.back();
     } catch (error: any) {
@@ -330,119 +343,103 @@ export default function CreateGameScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        {/* Header — iOS 26 inline style, no background circle buttons */}
+        {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} hitSlop={8}>
-            <Text style={styles.headerCancel}>Cancel</Text>
+          <TouchableOpacity style={styles.closeButton} onPress={() => router.back()}>
+            <X color={DARK.text} size={22} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Host a Game</Text>
-          <View style={{ width: 56 }} />
+          <View style={{ width: 40 }} />
         </View>
 
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
-          {/* ── FORMAT ── */}
-          <Text style={styles.sectionLabel}>FORMAT</Text>
-          <View style={styles.glassCard}>
-            <View style={styles.formatGrid}>
-              {CRICKET_FORMATS.map((f) => {
-                const isActive = format === f.name;
-                return (
-                  <TouchableOpacity
-                    key={f.name}
-                    style={[styles.formatOption, isActive && styles.formatOptionActive]}
-                    onPress={() => handleFormatChange(f.name)}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={styles.formatEmoji}>{f.emoji}</Text>
-                    <Text style={[styles.formatName, isActive && styles.formatNameActive]}>{f.name}</Text>
-                    <Text style={[styles.formatSub, isActive && styles.formatSubActive]}>{f.subtitle}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+          {/* Format — 2 per row grid */}
+          <Text style={styles.sectionLabel}>Format</Text>
+          <View style={styles.formatGrid}>
+            {CRICKET_FORMATS.map((f) => {
+              const isActive = format === f.name;
+              return (
+                <TouchableOpacity
+                  key={f.name}
+                  style={[styles.formatCard, isActive && styles.formatCardActive]}
+                  onPress={() => handleFormatChange(f.name)}
+                  activeOpacity={0.7}
+                >
+                  <Text style={[styles.formatCardTitle, isActive && styles.formatCardTitleActive]}>
+                    {f.emoji}  {f.name}
+                  </Text>
+                  <Text style={[styles.formatCardSubtitle, isActive && styles.formatCardSubtitleActive]}>
+                    {f.subtitle}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </View>
 
-          {/* ── MATCH SETUP ── */}
-          <Text style={styles.sectionLabel}>MATCH SETUP</Text>
-          <View style={styles.glassCard}>
-            {/* Overs */}
+          {/* Overs & Players — side by side */}
+          <View style={styles.stepperPairRow}>
             {format !== 'Net Session' && (
-              <>
-                <View style={styles.inlineRow}>
-                  <Text style={styles.rowLabel}>Overs</Text>
-                  <View style={styles.stepperInline}>
-                    <TouchableOpacity style={styles.stepBtn} onPress={() => setCustomOvers(Math.max(1, customOvers - 1))}>
-                      <Minus color={Colors.tint} size={16} />
-                    </TouchableOpacity>
-                    <Text style={styles.stepValue}>{customOvers}</Text>
-                    <TouchableOpacity style={styles.stepBtn} onPress={() => setCustomOvers(Math.min(50, customOvers + 1))}>
-                      <Plus color={Colors.tint} size={16} />
-                    </TouchableOpacity>
-                  </View>
+              <View style={styles.stepperPairItem}>
+                <Text style={styles.sectionLabel}>Overs</Text>
+                <View style={styles.stepperRow}>
+                  <TouchableOpacity style={styles.stepBtn} onPress={() => setCustomOvers(Math.max(1, customOvers - 1))}>
+                    <Minus color={DARK.text} size={16} />
+                  </TouchableOpacity>
+                  <Text style={styles.stepValue}>{customOvers}</Text>
+                  <TouchableOpacity style={styles.stepBtn} onPress={() => setCustomOvers(Math.min(50, customOvers + 1))}>
+                    <Plus color={DARK.text} size={16} />
+                  </TouchableOpacity>
                 </View>
-                <View style={styles.inlineSeparator} />
-              </>
+              </View>
             )}
-
-            {/* Players Per Side */}
-            <View style={styles.inlineRow}>
-              <Text style={styles.rowLabel}>Players Per Side</Text>
-              <View style={styles.stepperInline}>
+            <View style={[styles.stepperPairItem, format === 'Net Session' && { flex: 1 }]}>
+              <Text style={styles.sectionLabel}>Players Per Side</Text>
+              <View style={styles.stepperRow}>
                 <TouchableOpacity style={styles.stepBtn} onPress={() => setPlayersPerSide(Math.max(2, playersPerSide - 1))}>
-                  <Minus color={Colors.tint} size={16} />
+                  <Minus color={DARK.text} size={16} />
                 </TouchableOpacity>
                 <Text style={styles.stepValue}>{playersPerSide}</Text>
                 <TouchableOpacity style={styles.stepBtn} onPress={() => setPlayersPerSide(Math.min(15, playersPerSide + 1))}>
-                  <Plus color={Colors.tint} size={16} />
+                  <Plus color={DARK.text} size={16} />
                 </TouchableOpacity>
-              </View>
-            </View>
-            <View style={styles.inlineSeparator} />
-
-            {/* Open Slots */}
-            <View style={styles.inlineRow}>
-              <View>
-                <Text style={styles.rowLabel}>Open Slots</Text>
-                <Text style={styles.rowHint}>of {playersPerSide * 2} total</Text>
-              </View>
-              <View style={styles.stepperInline}>
-                <TouchableOpacity style={styles.stepBtn} onPress={() => setOpenSlots(Math.max(1, openSlots - 1))}>
-                  <Minus color={Colors.tint} size={16} />
-                </TouchableOpacity>
-                <Text style={styles.stepValue}>{openSlots}</Text>
-                <TouchableOpacity style={styles.stepBtn} onPress={() => setOpenSlots(Math.min(playersPerSide * 2 - 1, openSlots + 1))}>
-                  <Plus color={Colors.tint} size={16} />
-                </TouchableOpacity>
-              </View>
-            </View>
-            <View style={styles.inlineSeparator} />
-
-            {/* Ball Type */}
-            <View style={styles.inlineRow}>
-              <Text style={styles.rowLabel}>Ball Type</Text>
-              <View style={styles.segmentRow}>
-                {BALL_TYPE_OPTIONS.map((b) => (
-                  <TouchableOpacity
-                    key={b.name}
-                    style={[styles.segmentBtn, ballType === b.name && styles.segmentBtnActive]}
-                    onPress={() => { setBallType(b.name); safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light); }}
-                  >
-                    <Text style={[styles.segmentText, ballType === b.name && styles.segmentTextActive]}>
-                      {b.emoji} {b.name}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
               </View>
             </View>
           </View>
 
-          {/* ── VENUE ── */}
-          <Text style={styles.sectionLabel}>VENUE</Text>
-          <View style={[styles.glassCard, { zIndex: 10 }]}>
+          {/* Open Slots */}
+          <Text style={styles.sectionLabel}>Open Slots Available</Text>
+          <View style={styles.stepperRow}>
+            <TouchableOpacity style={styles.stepBtn} onPress={() => setOpenSlots(Math.max(1, openSlots - 1))}>
+              <Minus color={DARK.text} size={16} />
+            </TouchableOpacity>
+            <Text style={styles.stepValue}>{openSlots}</Text>
+            <TouchableOpacity style={styles.stepBtn} onPress={() => setOpenSlots(Math.min(playersPerSide * 2 - 1, openSlots + 1))}>
+              <Plus color={DARK.text} size={16} />
+            </TouchableOpacity>
+            <Text style={styles.stepHint}>of {playersPerSide * 2} total</Text>
+          </View>
+
+          {/* Ball Type */}
+          <Text style={styles.sectionLabel}>Ball Type</Text>
+          <View style={styles.chipRow}>
+            {BALL_TYPE_OPTIONS.map((b) => (
+              <TouchableOpacity
+                key={b.name}
+                style={[styles.chip, ballType === b.name && styles.chipActive]}
+                onPress={() => { setBallType(b.name); safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light); }}
+              >
+                <Text style={[styles.chipText, ballType === b.name && styles.chipTextActive]}>{b.emoji} {b.name}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          {/* Venue */}
+          <Text style={styles.sectionLabel}>Venue</Text>
+          <View style={{ zIndex: 10 }}>
             <TextInput
-              style={styles.glassInput}
+              style={styles.input}
               placeholder="Search or type a venue..."
-              placeholderTextColor={Colors.tertiaryLabel}
+              placeholderTextColor={DARK.secondaryText}
               value={venueName}
               onChangeText={(text) => {
                 setVenueName(text);
@@ -452,7 +449,7 @@ export default function CreateGameScreen() {
             />
             {showVenueSuggestions && venueSuggestions.length > 0 && (
               <View style={styles.suggestionsContainer}>
-                {venueSuggestions.map((v, i) => (
+                {venueSuggestions.map((v) => (
                   <TouchableOpacity
                     key={v.name}
                     style={styles.suggestionRow}
@@ -464,7 +461,7 @@ export default function CreateGameScreen() {
                       safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
                     }}
                   >
-                    <MapPin color={Colors.tint} size={15} />
+                    <MapPin color={DARK.green} size={16} />
                     <View style={styles.suggestionText}>
                       <Text style={styles.suggestionName}>{v.name}</Text>
                       <Text style={styles.suggestionAddress} numberOfLines={1}>{v.city} · {v.address}</Text>
@@ -473,137 +470,113 @@ export default function CreateGameScreen() {
                 ))}
               </View>
             )}
-            <View style={{ height: 8 }} />
-            <TextInput
-              style={styles.glassInput}
-              placeholder="Address (optional)"
-              placeholderTextColor={Colors.tertiaryLabel}
-              value={venueAddress}
-              onChangeText={setVenueAddress}
+          </View>
+          <TextInput
+            style={[styles.input, { marginTop: 8 }]}
+            placeholder="Address (optional)"
+            placeholderTextColor={DARK.secondaryText}
+            value={venueAddress}
+            onChangeText={setVenueAddress}
+          />
+
+          {/* Date */}
+          <Text style={styles.sectionLabel}>Date</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+            {dateOptions.map((d) => (
+              <TouchableOpacity
+                key={d.value}
+                style={[styles.dateCard, date === d.value && styles.dateCardActive]}
+                onPress={() => { setDate(d.value); safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light); }}
+              >
+                <Text style={[styles.dateDayName, date === d.value && styles.dateTextActive]}>{d.dayName}</Text>
+                <Text style={[styles.dateDayNum, date === d.value && styles.dateTextActive]}>{d.dayNum}</Text>
+                <Text style={[styles.dateMonth, date === d.value && styles.dateTextActive]}>{d.month}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+
+          {/* Time — scroll wheel picker */}
+          <Text style={styles.sectionLabel}>Start Time</Text>
+          <View style={styles.wheelContainer}>
+            <WheelColumn
+              items={HOURS}
+              selected={startHour}
+              onSelect={(v) => { setStartHour(v); safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light); }}
+            />
+            <Text style={styles.wheelColon}>:</Text>
+            <WheelColumn
+              items={MINUTES}
+              selected={startMinute}
+              onSelect={(v) => { setStartMinute(v); safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light); }}
+            />
+            <WheelColumn
+              items={MERIDIEMS}
+              selected={startMeridiem}
+              onSelect={(v) => { setStartMeridiem(v); safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light); }}
             />
           </View>
 
-          {/* ── DATE ── */}
-          <Text style={styles.sectionLabel}>DATE</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dateRow}>
-            {dateOptions.map((d) => {
-              const isActive = date === d.value;
-              return (
-                <TouchableOpacity
-                  key={d.value}
-                  style={[styles.dateCard, isActive && styles.dateCardActive]}
-                  onPress={() => { setDate(d.value); safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light); }}
-                >
-                  <Text style={[styles.dateDayName, isActive && styles.dateTextActive]}>{d.dayName}</Text>
-                  <Text style={[styles.dateDayNum, isActive && styles.dateTextActive]}>{d.dayNum}</Text>
-                  <Text style={[styles.dateMonth, isActive && styles.dateTextActive]}>{d.month}</Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-
-          {/* ── TIME ── */}
-          <Text style={styles.sectionLabel}>START TIME</Text>
-          <View style={styles.glassCard}>
-            <View style={styles.wheelContainer}>
-              <WheelColumn
-                items={HOURS}
-                selected={startHour}
-                onSelect={(v) => { setStartHour(v); safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light); }}
-              />
-              <Text style={styles.wheelColon}>:</Text>
-              <WheelColumn
-                items={MINUTES}
-                selected={startMinute}
-                onSelect={(v) => { setStartMinute(v); safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light); }}
-              />
-              <WheelColumn
-                items={MERIDIEMS}
-                selected={startMeridiem}
-                onSelect={(v) => { setStartMeridiem(v); safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light); }}
-              />
-            </View>
+          {/* Skill Level */}
+          <Text style={styles.sectionLabel}>Skill Level</Text>
+          <View style={styles.chipRow}>
+            {SKILL_LEVELS.map((level) => (
+              <TouchableOpacity
+                key={level}
+                style={[styles.chip, skillLevel === level && { backgroundColor: SKILL_COLORS[level] + '20', borderColor: SKILL_COLORS[level] }]}
+                onPress={() => { setSkillLevel(level); safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light); }}
+              >
+                <Text style={[styles.chipText, skillLevel === level && { color: SKILL_COLORS[level] }]}>
+                  {level.charAt(0).toUpperCase() + level.slice(1)}
+                </Text>
+              </TouchableOpacity>
+            ))}
           </View>
 
-          {/* ── SKILL LEVEL ── */}
-          <Text style={styles.sectionLabel}>SKILL LEVEL</Text>
-          <View style={styles.glassCard}>
-            <View style={styles.segmentRow}>
-              {SKILL_LEVELS.map((level) => {
-                const isActive = skillLevel === level;
-                const color = SKILL_COLORS[level];
+          {/* Equipment Toggle + Selection */}
+          <Text style={styles.sectionLabel}>Equipment</Text>
+          <View style={styles.toggleRow}>
+            <Text style={styles.toggleLabel}>Equipment available to share</Text>
+            <Switch
+              value={equipmentAvailable}
+              onValueChange={(val) => {
+                setEquipmentAvailable(val);
+                if (!val) setSelectedEquipment([]);
+              }}
+              trackColor={{ false: '#48484A', true: DARK.green + '60' }}
+              thumbColor={equipmentAvailable ? DARK.green : '#FFFFFF'}
+              ios_backgroundColor="#48484A"
+            />
+          </View>
+          {equipmentAvailable && (
+            <View style={styles.equipmentGrid}>
+              {EQUIPMENT_OPTIONS.map((eq) => {
+                const isSelected = selectedEquipment.includes(eq.name);
                 return (
                   <TouchableOpacity
-                    key={level}
-                    style={[
-                      styles.segmentBtn,
-                      isActive && { backgroundColor: color + '20', borderColor: color },
-                    ]}
-                    onPress={() => { setSkillLevel(level); safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light); }}
+                    key={eq.name}
+                    style={[styles.equipmentChip, isSelected && styles.equipmentChipActive]}
+                    onPress={() => toggleEquipment(eq.name)}
+                    activeOpacity={0.7}
                   >
-                    <Text style={[styles.segmentText, isActive && { color }]}>
-                      {level.charAt(0).toUpperCase() + level.slice(1)}
-                    </Text>
+                    <Text style={styles.equipmentEmoji}>{eq.emoji}</Text>
+                    <Text style={[styles.equipmentText, isSelected && styles.equipmentTextActive]}>{eq.name}</Text>
                   </TouchableOpacity>
                 );
               })}
             </View>
-          </View>
+          )}
 
-          {/* ── EQUIPMENT ── */}
-          <Text style={styles.sectionLabel}>EQUIPMENT</Text>
-          <View style={styles.glassCard}>
-            <View style={styles.inlineRow}>
-              <Text style={styles.rowLabel}>Equipment to share</Text>
-              <Switch
-                value={equipmentAvailable}
-                onValueChange={(val) => {
-                  setEquipmentAvailable(val);
-                  if (!val) setSelectedEquipment([]);
-                }}
-                trackColor={{ false: Colors.tertiaryLabel, true: Colors.tint + '60' }}
-                thumbColor={equipmentAvailable ? Colors.tint : '#FFFFFF'}
-                ios_backgroundColor={Colors.tertiaryLabel}
-              />
-            </View>
-            {equipmentAvailable && (
-              <>
-                <View style={styles.inlineSeparator} />
-                <View style={styles.equipmentGrid}>
-                  {EQUIPMENT_OPTIONS.map((eq) => {
-                    const isSelected = selectedEquipment.includes(eq.name);
-                    return (
-                      <TouchableOpacity
-                        key={eq.name}
-                        style={[styles.equipmentChip, isSelected && styles.equipmentChipActive]}
-                        onPress={() => toggleEquipment(eq.name)}
-                        activeOpacity={0.7}
-                      >
-                        <Text style={styles.equipmentEmoji}>{eq.emoji}</Text>
-                        <Text style={[styles.equipmentText, isSelected && styles.equipmentTextActive]}>{eq.name}</Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </>
-            )}
-          </View>
-
-          {/* ── NOTES ── */}
-          <Text style={styles.sectionLabel}>
-            NOTES <Text style={styles.optionalTag}>optional</Text>
-          </Text>
-          <View style={styles.glassCard}>
-            <TextInput
-              style={[styles.glassInput, { minHeight: 72, textAlignVertical: 'top' }]}
-              placeholder="Anything players should know..."
-              placeholderTextColor={Colors.tertiaryLabel}
-              multiline
-              numberOfLines={3}
-              value={description}
-              onChangeText={setDescription}
-            />
-          </View>
+          {/* Notes */}
+          <Text style={styles.sectionLabel}>Notes <Text style={styles.optionalTag}>optional</Text></Text>
+          <TextInput
+            style={[styles.input, styles.textArea]}
+            placeholder="Anything players should know..."
+            placeholderTextColor={DARK.secondaryText}
+            multiline
+            numberOfLines={3}
+            value={description}
+            onChangeText={setDescription}
+          />
 
           <View style={{ height: 100 }} />
         </ScrollView>
@@ -616,7 +589,7 @@ export default function CreateGameScreen() {
             disabled={isCreating || createGame.isPending}
           >
             {(isCreating || createGame.isPending) ? (
-              <ActivityIndicator color="#000" />
+              <ActivityIndicator color="#FFFFFF" />
             ) : (
               <Text style={styles.ctaText}>Create Game</Text>
             )}
@@ -630,244 +603,101 @@ export default function CreateGameScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.bg,
-  },
-
-  // Header — iOS 26 inline text buttons, centered title
+  container: { flex: 1, backgroundColor: DARK.bg },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Layout.screenPadding,
-    paddingVertical: 14,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: 20, paddingVertical: 14,
   },
-  headerCancel: {
-    ...Typography.body,
-    color: Colors.tint,
+  closeButton: {
+    width: 40, height: 40, borderRadius: 20, backgroundColor: DARK.card,
+    justifyContent: 'center', alignItems: 'center',
   },
-  headerTitle: {
-    ...Typography.headline,
-    color: Colors.label,
-  },
-
-  form: {
-    paddingHorizontal: Layout.screenPadding,
-  },
-
-  // Section labels — uppercase footnote
+  headerTitle: { fontSize: 18, fontWeight: '700', color: DARK.text },
+  form: { paddingHorizontal: 20 },
   sectionLabel: {
-    ...Typography.footnote,
-    fontWeight: '600',
-    color: Colors.secondaryLabel,
-    textTransform: 'uppercase',
-    marginTop: Spacing.xxl,
-    marginBottom: Spacing.sm,
-    marginLeft: Spacing.xs,
+    fontSize: 13, fontWeight: '700', color: DARK.secondaryText,
+    textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 22, marginBottom: 10,
   },
   optionalTag: {
-    ...Typography.caption2,
-    fontWeight: '400',
-    color: Colors.tertiaryLabel,
-    textTransform: 'lowercase',
+    fontSize: 11, fontWeight: '500', color: DARK.cardBorder,
+    textTransform: 'lowercase', letterSpacing: 0,
   },
-
-  // Glass card — the iOS 26 frosted container
-  glassCard: {
-    backgroundColor: Colors.cardBg,
-    borderRadius: Layout.cardRadius,
-    padding: Layout.screenPadding,
-    ...Shadows.card,
-  },
-
-  // Format grid — 2-col inside glass
   formatGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
+    flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between',
+    rowGap: 10,
   },
-  formatOption: {
-    width: '48%' as any,
-    backgroundColor: Colors.bg,
-    borderRadius: 8,
-    paddingVertical: 12,
-    paddingHorizontal: 12,
-    alignItems: 'center',
+  formatCard: {
+    width: '48%',
+    backgroundColor: DARK.card, borderRadius: 14,
+    paddingVertical: 14, paddingHorizontal: 14,
+    borderWidth: 1.5, borderColor: DARK.cardBorder,
   },
-  formatOptionActive: {
-    backgroundColor: Colors.tintMuted,
+  formatCardActive: {
+    borderColor: DARK.green, backgroundColor: DARK.green + '12',
   },
-  formatEmoji: {
-    fontSize: 22,
-    marginBottom: 4,
+  formatCardTitle: {
+    fontSize: 15, fontWeight: '700', color: DARK.text, marginBottom: 3,
   },
-  formatName: {
-    ...Typography.subheadline,
-    fontWeight: '600',
-    color: Colors.label,
+  formatCardTitleActive: { color: DARK.green },
+  formatCardSubtitle: {
+    fontSize: 12, fontWeight: '500', color: DARK.secondaryText,
   },
-  formatNameActive: {
-    color: Colors.tint,
+  formatCardSubtitleActive: { color: DARK.green + 'AA' },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10,
+    backgroundColor: DARK.card, borderWidth: 1, borderColor: DARK.cardBorder,
   },
-  formatSub: {
-    ...Typography.caption1,
-    color: Colors.secondaryLabel,
-    marginTop: 2,
+  chipActive: { backgroundColor: DARK.green + '20', borderColor: DARK.green },
+  chipText: { fontSize: 13, fontWeight: '600', color: DARK.secondaryText },
+  chipTextActive: { color: DARK.green },
+  stepperPairRow: {
+    flexDirection: 'row', gap: 12, marginTop: 0,
   },
-  formatSubActive: {
-    color: Colors.tint,
+  stepperPairItem: {
+    flex: 1,
   },
-
-  // Inline row inside glass card (like iOS Settings rows)
-  inlineRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 44,
-  },
-  inlineSeparator: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: Colors.separator,
-    marginVertical: 6,
-  },
-  rowLabel: {
-    ...Typography.body,
-    color: Colors.label,
-  },
-  rowHint: {
-    ...Typography.caption1,
-    color: Colors.secondaryLabel,
-    marginTop: 2,
-  },
-
-  // Stepper — compact inline
-  stepperInline: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
+  stepperRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12,
+    backgroundColor: DARK.card, borderRadius: 14, padding: 12, borderWidth: 1, borderColor: DARK.cardBorder,
   },
   stepBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: Colors.glassBg,
-    justifyContent: 'center',
-    alignItems: 'center',
+    width: 40, height: 40, borderRadius: 20, backgroundColor: DARK.bg,
+    justifyContent: 'center', alignItems: 'center',
   },
-  stepValue: {
-    ...Typography.title3,
-    fontWeight: '700',
-    color: Colors.label,
-    minWidth: 28,
-    textAlign: 'center',
-  },
-
-  // Segmented buttons
-  segmentRow: {
-    flexDirection: 'row',
-    gap: 8,
-    flexWrap: 'wrap',
-  },
-  segmentBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 8,
-    backgroundColor: Colors.bg,
-  },
-  segmentBtnActive: {
-    backgroundColor: Colors.tintMuted,
-  },
-  segmentText: {
-    ...Typography.footnote,
-    fontWeight: '600',
-    color: Colors.secondaryLabel,
-  },
-  segmentTextActive: {
-    color: Colors.tint,
-  },
-
-  // Glass input
-  glassInput: {
-    backgroundColor: Colors.bg,
-    borderRadius: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    ...Typography.body,
-    color: Colors.label,
+  stepValue: { fontSize: 22, fontWeight: '700', color: DARK.text, minWidth: 36, textAlign: 'center' },
+  stepHint: { fontSize: 13, color: DARK.secondaryText, marginLeft: 8 },
+  input: {
+    backgroundColor: DARK.card, borderRadius: 14, padding: 14,
+    fontSize: 15, fontWeight: '500', color: DARK.text, borderWidth: 1, borderColor: DARK.cardBorder,
     letterSpacing: 0,
   },
-
-  // Suggestions
+  textArea: { minHeight: 72, textAlignVertical: 'top' },
   suggestionsContainer: {
-    backgroundColor: Colors.elevatedBg,
-    borderRadius: 8,
-    marginTop: 6,
-    overflow: 'hidden',
+    backgroundColor: DARK.card, borderRadius: 12, marginTop: 6,
+    borderWidth: 1, borderColor: DARK.cardBorder, overflow: 'hidden',
   },
   suggestionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 11,
-    paddingHorizontal: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: Colors.separator,
+    flexDirection: 'row', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 14,
+    borderBottomWidth: 1, borderBottomColor: DARK.cardBorder,
   },
   suggestionText: { marginLeft: 10, flex: 1 },
-  suggestionName: {
-    ...Typography.subheadline,
-    fontWeight: '600',
-    color: Colors.label,
-  },
-  suggestionAddress: {
-    ...Typography.caption1,
-    color: Colors.secondaryLabel,
-    marginTop: 2,
-  },
-
-  // Date picker — horizontal pills
-  dateRow: {
-    gap: 8,
-    paddingBottom: 4,
-  },
+  suggestionName: { fontSize: 15, fontWeight: '600', color: DARK.text },
+  suggestionAddress: { fontSize: 12, color: DARK.secondaryText, marginTop: 2 },
   dateCard: {
-    alignItems: 'center',
-    backgroundColor: Colors.cardBg,
-    borderRadius: Layout.cardRadius,
-    paddingVertical: 10,
-    width: 60,
-    ...Shadows.card,
+    alignItems: 'center', backgroundColor: DARK.card, borderRadius: 14,
+    paddingVertical: 10, width: 62,
+    borderWidth: 1.5, borderColor: 'transparent',
   },
-  dateCardActive: {
-    backgroundColor: Colors.tintMuted,
-  },
-  dateDayName: {
-    ...Typography.caption2,
-    fontWeight: '600',
-    color: Colors.secondaryLabel,
-    marginBottom: 2,
-  },
-  dateDayNum: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: Colors.label,
-  },
-  dateMonth: {
-    ...Typography.caption2,
-    fontWeight: '500',
-    color: Colors.secondaryLabel,
-    marginTop: 1,
-  },
-  dateTextActive: {
-    color: Colors.tint,
-  },
-
-  // Wheel picker
+  dateCardActive: { borderColor: DARK.green, backgroundColor: DARK.green + '15' },
+  dateDayName: { fontSize: 11, fontWeight: '600', color: DARK.secondaryText, marginBottom: 2 },
+  dateDayNum: { fontSize: 20, fontWeight: '700', color: DARK.text },
+  dateMonth: { fontSize: 11, fontWeight: '500', color: DARK.secondaryText, marginTop: 1 },
+  dateTextActive: { color: DARK.green },
   wheelContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    height: WHEEL_HEIGHT,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    backgroundColor: DARK.card, borderRadius: 16, borderWidth: 1, borderColor: DARK.cardBorder,
+    paddingHorizontal: 10, height: WHEEL_HEIGHT,
     overflow: 'hidden',
   },
   wheelColumn: {
@@ -881,77 +711,51 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   wheelItemText: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: Colors.label,
+    fontSize: 20, fontWeight: '600', color: DARK.text,
     letterSpacing: 1,
   },
   wheelHighlight: {
     position: 'absolute',
     top: Math.floor(VISIBLE_ITEMS / 2) * WHEEL_ITEM_HEIGHT,
-    left: 4,
-    right: 4,
+    left: 4, right: 4,
     height: WHEEL_ITEM_HEIGHT,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.separator,
+    borderColor: '#48484A',
     backgroundColor: 'transparent',
   },
   wheelColon: {
-    fontSize: 22,
-    fontWeight: '600',
-    color: Colors.secondaryLabel,
-    marginHorizontal: 2,
+    fontSize: 22, fontWeight: '600', color: DARK.secondaryText, marginHorizontal: 2,
   },
-
-  // Equipment grid
+  toggleRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    backgroundColor: DARK.card, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: DARK.cardBorder,
+  },
+  toggleLabel: { fontSize: 15, fontWeight: '500', color: DARK.text },
   equipmentGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    paddingTop: 8,
+    flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10,
   },
   equipmentChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
-    backgroundColor: Colors.bg,
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10,
+    backgroundColor: DARK.card, borderWidth: 1.5, borderColor: DARK.cardBorder,
   },
   equipmentChipActive: {
-    backgroundColor: Colors.tintMuted,
+    backgroundColor: DARK.green + '18', borderColor: DARK.green,
   },
   equipmentEmoji: { fontSize: 16 },
-  equipmentText: {
-    ...Typography.footnote,
-    fontWeight: '600',
-    color: Colors.secondaryLabel,
-  },
-  equipmentTextActive: { color: Colors.tint },
-
-  // CTA
+  equipmentText: { fontSize: 13, fontWeight: '600', color: DARK.secondaryText },
+  equipmentTextActive: { color: DARK.green },
   ctaContainer: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    paddingHorizontal: Layout.screenPadding,
-    paddingBottom: Platform.OS === 'ios' ? 30 : 20,
-    paddingTop: 12,
-    backgroundColor: Colors.bg,
+    position: 'absolute', bottom: 0, left: 0, right: 0,
+    paddingHorizontal: 20, paddingBottom: Platform.OS === 'ios' ? 30 : 20, paddingTop: 12,
+    backgroundColor: DARK.bg,
   },
   ctaButton: {
-    backgroundColor: Colors.tint,
-    borderRadius: Layout.largeButtonRadius,
-    height: 50,
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: DARK.green, borderRadius: 16, height: 56,
+    justifyContent: 'center', alignItems: 'center',
   },
-  ctaDisabled: { opacity: 0.5 },
-  ctaText: {
-    ...Typography.headline,
-    color: '#000',
-  },
+  ctaDisabled: { opacity: 0.6 },
+  ctaText: { color: '#FFFFFF', fontSize: 17, fontWeight: '700' },
+
 });
