@@ -154,6 +154,12 @@ export default function GameDetailScreen() {
   const [messageIsAutoFill, setMessageIsAutoFill] = useState(false);
   const [myRequestStatus, setMyRequestStatus] = useState<'none' | 'pending' | 'approved' | 'rejected'>('none');
   const [showRequests, setShowRequests] = useState(true);
+  // Collapsible squad: keep the 'People' card compact by default so the
+  // rest of the page is glanceable. User can expand to see everyone.
+  const [showAllPlayers, setShowAllPlayers] = useState(false);
+  // Collapsible Match details (equipment + notes). Defaults collapsed
+  // because most users don't need it every visit.
+  const [showDetails, setShowDetails] = useState(false);
 
   const fetchGame = useCallback(async () => {
     if (!id) return;
@@ -712,208 +718,263 @@ export default function GameDetailScreen() {
             );
           })()}
 
-          {/* ── Spots ── */}
-          <View style={styles.spotsRow}>
-            <Users color={isPastGame ? DARK.secondaryText : DARK.green} size={16} />
-            <Text style={styles.spotsText}>
-              {isPastGame ? `${spotsFilled} players` : `${spotsFilled}/${spotsTotal} players`}
-            </Text>
-            {!isPastGame && (
-              <View style={styles.progressTrack}>
-                <View style={[styles.progressFill, { width: `${fillPercent * 100}%`, backgroundColor: isFull ? DARK.orange : DARK.green }]} />
+          {/* ═══ SCHEDULE CARD ═══
+              One unified card for the three logistics questions users
+              ask most: when, where, how full. Replaces the old stack of
+              divider-separated rows for a tighter, more glanceable layout. */}
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>SCHEDULE</Text>
+
+            {/* Date & Time */}
+            <View style={styles.cardRow}>
+              <Clock color={DARK.secondaryText} size={18} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.infoValue}>{formatDate(game.date)}  ·  {game.start_time}</Text>
               </View>
-            )}
-            {isPastGame ? null : !isFull ? (
-              <Text style={styles.spotsOpen}>{spotsLeft} open</Text>
-            ) : (
-              <Text style={[styles.spotsOpen, { color: DARK.orange }]}>Full</Text>
-            )}
-          </View>
-
-          <View style={styles.divider} />
-
-          {/* ── Date & Time ── */}
-          <View style={styles.infoRow}>
-            <Clock color={DARK.secondaryText} size={18} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.infoValue}>{formatDate(game.date)}  ·  {game.start_time}</Text>
             </View>
-          </View>
 
-          {/* ── Venue ── */}
-          <View style={styles.infoRow}>
-            <MapPin color={DARK.secondaryText} size={18} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.infoValue}>{game.venue_name || 'Venue TBD'}</Text>
-              {game.venue_address ? <Text style={styles.infoSub}>{game.venue_address}</Text> : null}
+            {/* Venue */}
+            <View style={[styles.cardRow, { marginTop: 10 }]}>
+              <MapPin color={DARK.secondaryText} size={18} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.infoValue}>{game.venue_name || 'Venue TBD'}</Text>
+                {game.venue_address ? <Text style={styles.infoSub}>{game.venue_address}</Text> : null}
+              </View>
             </View>
-          </View>
 
-          {/* ── Action pills (labeled, unambiguous) ── */}
-          {(!isPastGame || game.venue_name) && (
-            <View style={styles.actionRow}>
+            {/* Spots — hairline inside the card so it reads as part of
+                the same unit of info, not a separate section. */}
+            <View style={styles.cardHairline} />
+            <View style={styles.spotsRow}>
+              <Users color={isPastGame ? DARK.secondaryText : DARK.green} size={16} />
+              <Text style={styles.spotsText}>
+                {isPastGame ? `${spotsFilled} players` : `${spotsFilled}/${spotsTotal} players`}
+              </Text>
               {!isPastGame && (
-                <TouchableOpacity
-                  style={styles.actionPill}
-                  onPress={addToCalendar}
-                  activeOpacity={0.7}
-                  accessibilityRole="button"
-                  accessibilityLabel="Add to calendar"
-                >
-                  <CalendarPlus color={DARK.green} size={16} />
-                  <Text style={styles.actionPillText}>Add to calendar</Text>
-                </TouchableOpacity>
-              )}
-              {game.venue_name && (
-                <TouchableOpacity
-                  style={styles.actionPill}
-                  onPress={openMaps}
-                  activeOpacity={0.7}
-                  accessibilityRole="button"
-                  accessibilityLabel="Get directions"
-                >
-                  <Navigation color={DARK.green} size={16} />
-                  <Text style={styles.actionPillText}>Directions</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-          )}
-
-          <View style={styles.divider} />
-
-          {/* ── Host ── */}
-          <TouchableOpacity
-            style={styles.hostRow}
-            onPress={() => { if (game.creator_id) router.push(`/player/${game.creator_id}` as any); }}
-            activeOpacity={0.6}
-          >
-            <CricketAvatar avatarId={(game as any).creator?.avatar_id} fallbackName={(game as any).creator_name} size={44} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.hostName}>{(game as any).creator_name || 'Unknown'}</Text>
-              <Text style={styles.hostLabel}>Host</Text>
-            </View>
-            <ChevronRight color={DARK.secondaryText} size={18} />
-          </TouchableOpacity>
-
-          {/* ── Equipment ── */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Equipment</Text>
-            {game.equipment_provided && game.equipment_provided.length > 0 ? (
-              <View style={styles.equipmentRow}>
-                <Text style={styles.equipmentIcon}>✅</Text>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.equipmentSharing}>Host is sharing</Text>
-                  <Text style={styles.equipmentItems}>{game.equipment_provided.join('  ·  ')}</Text>
+                <View style={styles.progressTrack}>
+                  <View style={[styles.progressFill, { width: `${fillPercent * 100}%`, backgroundColor: isFull ? DARK.orange : DARK.green }]} />
                 </View>
-              </View>
-            ) : (
-              <View style={styles.equipmentRow}>
-                <Text style={styles.equipmentIcon}>🎒</Text>
-                <Text style={styles.equipmentBring}>Bring your own gear</Text>
+              )}
+              {isPastGame ? null : !isFull ? (
+                <Text style={styles.spotsOpen}>{spotsLeft} open</Text>
+              ) : (
+                <Text style={[styles.spotsOpen, { color: DARK.orange }]}>Full</Text>
+              )}
+            </View>
+
+            {/* Action pills stay inside the card so 'what can I do about
+                the when/where' sits with the when/where itself. */}
+            {(!isPastGame || game.venue_name) && (
+              <View style={styles.actionRow}>
+                {!isPastGame && (
+                  <TouchableOpacity
+                    style={styles.actionPill}
+                    onPress={addToCalendar}
+                    activeOpacity={0.7}
+                    accessibilityRole="button"
+                    accessibilityLabel="Add to calendar"
+                  >
+                    <CalendarPlus color={DARK.green} size={16} />
+                    <Text style={styles.actionPillText}>Add to calendar</Text>
+                  </TouchableOpacity>
+                )}
+                {game.venue_name && (
+                  <TouchableOpacity
+                    style={styles.actionPill}
+                    onPress={openMaps}
+                    activeOpacity={0.7}
+                    accessibilityRole="button"
+                    accessibilityLabel="Get directions"
+                  >
+                    <Navigation color={DARK.green} size={16} />
+                    <Text style={styles.actionPillText}>Directions</Text>
+                  </TouchableOpacity>
+                )}
               </View>
             )}
           </View>
 
-          {/* ── Notes ── */}
-          {game.description ? (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Notes</Text>
-              <Text style={styles.notesText}>{game.description}</Text>
-            </View>
-          ) : null}
+          {/* ═══ PEOPLE CARD ═══
+              Host always visible at the top of the card. Players below,
+              capped to 3 rows by default so the page doesn't get pushed
+              down by a long list. 'Show all' expands. */}
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>PEOPLE</Text>
 
-          {/* ── Squad ── */}
-          {/* Show players who've joined. For signed-in users who aren't already
-              friends with a squad member, surface a one-tap 'Add Friend' so
-              players can build a network off the back of every match they
-              play — the single biggest driver of retention in pickup sports
-              apps. Hidden for guests (no friend concept) and for the
-              signed-in user's own row. */}
-          {participants.length > 0 && (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Squad ({participants.length})</Text>
-              {participants.map((p: any) => {
-                const pUser = p.user || {};
-                const isSelf = isSignedIn && user?.id === p.user_id;
-                const alreadyFriend = p.user_id ? isFriend(p.user_id) : false;
-                const pendingReq =
-                  p.user_id &&
-                  (hasPendingRequestTo(p.user_id) || justRequestedIds.has(p.user_id));
-                const showAction = isSignedIn && !isSelf && !!p.user_id;
-                const today = toLocalDateString(new Date());
-                const isMatchDay = game.date === today && game.status !== 'cancelled';
-                const statusLabel =
-                  isMatchDay && p.arrival_status
-                    ? p.arrival_status === 'on_the_way'
-                      ? { text: 'On the way', color: DARK.green }
-                      : p.arrival_status === 'running_late'
-                      ? { text: 'Running late', color: DARK.orange }
-                      : p.arrival_status === 'arrived'
-                      ? { text: 'Arrived', color: DARK.green }
-                      : { text: "Can't make it", color: DARK.red }
-                    : null;
-                return (
-                  <TouchableOpacity
-                    key={p.id || p.user_id}
-                    style={styles.squadRow}
-                    onPress={() => p.user_id && router.push(`/player/${p.user_id}` as any)}
-                    activeOpacity={0.7}
-                  >
-                    <CricketAvatar avatarId={pUser.avatar_id} fallbackName={pUser.name} size={40} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.squadName} numberOfLines={1}>
-                        {pUser.name || 'Player'}{isSelf ? ' (You)' : ''}
+            {/* Host — tap to open profile */}
+            <TouchableOpacity
+              style={styles.hostRow}
+              onPress={() => { if (game.creator_id) router.push(`/player/${game.creator_id}` as any); }}
+              activeOpacity={0.6}
+            >
+              <CricketAvatar avatarId={(game as any).creator?.avatar_id} fallbackName={(game as any).creator_name} size={44} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.hostName}>{(game as any).creator_name || 'Unknown'}</Text>
+                <Text style={styles.hostLabel}>Host</Text>
+              </View>
+              <ChevronRight color={DARK.secondaryText} size={18} />
+            </TouchableOpacity>
+
+            {/* Players (non-host participants). Collapse to 3 rows + a
+                'Show all N players' CTA. Hosts always see everyone since
+                they're managing the match. */}
+            {participants.length > 0 && (() => {
+              const nonHost = participants.filter((p: any) => p.user_id !== game.creator_id);
+              if (nonHost.length === 0) return null;
+              const shouldCollapse = !showAllPlayers && !isCreator && nonHost.length > 3;
+              const visible = shouldCollapse ? nonHost.slice(0, 3) : nonHost;
+              const today = toLocalDateString(new Date());
+              const isMatchDay = game.date === today && game.status !== 'cancelled';
+              return (
+                <View>
+                  <View style={styles.cardHairline} />
+                  <Text style={styles.cardSubLabel}>Players ({nonHost.length})</Text>
+                  {visible.map((p: any) => {
+                    const pUser = p.user || {};
+                    const isSelf = isSignedIn && user?.id === p.user_id;
+                    const alreadyFriend = p.user_id ? isFriend(p.user_id) : false;
+                    const pendingReq =
+                      p.user_id &&
+                      (hasPendingRequestTo(p.user_id) || justRequestedIds.has(p.user_id));
+                    const showAction = isSignedIn && !isSelf && !!p.user_id;
+                    const statusLabel =
+                      isMatchDay && p.arrival_status
+                        ? p.arrival_status === 'on_the_way'
+                          ? { text: 'On the way', color: DARK.green }
+                          : p.arrival_status === 'running_late'
+                          ? { text: 'Running late', color: DARK.orange }
+                          : p.arrival_status === 'arrived'
+                          ? { text: 'Arrived', color: DARK.green }
+                          : { text: "Can't make it", color: DARK.red }
+                        : null;
+                    return (
+                      <TouchableOpacity
+                        key={p.id || p.user_id}
+                        style={styles.squadRow}
+                        onPress={() => p.user_id && router.push(`/player/${p.user_id}` as any)}
+                        activeOpacity={0.7}
+                      >
+                        <CricketAvatar avatarId={pUser.avatar_id} fallbackName={pUser.name} size={40} />
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.squadName} numberOfLines={1}>
+                            {pUser.name || 'Player'}{isSelf ? ' (You)' : ''}
+                          </Text>
+                          {statusLabel ? (
+                            <Text style={[styles.squadMeta, { color: statusLabel.color, fontWeight: '700' }]} numberOfLines={1}>
+                              {statusLabel.text}
+                            </Text>
+                          ) : (pUser.primary_role || pUser.batting_position) && (
+                            <Text style={styles.squadMeta} numberOfLines={1}>
+                              {[
+                                pUser.primary_role ? displayLabel(pUser.primary_role, ROLE_LABELS) : null,
+                                pUser.batting_position ? displayLabel(pUser.batting_position, BATTING_LABELS) : null,
+                              ].filter(Boolean).join('  ·  ')}
+                            </Text>
+                          )}
+                        </View>
+                        {showAction && (
+                          alreadyFriend ? (
+                            <View style={[styles.squadBtn, styles.squadBtnFriend]}>
+                              <UserCheck color={DARK.green} size={14} />
+                              <Text style={[styles.squadBtnText, { color: DARK.green }]}>Friends</Text>
+                            </View>
+                          ) : pendingReq ? (
+                            <View style={[styles.squadBtn, styles.squadBtnPending]}>
+                              <Check color={DARK.secondaryText} size={14} />
+                              <Text style={[styles.squadBtnText, { color: DARK.secondaryText }]}>Requested</Text>
+                            </View>
+                          ) : (
+                            <TouchableOpacity
+                              style={[styles.squadBtn, styles.squadBtnAdd]}
+                              onPress={(e) => {
+                                e.stopPropagation();
+                                handleAddSquadFriend(p.user_id);
+                              }}
+                              disabled={sendRequest.isPending}
+                            >
+                              <UserPlus color={DARK.green} size={14} />
+                              <Text style={[styles.squadBtnText, { color: DARK.green }]}>Add</Text>
+                            </TouchableOpacity>
+                          )
+                        )}
+                      </TouchableOpacity>
+                    );
+                  })}
+                  {shouldCollapse && (
+                    <TouchableOpacity
+                      onPress={() => setShowAllPlayers(true)}
+                      activeOpacity={0.7}
+                      style={styles.showAllBtn}
+                    >
+                      <Text style={styles.showAllText}>
+                        Show all {nonHost.length} players
                       </Text>
-                      {statusLabel ? (
-                        <Text style={[styles.squadMeta, { color: statusLabel.color, fontWeight: '700' }]} numberOfLines={1}>
-                          {statusLabel.text}
-                        </Text>
-                      ) : (pUser.primary_role || pUser.batting_position) && (
-                        <Text style={styles.squadMeta} numberOfLines={1}>
-                          {[
-                            pUser.primary_role ? displayLabel(pUser.primary_role, ROLE_LABELS) : null,
-                            pUser.batting_position ? displayLabel(pUser.batting_position, BATTING_LABELS) : null,
-                          ].filter(Boolean).join('  ·  ')}
-                        </Text>
-                      )}
-                    </View>
-                    {showAction && (
-                      alreadyFriend ? (
-                        <View style={[styles.squadBtn, styles.squadBtnFriend]}>
-                          <UserCheck color={DARK.green} size={14} />
-                          <Text style={[styles.squadBtnText, { color: DARK.green }]}>Friends</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              );
+            })()}
+          </View>
+
+          {/* ═══ MATCH DETAILS CARD (collapsible) ═══
+              Equipment + notes live here. Most users don't need this
+              every time they open the page, so it defaults collapsed.
+              The header itself is the tap target. */}
+          {(game.equipment_provided || game.description) && (
+            <View style={styles.card}>
+              <TouchableOpacity
+                onPress={() => setShowDetails((v) => !v)}
+                activeOpacity={0.7}
+                style={styles.cardCollapseHeader}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: showDetails }}
+              >
+                <Text style={styles.cardTitle}>MATCH DETAILS</Text>
+                {showDetails
+                  ? <ChevronUp color={DARK.secondaryText} size={18} />
+                  : <ChevronDown color={DARK.secondaryText} size={18} />}
+              </TouchableOpacity>
+              {showDetails && (
+                <View style={{ marginTop: 12, gap: 16 }}>
+                  {/* Equipment */}
+                  <View>
+                    <Text style={styles.cardSubLabel}>Equipment</Text>
+                    {game.equipment_provided && game.equipment_provided.length > 0 ? (
+                      <View style={styles.equipmentRow}>
+                        <Text style={styles.equipmentIcon}>✅</Text>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.equipmentSharing}>Host is sharing</Text>
+                          <Text style={styles.equipmentItems}>{game.equipment_provided.join('  ·  ')}</Text>
                         </View>
-                      ) : pendingReq ? (
-                        <View style={[styles.squadBtn, styles.squadBtnPending]}>
-                          <Check color={DARK.secondaryText} size={14} />
-                          <Text style={[styles.squadBtnText, { color: DARK.secondaryText }]}>Requested</Text>
-                        </View>
-                      ) : (
-                        <TouchableOpacity
-                          style={[styles.squadBtn, styles.squadBtnAdd]}
-                          onPress={(e) => {
-                            e.stopPropagation();
-                            handleAddSquadFriend(p.user_id);
-                          }}
-                          disabled={sendRequest.isPending}
-                        >
-                          <UserPlus color={DARK.green} size={14} />
-                          <Text style={[styles.squadBtnText, { color: DARK.green }]}>Add</Text>
-                        </TouchableOpacity>
-                      )
+                      </View>
+                    ) : (
+                      <View style={styles.equipmentRow}>
+                        <Text style={styles.equipmentIcon}>🎒</Text>
+                        <Text style={styles.equipmentBring}>Bring your own gear</Text>
+                      </View>
                     )}
-                  </TouchableOpacity>
-                );
-              })}
+                  </View>
+
+                  {/* Notes */}
+                  {game.description ? (
+                    <View>
+                      <Text style={styles.cardSubLabel}>Notes</Text>
+                      <Text style={styles.notesText}>{game.description}</Text>
+                    </View>
+                  ) : null}
+                </View>
+              )}
             </View>
           )}
 
-          {/* ── Join Requests (Host) ── */}
+          {/* ═══ REQUESTS CARD (host only) ═══
+              Kept as its own card so pending approvals stay visually
+              separate from 'People' — host's attention lands here. */}
           {isCreator && requests.length > 0 && (
-            <View style={styles.section}>
-              <TouchableOpacity style={styles.sectionHeader} onPress={() => setShowRequests(!showRequests)}>
-                <Text style={styles.sectionTitle}>
-                  Requests{pendingRequests.length > 0 ? ` (${pendingRequests.length})` : ''}
+            <View style={styles.card}>
+              <TouchableOpacity style={styles.cardCollapseHeader} onPress={() => setShowRequests(!showRequests)} activeOpacity={0.7}>
+                <Text style={styles.cardTitle}>
+                  REQUESTS{pendingRequests.length > 0 ? ` (${pendingRequests.length})` : ''}
                 </Text>
                 {showRequests ? <ChevronUp color={DARK.secondaryText} size={18} /> : <ChevronDown color={DARK.secondaryText} size={18} />}
               </TouchableOpacity>
@@ -966,10 +1027,10 @@ export default function GameDetailScreen() {
 
 
 
-          {/* ── Request to Join input ── */}
+          {/* ═══ Request-to-Join message card ═══ */}
           {showRequestInput && (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Your Message</Text>
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>YOUR MESSAGE</Text>
               <TextInput
                 style={styles.msgInput}
                 placeholder="Add a message (optional)"
@@ -1150,13 +1211,76 @@ const styles = StyleSheet.create({
   statusBannerText: { fontSize: 14, fontWeight: '700' },
 
   // Body
-  body: { paddingHorizontal: 20 },
+  // Body uses vertical gap between cards — the cards themselves carry
+  // their own internal padding and borders so we don't need dividers.
+  body: { paddingHorizontal: 16, paddingTop: 16, gap: 14 },
   divider: { height: 1, backgroundColor: DARK.cardBorder, marginVertical: 16 },
 
-  // Spots
-  spotsRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 16 },
+  // ================== SHARED CARD SYSTEM ==================
+  // Single visual shell used by Schedule / People / Match details /
+  // Requests / Your message. Standardising the container makes the
+  // page scan as a list of peer sections instead of a river of loose
+  // rows.
+  card: {
+    backgroundColor: DARK.card,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: DARK.cardBorder,
+    padding: 16,
+  },
+  cardTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: DARK.secondaryText,
+    letterSpacing: 1.2,
+    marginBottom: 14,
+  },
+  cardSubLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: DARK.secondaryText,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    marginTop: 4,
+    marginBottom: 8,
+  },
+  cardRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  cardHairline: {
+    height: 1,
+    backgroundColor: DARK.cardBorder,
+    marginVertical: 14,
+    opacity: 0.6,
+  },
+  cardCollapseHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    // No marginBottom — the body inside adds its own top margin when
+    // expanded so the header height stays constant when collapsed.
+  },
+  showAllBtn: {
+    alignItems: 'center',
+    paddingVertical: 12,
+    marginTop: 4,
+  },
+  showAllText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: DARK.green,
+    letterSpacing: 0.3,
+  },
+
+  // Spots — sits inside the Schedule card now, so vertical padding is
+  // tighter (the card already has its own padding).
+  spotsRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   spotsText: { fontSize: 14, fontWeight: '600', color: DARK.text },
-  progressTrack: { flex: 1, height: 5, backgroundColor: DARK.card, borderRadius: 3, overflow: 'hidden' },
+  // Track uses the outer bg (not card) because this control now lives
+  // inside a card — same-color-as-card would render invisible.
+  progressTrack: { flex: 1, height: 5, backgroundColor: DARK.bg, borderRadius: 3, overflow: 'hidden', borderWidth: 1, borderColor: DARK.cardBorder },
   progressFill: { height: 5, borderRadius: 3 },
   spotsOpen: { fontSize: 13, fontWeight: '700', color: DARK.green },
 
@@ -1172,8 +1296,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 10,
-    marginTop: 6,
-    marginBottom: 4,
+    marginTop: 16,
   },
   actionPill: {
     flexDirection: 'row',
@@ -1192,11 +1315,11 @@ const styles = StyleSheet.create({
     color: DARK.green,
   },
 
-  // Host
+  // Host row — now lives inside the People card, so no background /
+  // border / margin of its own. Just a flat clickable row.
   hostRow: {
     flexDirection: 'row', alignItems: 'center', gap: 14,
-    backgroundColor: DARK.card, borderRadius: 14, padding: 14,
-    marginTop: 16, borderWidth: 1, borderColor: DARK.cardBorder,
+    paddingVertical: 4,
   },
   hostName: { fontSize: 16, fontWeight: '700', color: DARK.text },
   hostLabel: { fontSize: 12, fontWeight: '600', color: DARK.green, marginTop: 1 },
@@ -1219,11 +1342,10 @@ const styles = StyleSheet.create({
   // Scorecard
   scorecard: {
     backgroundColor: DARK.card,
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: DARK.cardBorder,
     padding: 16,
-    marginBottom: 20,
   },
   scorecardLabel: {
     fontSize: 11,
@@ -1275,8 +1397,14 @@ const styles = StyleSheet.create({
   },
 
   // Arrival status chips (match day)
+  // Match-day 'are you coming?' chips — promoted to card for visual
+  // consistency with the rest of the restructured page.
   statusChipsWrap: {
-    marginBottom: 18,
+    backgroundColor: DARK.card,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: DARK.cardBorder,
+    padding: 16,
   },
   statusChipsHeader: {
     fontSize: 12,
