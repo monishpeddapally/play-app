@@ -41,7 +41,7 @@ const DARK = {
 // Public share host. Deployed to Vercel and hands off to the app via deep
 // link when opened on a device that already has Play installed. Keep this
 // in sync with the vercel project name below.
-const SHARE_BASE = 'https://play-cricket-share.vercel.app';
+const SHARE_BASE = 'https://share-site-ecru.vercel.app';
 
 const mapGame = (g: any): Game => ({
   id: g.id,
