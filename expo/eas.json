@@ -18,10 +18,8 @@
     },
     "production": {
       "env": {
-        "EXPO_PUBLIC_RORK_API_BASE_URL": "https://play-app-seven.vercel.app",
         "EXPO_PUBLIC_SUPABASE_URL": "https://oujjhnxozcxpevmuogfv.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im91ampobnhvemN4cGV2bXVvZ2Z2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjU3MDU2NzIsImV4cCI6MjA4MTI4MTY3Mn0.StQjrhfN6smsfoIG4djqDUSNkHAaNpGLsB8xgdOM5VU",
-        "EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY": "pk_test_51Sf9AJ71XrCKuOVByIn4acuPtp9bGXLwRodkitQ5TCYt03shTdwwLuKrGXq15NMNs3V1c9IkOg71YI9ua1IW3WlW00cHXToGzt"
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im91ampobnhvemN4cGV2bXVvZ2Z2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjU3MDU2NzIsImV4cCI6MjA4MTI4MTY3Mn0.StQjrhfN6smsfoIG4djqDUSNkHAaNpGLsB8xgdOM5VU"
       },
       "ios": {
         "simulator": false

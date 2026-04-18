@@ -9,7 +9,6 @@ import { StyleSheet, View, Image, StatusBar } from "react-native";
 import { GamesProvider } from "@/providers/GamesProvider";
 import { UserProvider } from "@/providers/UserProvider";
 import { FriendsProvider } from "@/providers/FriendsProvider";
-import { trpc, trpcClient } from "@/lib/trpc";
 import { initializeDB } from "@/backend/db";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 
@@ -156,19 +155,17 @@ export default function RootLayout() {
     <ErrorBoundary>
       <StatusBar barStyle="light-content" backgroundColor="#0F1419" />
       <ThemeProvider value={AppNavigationTheme}>
-        <trpc.Provider client={trpcClient} queryClient={queryClient}>
-          <QueryClientProvider client={queryClient}>
-            <UserProvider>
-              <GamesProvider>
-                <FriendsProvider>
-                  <GestureHandlerRootView style={styles.container}>
-                    <RootLayoutNav />
-                  </GestureHandlerRootView>
-                </FriendsProvider>
-              </GamesProvider>
-            </UserProvider>
-          </QueryClientProvider>
-        </trpc.Provider>
+        <QueryClientProvider client={queryClient}>
+          <UserProvider>
+            <GamesProvider>
+              <FriendsProvider>
+                <GestureHandlerRootView style={styles.container}>
+                  <RootLayoutNav />
+                </GestureHandlerRootView>
+              </FriendsProvider>
+            </GamesProvider>
+          </UserProvider>
+        </QueryClientProvider>
       </ThemeProvider>
     </ErrorBoundary>
   );
