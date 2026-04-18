@@ -9,7 +9,7 @@ import {
   RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { MapPin, Clock, Users, ChevronRight } from 'lucide-react-native';
+import { MapPin, Clock, Users, ChevronRight, Zap } from 'lucide-react-native';
 import { router, Href } from 'expo-router';
 import { safeHaptics, Haptics } from '@/lib/haptics';
 
@@ -36,8 +36,33 @@ export default function HomeScreen() {
   const [dateFilter, setDateFilter] = useState<DateFilter>('all');
   const [refreshing, setRefreshing] = useState(false);
   const { user, isSignedIn } = useUser();
-  const { games, isLoading, refreshGames, isGameJoined, isGameCreator } = useGames();
+  const { games, myCreatedGames, myJoinedGames, isLoading, refreshGames, isGameJoined, isGameCreator } = useGames();
   const { showAlert, AlertComponent } = useCustomAlert();
+
+  // "Today's match" banner: surfaces the match the user is going to *today*
+  // so they don't have to dig into the Activity tab. Host's created match
+  // wins over a joined match if somehow both exist. Cancelled matches never
+  // show. If there are multiple, pick the earliest by start_time.
+  const todaysMatch = useMemo<Game | null>(() => {
+    if (!isSignedIn) return null;
+    const today = toLocalDateString(new Date());
+    const mine: Game[] = [
+      ...(myCreatedGames || []),
+      ...(myJoinedGames || []),
+    ].filter((g) => g && g.date === today && g.status !== 'cancelled');
+    if (mine.length === 0) return null;
+    // Stable: earliest start_time first. start_time format is 'HH:MM AM/PM'.
+    return [...mine].sort((a, b) => {
+      const parse = (t: string) => {
+        const m = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec((t || '').trim());
+        if (!m) return 0;
+        let h = parseInt(m[1], 10) % 12;
+        if (m[3].toUpperCase() === 'PM') h += 12;
+        return h * 60 + parseInt(m[2], 10);
+      };
+      return parse(a.start_time) - parse(b.start_time);
+    })[0];
+  }, [isSignedIn, myCreatedGames, myJoinedGames]);
 
   const filteredGames = useMemo(() => {
     if (dateFilter === 'all') return games;
@@ -122,6 +147,29 @@ export default function HomeScreen() {
             <Text style={styles.hostButtonText}>Host a Game</Text>
           </TouchableOpacity>
         </View>
+
+        {/* Today's match banner — only for signed-in users with a match today */}
+        {todaysMatch && (
+          <TouchableOpacity
+            style={styles.todayBanner}
+            onPress={() => {
+              safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
+              router.push(`/game/${todaysMatch.id}` as any);
+            }}
+            activeOpacity={0.85}
+          >
+            <View style={styles.todayIconWrap}>
+              <Zap color={DARK.green} size={18} fill={DARK.green} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.todayKicker}>TODAY · {todaysMatch.start_time}</Text>
+              <Text style={styles.todayTitle} numberOfLines={1}>
+                {todaysMatch.venue_name || 'Cricket match'}
+              </Text>
+            </View>
+            <ChevronRight color={DARK.secondaryText} size={18} />
+          </TouchableOpacity>
+        )}
 
         {/* Open Games Header + Filters */}
         <View style={styles.sectionHeader}>
@@ -265,6 +313,38 @@ const styles = StyleSheet.create({
   },
   filterTextActive: {
     color: DARK.green,
+  },
+  todayBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginHorizontal: 20,
+    marginBottom: 14,
+    padding: 14,
+    backgroundColor: DARK.green + '14',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: DARK.green + '40',
+  },
+  todayIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: DARK.green + '22',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  todayKicker: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: DARK.green,
+    letterSpacing: 0.8,
+    marginBottom: 2,
+  },
+  todayTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: DARK.text,
   },
   sectionHeader: {
     flexDirection: 'row',

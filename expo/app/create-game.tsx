@@ -286,6 +286,10 @@ export default function CreateGameScreen() {
   const [description, setDescription] = useState('');
   const [equipmentAvailable, setEquipmentAvailable] = useState(false);
   const [selectedEquipment, setSelectedEquipment] = useState<string[]>([]);
+  // Join mode: when true, tapping "Join" adds the player immediately; when
+  // false (default), the host reviews each request. Default to approval
+  // required because that's the safer, more common host expectation.
+  const [autoApprove, setAutoApprove] = useState(false);
 
   const toggleEquipment = (name: string) => {
     setSelectedEquipment((prev) =>
@@ -342,6 +346,7 @@ export default function CreateGameScreen() {
       setEquipmentAvailable(true);
       setSelectedEquipment(g.equipment_provided);
     }
+    if (typeof g.auto_approve === 'boolean') setAutoApprove(g.auto_approve);
     setHasPrefillDismissed(true);
   };
 
@@ -371,6 +376,7 @@ export default function CreateGameScreen() {
         description: description || null,
         equipment_provided: equipmentAvailable && selectedEquipment.length > 0 ? selectedEquipment : undefined,
         equipment_required: !equipmentAvailable,
+        auto_approve: autoApprove,
       };
       console.log('[CreateGame] Submitting:', JSON.stringify(payload));
       const result = await createGame.mutateAsync(payload);
@@ -605,6 +611,43 @@ export default function CreateGameScreen() {
             ))}
           </View>
 
+          {/* Join Mode — lets the host pick between open join (players
+              land straight in the squad) or approval required (host
+              reviews each request). Default is approval required. */}
+          <Text style={styles.sectionLabel}>Join Mode</Text>
+          <View style={styles.joinModeGrid}>
+            <TouchableOpacity
+              style={[styles.joinModeCard, !autoApprove && styles.joinModeCardActive]}
+              onPress={() => {
+                safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
+                setAutoApprove(false);
+              }}
+              activeOpacity={0.7}
+            >
+              <Text style={[styles.joinModeTitle, !autoApprove && styles.joinModeTitleActive]}>
+                Approval required
+              </Text>
+              <Text style={styles.joinModeSubtitle}>
+                You review every join request
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.joinModeCard, autoApprove && styles.joinModeCardActive]}
+              onPress={() => {
+                safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
+                setAutoApprove(true);
+              }}
+              activeOpacity={0.7}
+            >
+              <Text style={[styles.joinModeTitle, autoApprove && styles.joinModeTitleActive]}>
+                Open join
+              </Text>
+              <Text style={styles.joinModeSubtitle}>
+                Anyone can join instantly
+              </Text>
+            </TouchableOpacity>
+          </View>
+
           {/* Equipment Toggle + Selection */}
           <Text style={styles.sectionLabel}>Equipment</Text>
           <View style={styles.toggleRow}>
@@ -697,6 +740,36 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 14,
     marginTop: 16,
+  },
+  joinModeGrid: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  joinModeCard: {
+    flex: 1,
+    backgroundColor: DARK.card,
+    borderRadius: 12,
+    padding: 14,
+    borderWidth: 1.5,
+    borderColor: DARK.cardBorder,
+  },
+  joinModeCardActive: {
+    borderColor: DARK.green,
+    backgroundColor: DARK.green + '12',
+  },
+  joinModeTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: DARK.text,
+    marginBottom: 4,
+  },
+  joinModeTitleActive: {
+    color: DARK.green,
+  },
+  joinModeSubtitle: {
+    fontSize: 12,
+    color: DARK.secondaryText,
+    lineHeight: 16,
   },
   repeatIconWrap: {
     width: 34,

@@ -76,6 +76,10 @@ export default function GameDetailScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [requestMessage, setRequestMessage] = useState('');
   const [showRequestInput, setShowRequestInput] = useState(false);
+  // Was the current message auto-filled from the user's cricket profile?
+  // We track this so we only overwrite an auto-filled message on re-open —
+  // anything the user typed manually should be preserved.
+  const [messageIsAutoFill, setMessageIsAutoFill] = useState(false);
   const [myRequestStatus, setMyRequestStatus] = useState<'none' | 'pending' | 'approved' | 'rejected'>('none');
   const [showRequests, setShowRequests] = useState(true);
 
@@ -215,6 +219,48 @@ export default function GameDetailScreen() {
     Linking.openURL(url!).catch(() => Linking.openURL(`https://maps.google.com/?q=${encoded}`));
   };
 
+  // Look up the signed-in user's cricket profile and build a default
+  // "Hi, I'm an X who bats Y and bowls Z" message so hosts aren't just
+  // rubber-stamping blank requests. The player can edit or clear it.
+  //
+  // Returns '' if the user has no profile fields filled in yet, so we
+  // don't prefill garbage.
+  const buildProfileMessage = async (): Promise<string> => {
+    if (!user?.id) return '';
+    try {
+      const { data, error } = await supabase
+        .from('users')
+        .select('primary_role, batting_position, bowling_type, skill_level')
+        .eq('id', user.id)
+        .maybeSingle();
+      if (error || !data) return '';
+
+      const fmt = (v?: string | null) =>
+        (v || '').toString().replace(/_/g, ' ').trim();
+      const role = fmt(data.primary_role);
+      const bat = fmt(data.batting_position);
+      const bowl = fmt(data.bowling_type);
+      const skill = fmt(data.skill_level);
+
+      const parts: string[] = [];
+      if (role) parts.push(role);
+      if (skill) parts.push(`${skill} level`);
+      let line = parts.join(' · ');
+
+      const detail: string[] = [];
+      if (bat && bat.toLowerCase() !== 'none') detail.push(`bats ${bat}`);
+      if (bowl && bowl.toLowerCase() !== 'none') detail.push(`bowls ${bowl}`);
+
+      if (!line && detail.length === 0) return '';
+
+      let msg = line ? `Hi! I'm a ${line}.` : 'Hi!';
+      if (detail.length > 0) msg += ` I ${detail.join(' and ')}. Would love to play.`;
+      return msg;
+    } catch {
+      return '';
+    }
+  };
+
   // Deferred auth: guests tapping "Request to Join" jump to /auth with
   // redirectTo pointing back at this game so they land right where they
   // started and can tap Request to Join again (now signed in).
@@ -232,12 +278,22 @@ export default function GameDetailScreen() {
       return;
     }
     try {
-      await requestToJoin.mutateAsync({ gameId: game!.id, message: requestMessage || undefined });
+      const res = await requestToJoin.mutateAsync({
+        gameId: game!.id,
+        message: requestMessage || undefined,
+      });
       safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
-      setMyRequestStatus('pending');
       setShowRequestInput(false);
       setRequestMessage('');
-      showAlert('Request Sent', 'The host will review your request.');
+      if ((res as any)?.autoApproved) {
+        // Open-join match: player is already in the squad. Refresh so the
+        // CTA flips to "Leave Match" immediately.
+        await refreshGames();
+        showAlert("You're in", 'You joined the match. See you on the pitch.');
+      } else {
+        setMyRequestStatus('pending');
+        showAlert('Request Sent', 'The host will review your request.');
+      }
     } catch (e: any) {
       showAlert('Error', e.message || 'Failed to send request');
     }
@@ -558,7 +614,12 @@ export default function GameDetailScreen() {
                 placeholder="Add a message (optional)"
                 placeholderTextColor={DARK.secondaryText}
                 value={requestMessage}
-                onChangeText={setRequestMessage}
+                onChangeText={(t) => {
+                  setRequestMessage(t);
+                  // Any keystroke means the user has taken ownership of
+                  // the message — don't overwrite it on next open.
+                  setMessageIsAutoFill(false);
+                }}
                 multiline
                 maxLength={200}
               />
@@ -604,18 +665,42 @@ export default function GameDetailScreen() {
           ) : (
             <TouchableOpacity
               style={styles.primaryBtn}
-              onPress={() => {
+              onPress={async () => {
                 // Guests: short-circuit to /auth with redirect so we never
                 // show the message-input state to someone who can't submit.
                 if (!isSignedIn) {
                   routeGuestToAuth();
                   return;
                 }
+                // Open-join matches: skip the message step entirely. The
+                // user already saw the match details — one more modal adds
+                // friction with no upside.
+                if (game.auto_approve) {
+                  handleRequestToJoin();
+                  return;
+                }
+                // Approval-required: prefill the message from the user's
+                // cricket profile so the host gets context. Only replace
+                // the text if the user hasn't typed their own message yet
+                // (or if the existing value was itself auto-filled).
+                const canAutoFill =
+                  !requestMessage.trim() || messageIsAutoFill;
+                if (canAutoFill) {
+                  const msg = await buildProfileMessage();
+                  if (msg) {
+                    setRequestMessage(msg);
+                    setMessageIsAutoFill(true);
+                  }
+                }
                 setShowRequestInput(true);
               }}
             >
               <Text style={styles.primaryBtnText}>
-                {isSignedIn ? 'Request to Join' : 'Sign in to Join'}
+                {isSignedIn
+                  ? game.auto_approve
+                    ? 'Join Match'
+                    : 'Request to Join'
+                  : 'Sign in to Join'}
               </Text>
             </TouchableOpacity>
           )}

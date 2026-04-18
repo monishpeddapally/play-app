@@ -34,6 +34,9 @@ export interface Game {
   notes?: string | null;
   equipment_provided?: string[];
   equipment_required?: boolean;
+  // When true, join requests auto-approve — player joins the squad
+  // immediately without waiting for host approval. Defaults to false.
+  auto_approve?: boolean;
   creator_name?: string;
   creator_avatar_id?: AvatarId;
   created_at?: string;

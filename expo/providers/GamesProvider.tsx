@@ -33,6 +33,7 @@ const mapGame = (g: any): Game => ({
   notes: g.notes,
   equipment_provided: g.equipment_provided,
   equipment_required: g.equipment_required,
+  auto_approve: !!g.auto_approve,
   creator_name: g.users?.name || g.creator_name || 'Unknown',
   creator_avatar_id: g.users?.avatar_id || g.creator_avatar_id || null,
   created_at: g.created_at,
@@ -137,6 +138,7 @@ export const [GamesProvider, useGames] = createContextHook(() => {
       notes?: string | null;
       equipment_provided?: string[];
       equipment_required?: boolean;
+      auto_approve?: boolean;
     }) => {
       if (!user?.id) throw new Error('Must be signed in to create a game');
 
@@ -164,6 +166,7 @@ export const [GamesProvider, useGames] = createContextHook(() => {
         notes: input.notes ?? null,
         equipment_provided: input.equipment_provided || null,
         equipment_required: input.equipment_required ?? false,
+        auto_approve: input.auto_approve ?? false,
         status: 'open',
       };
       console.log('[createGame] Insert payload:', JSON.stringify(insertPayload));
@@ -200,11 +203,67 @@ export const [GamesProvider, useGames] = createContextHook(() => {
     },
   });
 
-  // Request to join game mutation
+  // Request to join game mutation.
+  //
+  // Two paths:
+  //   1. Host set auto_approve = TRUE -> insert straight into
+  //      game_participants, bump current_players/spots_filled, notify the
+  //      host with a lighter 'joined' notification. No pending-review step.
+  //   2. Host set auto_approve = FALSE (default) -> existing behavior:
+  //      insert a pending row into game_requests and notify the host so
+  //      they can approve/reject from the game detail screen.
   const requestToJoinMutation = useMutation({
     mutationFn: async ({ gameId, message }: { gameId: string; message?: string }) => {
       if (!user?.id) throw new Error('Must be signed in');
 
+      // Look up the host + approval mode up front so we can branch.
+      const { data: gameData, error: gameErr } = await supabase
+        .from('games')
+        .select('creator_id, venue_name, auto_approve, current_players, max_players, spots_filled, spots_total')
+        .eq('id', gameId)
+        .maybeSingle();
+      if (gameErr) throw gameErr;
+      if (!gameData) throw new Error('Match not found');
+
+      const playerName = user.name || 'A player';
+
+      if (gameData.auto_approve) {
+        // Open join: add as participant directly.
+        const { error: partErr } = await supabase
+          .from('game_participants')
+          .insert({
+            game_id: gameId,
+            user_id: user.id,
+            status: 'joined',
+          });
+        if (partErr) throw partErr;
+
+        // Keep counts in sync so "X / Y spots" doesn't lie until refresh.
+        const newCount = (gameData.current_players || 0) + 1;
+        const newFilled = (gameData.spots_filled || 0) + 1;
+        await supabase
+          .from('games')
+          .update({
+            current_players: newCount,
+            spots_filled: newFilled,
+            status: newCount >= (gameData.max_players || 0) ? 'full' : 'open',
+          })
+          .eq('id', gameId);
+
+        if (gameData.creator_id !== user.id) {
+          await supabase.from('notifications').insert({
+            user_id: gameData.creator_id,
+            type: 'player_joined',
+            title: 'New player joined',
+            body: `${playerName} joined your ${gameData.venue_name || ''} match.`,
+            game_id: gameId,
+          });
+        }
+
+        return { success: true, gameId, autoApproved: true };
+      }
+
+      // Approval required: existing pending-request flow.
       const { error } = await supabase
         .from('game_requests')
         .insert({
@@ -213,18 +272,9 @@ export const [GamesProvider, useGames] = createContextHook(() => {
           status: 'pending',
           message: message || null,
         });
-
       if (error) throw error;
 
-      // Notify the host about the join request
-      const { data: gameData } = await supabase
-        .from('games')
-        .select('creator_id, venue_name')
-        .eq('id', gameId)
-        .maybeSingle();
-
-      if (gameData && gameData.creator_id !== user.id) {
-        const playerName = user.name || 'A player';
+      if (gameData.creator_id !== user.id) {
         await supabase.from('notifications').insert({
           user_id: gameData.creator_id,
           type: 'join_request',
@@ -234,7 +284,7 @@ export const [GamesProvider, useGames] = createContextHook(() => {
         });
       }
 
-      return { success: true, gameId };
+      return { success: true, gameId, autoApproved: false };
     },
     onSuccess: () => {
       refreshGames();
