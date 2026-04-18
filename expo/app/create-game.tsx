@@ -106,7 +106,10 @@ const EQUIPMENT_OPTIONS: { name: string; emoji: string }[] = [
 ];
 
 const HOURS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
-const MINUTES = ['00', '30'];
+// Full minute range so the past-time guard can land on a still-valid
+// slot even within the current hour (e.g. at 4:06 PM, 4:05 is past but
+// 4:10 is still future). Was ['00','30'] before.
+const MINUTES = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
 const MERIDIEMS = ['AM', 'PM'];
 const WHEEL_ITEM_HEIGHT = 40;
 const VISIBLE_ITEMS = 3;
@@ -143,43 +146,58 @@ function WheelColumn({ items, selected, onSelect, width = 56, isDisabled }: {
   const scrollRef = useRef<ScrollView>(null);
   const centerOffset = Math.floor(VISIBLE_ITEMS / 2); // padding items above/below
 
-  // Re-scroll whenever `selected` changes (not just mount), so when the
-  // parent auto-advances past a now-disabled item the wheel visually
-  // catches up instead of lying about the current choice.
+  // Ref-based guard to suppress handleScrollEnd during programmatic
+  // scrolls. Without this, every scrollTo() we issue fires the end
+  // handler, which in turn may call onSelect again — a ping-pong loop
+  // that previously manifested as wheels 'scrolling infinitely by
+  // themselves'. Numeric counter (not boolean) because two scroll
+  // events (momentum + drag-end) can fire per programmatic scroll.
+  const programmaticScrollCount = useRef(0);
+  const scrollProgrammatically = (targetIdx: number, animated: boolean) => {
+    programmaticScrollCount.current += 2; // expect up to 2 end events
+    (scrollRef.current as any)?.scrollTo?.({ y: targetIdx * WHEEL_ITEM_HEIGHT, animated });
+    (scrollRef.current as any)?.getNode?.()?.scrollTo?.({ y: targetIdx * WHEEL_ITEM_HEIGHT, animated });
+  };
+
+  // Re-scroll whenever `selected` changes — e.g. when the parent's
+  // past-time guard auto-advances the selection, the wheel should
+  // visually catch up instead of lying about the current choice.
   useEffect(() => {
     const idx = items.indexOf(selected);
     if (idx >= 0 && scrollRef.current) {
-      setTimeout(() => {
-        (scrollRef.current as any)?.scrollTo?.({ y: idx * WHEEL_ITEM_HEIGHT, animated: false });
-        // For Animated.ScrollView, need getNode() fallback
-        (scrollRef.current as any)?.getNode?.()?.scrollTo?.({ y: idx * WHEEL_ITEM_HEIGHT, animated: false });
-      }, 50);
+      setTimeout(() => scrollProgrammatically(idx, false), 50);
     }
   }, [selected, items]);
 
   const handleScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    // Ignore programmatic scrolls so we don't ping-pong with the
+    // effect above or with our own snap-forward below.
+    if (programmaticScrollCount.current > 0) {
+      programmaticScrollCount.current -= 1;
+      return;
+    }
+
     const y = e.nativeEvent.contentOffset.y;
     const index = Math.round(y / WHEEL_ITEM_HEIGHT);
     const clamped = Math.max(0, Math.min(index, items.length - 1));
 
     // If the user landed on a disabled item, hop forward to the next
     // enabled one. Falls back to the last enabled one if we're past the
-    // end (shouldn't happen given how we build these lists, but safe).
+    // end.
     let finalIdx = clamped;
     if (isDisabled && isDisabled(items[finalIdx])) {
       const forward = items.findIndex((it, i) => i >= clamped && !isDisabled(it));
       if (forward >= 0) finalIdx = forward;
       else {
-        // all remaining disabled — try the last enabled overall
         for (let i = items.length - 1; i >= 0; i--) {
           if (!isDisabled(items[i])) { finalIdx = i; break; }
         }
       }
-      // Visually snap to the corrected position
-      setTimeout(() => {
-        (scrollRef.current as any)?.scrollTo?.({ y: finalIdx * WHEEL_ITEM_HEIGHT, animated: true });
-        (scrollRef.current as any)?.getNode?.()?.scrollTo?.({ y: finalIdx * WHEEL_ITEM_HEIGHT, animated: true });
-      }, 0);
+      // Only issue a visual snap if we're actually moving — otherwise
+      // we burn a programmatic-scroll counter for nothing.
+      if (finalIdx !== clamped) {
+        setTimeout(() => scrollProgrammatically(finalIdx, true), 0);
+      }
     }
 
     if (items[finalIdx] !== selected) {
@@ -243,8 +261,7 @@ function WheelColumn({ items, selected, onSelect, width = 56, isDisabled }: {
               disabled={disabled}
               onPress={() => {
                 if (disabled) return;
-                (scrollRef.current as any)?.scrollTo?.({ y: index * WHEEL_ITEM_HEIGHT, animated: true });
-                (scrollRef.current as any)?.getNode?.()?.scrollTo?.({ y: index * WHEEL_ITEM_HEIGHT, animated: true });
+                scrollProgrammatically(index, true);
                 onSelect(item);
               }}
             >
