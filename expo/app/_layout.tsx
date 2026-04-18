@@ -55,55 +55,39 @@ const AppNavigationTheme = {
 // previous render) — it's harmless and the error would crash dev reloads.
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
-// expo-router (renderRootComponent, router-store) internally calls
-// SplashScreen._internal_preventAutoHideAsync / _internal_maybeHideAsync as
-// floating promises on every mount. After the splash is gone (fast refresh,
-// error boundary retry, Sentry wrap double-mount) those reject with
+// expo-router calls SplashScreen._internal_preventAutoHideAsync /
+// _internal_maybeHideAsync as floating promises on every mount
+// (renderRootComponent.js, router-store.js). After the native splash is
+// already hidden (Fast Refresh, error-boundary retry, Sentry's wrap
+// double-mount) the underlying native call rejects with
 // "No native splash screen registered for given view controller".
-// Harmless — filter just that one message everywhere it might surface.
-const SPLASH_NOISE = 'No native splash screen registered';
-
-// (1) Re-install Hermes' promise-rejection tracker with a wrapped onUnhandled.
-// @expo/metro-runtime already installed one that routes to LogBox.addException
-// (bypassing ErrorUtils); calling enablePromiseRejectionTracker again replaces
-// the active handler with ours.
-const hermes: any = (globalThis as any).HermesInternal;
-if (__DEV__ && hermes?.enablePromiseRejectionTracker && hermes?.hasPromise?.()) {
-  try {
-    const ExceptionsManager = require('@expo/metro-runtime/build/error-overlay/modules/ExceptionsManager').default;
-    hermes.enablePromiseRejectionTracker({
-      allRejections: true,
-      onUnhandled: (id: number, rejection: any) => {
-        const msg = rejection?.message || String(rejection ?? '');
-        if (msg.includes(SPLASH_NOISE)) return;
-        // Re-create the same rejection error metro-runtime would have built.
-        const prefix = `Uncaught (in promise, id: ${id})`;
-        const err: any = new Error(`${prefix} ${msg}`, { cause: rejection });
-        err.stack = rejection?.stack
-          ? `${prefix} ${rejection.stack}`
-          : `${prefix} ${msg}`;
-        ExceptionsManager.handleException(err);
-      },
-      onHandled: (id: number) => {
-        console.warn(
-          `Promise rejection handled (id: ${id})\nThis means you can ignore any previous messages of the form "Uncaught (in promise, id: ${id})"`,
-        );
-      },
-    });
-  } catch {
-    // If the metro-runtime path moves, fall through — other filters below still help.
+// It's harmless — patch expo-router's splash wrapper so those promises
+// resolve instead of rejecting. This stops the rejection at the source,
+// before any tracker/LogBox/ErrorUtils path sees it.
+try {
+  const routerSplash = require('expo-router/build/utils/splash');
+  const SPLASH_NOISE = 'No native splash screen registered';
+  const wrap = <T extends (...args: any[]) => Promise<any>>(fn: T): T =>
+    (async (...args: any[]) => {
+      try {
+        return await fn(...args);
+      } catch (e: any) {
+        if ((e?.message || String(e)).includes(SPLASH_NOISE)) return undefined;
+        throw e;
+      }
+    }) as unknown as T;
+  if (typeof routerSplash._internal_preventAutoHideAsync === 'function') {
+    routerSplash._internal_preventAutoHideAsync = wrap(
+      routerSplash._internal_preventAutoHideAsync,
+    );
   }
-}
-
-// (2) Belt-and-suspenders: wrap ErrorUtils global handler for anything that
-// still flows through it.
-const __origGlobalHandler = (globalThis as any).ErrorUtils?.getGlobalHandler?.();
-if ((globalThis as any).ErrorUtils?.setGlobalHandler && __origGlobalHandler) {
-  (globalThis as any).ErrorUtils.setGlobalHandler((err: any, isFatal: boolean) => {
-    const msg = err?.message || String(err);
-    if (msg.includes(SPLASH_NOISE)) return;
-    __origGlobalHandler(err, isFatal);
-  });
+  if (typeof routerSplash._internal_maybeHideAsync === 'function') {
+    routerSplash._internal_maybeHideAsync = wrap(
+      routerSplash._internal_maybeHideAsync,
+    );
+  }
+} catch {
+  // If the path ever moves, fail open — error is cosmetic.
 }
 
 const queryClient = new QueryClient({
