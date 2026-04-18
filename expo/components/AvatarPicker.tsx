@@ -10,6 +10,7 @@ import {
   Dimensions,
   TouchableWithoutFeedback,
   Platform,
+  Modal,
 } from 'react-native';
 import { AvatarId } from '@/types';
 import { AVATARS } from '@/constants/avatars';
@@ -120,8 +121,19 @@ export default function AvatarPicker({ visible, currentAvatar, onSelect, onClose
 
   if (!visible && !isVisible.current) return null;
 
+  // Render inside a native Modal so the sheet sits above the custom tab bar
+  // (which lives in its own absolute layer). Previously the sheet rendered
+  // inside the Profile screen and the tab bar drew on top of the avatar
+  // grid and Done button.
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+    <Modal
+      visible={visible || isVisible.current}
+      transparent
+      animationType="none"
+      statusBarTranslucent
+      onRequestClose={dismiss}
+    >
+      <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       {/* Backdrop */}
       <TouchableWithoutFeedback onPress={dismiss}>
         <Animated.View
@@ -179,7 +191,8 @@ export default function AvatarPicker({ visible, currentAvatar, onSelect, onClose
           <Text style={styles.closeText}>Done</Text>
         </TouchableOpacity>
       </Animated.View>
-    </View>
+      </View>
+    </Modal>
   );
 }
 

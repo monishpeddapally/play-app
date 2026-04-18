@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   StyleSheet,
   Text,
@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MapPin, Clock, Users, ChevronRight, Zap } from 'lucide-react-native';
-import { router, Href } from 'expo-router';
+import { router, Href, useFocusEffect } from 'expo-router';
 import { safeHaptics, Haptics } from '@/lib/haptics';
 
 import { useGames } from '@/providers/GamesProvider';
@@ -43,6 +43,15 @@ export default function HomeScreen() {
   const { user, isSignedIn } = useUser();
   const { games, myCreatedGames, myJoinedGames, isLoading, refreshGames, isGameJoined, isGameCreator } = useGames();
   const { showAlert, AlertComponent } = useCustomAlert();
+
+  // Refresh games list whenever the Home tab regains focus. This ensures a
+  // match the user just created (and then tapped back to Home) appears
+  // immediately rather than after the stale window.
+  useFocusEffect(
+    useCallback(() => {
+      refreshGames();
+    }, [refreshGames])
+  );
 
   // "Today's match" banner: surfaces the match the user is going to *today*
   // so they don't have to dig into the Activity tab. Host's created match

@@ -23,6 +23,19 @@ export default function SettingsScreen() {
   const { user, signOut } = useUser();
   const { showAlert, AlertComponent } = useCustomAlert();
 
+  // Delete account flow.
+  //
+  // Order matters:
+  //   1. router.replace('/auth') FIRST — unmounts the tab screens while the
+  //      user row still exists, so their useGames/useFriends queries don't
+  //      fire another round-trip against a row that's about to disappear.
+  //   2. delete the users row — FK cascades wipe everything else.
+  //   3. signOut() — clears local auth state + queryClient.clear().
+  //
+  // Previously the flow was: delete → showAlert → signOut, leaving the
+  // Settings screen mounted on top of signed-out providers while queries
+  // thrashed. On some devices the chain of state changes made the UI appear
+  // frozen. Navigating away first avoids that entirely.
   const handleDeleteAccount = async () => {
     showAlert(
       'Delete Account',
@@ -33,21 +46,26 @@ export default function SettingsScreen() {
           text: 'Delete',
           style: 'destructive',
           onPress: async () => {
+            if (!user?.id) return;
+            const userId = user.id;
             try {
-              if (!user?.id) return;
+              // Navigate away first so mounted tabs stop querying this user.
+              router.replace('/auth' as any);
 
               // FK cascades from users handle the rest:
               // friendships, games, game_participants, game_requests, notifications,
               // reliability_events, venues, player_ratings, karma_points, karma_summary
               // all have ON DELETE CASCADE. mvp_vote_user_id is ON DELETE SET NULL.
-              const { error } = await supabase.from('users').delete().eq('id', user.id);
+              const { error } = await supabase.from('users').delete().eq('id', userId);
               if (error) throw error;
 
+              await signOut();
               safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
-              showAlert('Account Deleted', 'Your account has been permanently deleted.');
-              signOut();
             } catch (error: any) {
               console.warn('Delete account error:', error);
+              // Best-effort sign out so the session is never left in a
+              // half-deleted state on the device.
+              try { await signOut(); } catch {}
               showAlert('Error', 'Failed to delete account. Please contact support.');
             }
           },

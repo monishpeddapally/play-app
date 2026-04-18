@@ -47,7 +47,11 @@ export const [GamesProvider, useGames] = createContextHook(() => {
   const { user, isSignedIn } = useUser();
   const queryClient = useQueryClient();
 
-  // Browse all open games (future only)
+  // Browse all open games (future only).
+  //
+  // Shorter staleTime + refetchOnMount ensures that when the home screen is
+  // focused right after creating/joining a match, the new match shows up
+  // immediately instead of waiting on the stale 2-minute window.
   const gamesQuery = useQuery({
     queryKey: ['games'],
     queryFn: async () => {
@@ -71,8 +75,9 @@ export const [GamesProvider, useGames] = createContextHook(() => {
         return [];
       }
     },
-    staleTime: 1000 * 60 * 2,
+    staleTime: 1000 * 30,
     refetchInterval: 1000 * 60 * 2,
+    refetchOnMount: 'always',
   });
 
   // My created + joined games (including past for "Past Matches")
@@ -110,7 +115,11 @@ export const [GamesProvider, useGames] = createContextHook(() => {
       }
     },
     enabled: !!isSignedIn && !!user,
-    staleTime: 1000 * 60 * 2,
+    // Shorter staleTime + refetch on mount so "My Matches" reflects a match
+    // the user just created the instant they switch tabs, rather than after
+    // a 2-minute stale window.
+    staleTime: 1000 * 30,
+    refetchOnMount: 'always',
   });
 
   const refreshGames = useCallback(async () => {
@@ -202,8 +211,12 @@ export const [GamesProvider, useGames] = createContextHook(() => {
 
       return game;
     },
-    onSuccess: () => {
-      refreshGames();
+    onSuccess: async () => {
+      // Await the invalidation so callers that await mutateAsync can also
+      // rely on fresh query data being in flight before they navigate. This
+      // fixes a race where the user created a game, router.back()'d, and
+      // then saw an empty list because the queries hadn't refetched yet.
+      await refreshGames();
     },
   });
 

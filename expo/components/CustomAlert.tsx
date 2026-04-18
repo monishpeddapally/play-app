@@ -94,7 +94,37 @@ export default function CustomAlert({
   );
 }
 
-// Helper hook to use CustomAlert imperatively
+// Internal: renders the alert based on current state. Declared outside the
+// hook so its component identity is stable — React won't unmount/remount the
+// underlying Modal every time the parent screen re-renders.
+function AlertRenderer({
+  state,
+  onDismiss,
+}: {
+  state: { visible: boolean; title: string; message?: string; buttons?: AlertButton[] };
+  onDismiss: () => void;
+}) {
+  return (
+    <CustomAlert
+      visible={state.visible}
+      title={state.title}
+      message={state.message}
+      buttons={state.buttons}
+      onDismiss={onDismiss}
+    />
+  );
+}
+
+// Helper hook to use CustomAlert imperatively.
+//
+// IMPORTANT: AlertComponent below is bound to AlertRenderer (a module-level
+// component). Previously we returned an inline arrow function, which gave
+// the component a new identity on every render. When a parent screen
+// re-rendered (e.g. after a successful mutation invalidated a query), React
+// treated old and new AlertComponent as different component types and
+// fully unmounted/remounted the underlying Modal — producing a visible
+// "flash" that made Add Friend and similar confirmations appear to do
+// nothing.
 export function useCustomAlert() {
   const [alertState, setAlertState] = React.useState<{
     visible: boolean;
@@ -103,27 +133,27 @@ export function useCustomAlert() {
     buttons?: AlertButton[];
   }>({ visible: false, title: '' });
 
-  const showAlert = (title: string, message?: string, buttons?: AlertButton[]) => {
-    setAlertState({
-      visible: true,
-      title,
-      message,
-      buttons: buttons || [{ text: 'OK', style: 'default' }],
-    });
-  };
+  const showAlert = React.useCallback(
+    (title: string, message?: string, buttons?: AlertButton[]) => {
+      setAlertState({
+        visible: true,
+        title,
+        message,
+        buttons: buttons || [{ text: 'OK', style: 'default' }],
+      });
+    },
+    []
+  );
 
-  const dismissAlert = () => {
+  const dismissAlert = React.useCallback(() => {
     setAlertState((prev) => ({ ...prev, visible: false }));
-  };
+  }, []);
 
+  // Bind AlertRenderer with current state; AlertRenderer itself is a stable
+  // component type (defined at module scope), so only its props change —
+  // the Modal stays mounted across re-renders.
   const AlertComponent = () => (
-    <CustomAlert
-      visible={alertState.visible}
-      title={alertState.title}
-      message={alertState.message}
-      buttons={alertState.buttons}
-      onDismiss={dismissAlert}
-    />
+    <AlertRenderer state={alertState} onDismiss={dismissAlert} />
   );
 
   return { showAlert, dismissAlert, AlertComponent };

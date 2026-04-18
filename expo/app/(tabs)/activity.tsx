@@ -11,7 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Calendar, Clock, MapPin, Users, ChevronRight, Bell, UserPlus, UserMinus, CheckCircle, XCircle } from 'lucide-react-native';
 import { Haptics } from '@/lib/haptics';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { toLocalDateString } from '@/lib/date-utils';
 import { formatLabel } from '@/lib/format-labels';
 
@@ -110,6 +110,16 @@ export default function MyMatchesScreen() {
   useEffect(() => {
     fetchNotifications();
   }, [fetchNotifications]);
+
+  // Refresh games + notifications whenever this tab regains focus. Without
+  // this, a match the user just created on another screen can take up to
+  // the stale window to appear in 'Upcoming'.
+  useFocusEffect(
+    useCallback(() => {
+      refreshGames();
+      fetchNotifications();
+    }, [refreshGames, fetchNotifications])
+  );
 
   const unreadCount = notifications.filter(n => !n.read).length;
 
