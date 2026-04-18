@@ -5,6 +5,8 @@
   "scripts": {
     "start": "npx expo start",
     "start:tunnel": "npx expo start --tunnel",
+    "test:smoke": "tsx tests/smoke.ts",
+    "typecheck": "tsc --noEmit",
     "lint": "expo lint"
   },
   "dependencies": {
@@ -59,6 +61,7 @@
     "@types/react": "~19.1.10",
     "eslint": "^9.31.0",
     "eslint-config-expo": "~10.0.0",
+    "tsx": "^4.21.0",
     "typescript": "~5.9.2"
   },
   "private": true
