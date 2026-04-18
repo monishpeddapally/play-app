@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   StyleSheet,
   Text,
@@ -56,6 +56,25 @@ export default function OnboardingScreen() {
   const insets = useSafeAreaInsets();
 
   const [name, setName] = useState(user?.name || '');
+  const nameInputRef = useRef<TextInput>(null);
+
+  // When the user taps the name field we want the whole current value
+  // selected, so the next keystroke replaces it instead of appending.
+  // selectTextOnFocus handles iOS natively; on Android we reinforce with a
+  // setNativeProps call on the next tick (some RN/Android combos ignore the
+  // prop until focus settles).
+  const handleNameFocus = () => {
+    if (Platform.OS === 'android') {
+      const len = name.length;
+      if (len > 0) {
+        requestAnimationFrame(() => {
+          nameInputRef.current?.setNativeProps({
+            selection: { start: 0, end: len },
+          });
+        });
+      }
+    }
+  };
   const [primaryRole, setPrimaryRole] = useState(
     (user as any)?.primary_role || ''
   );
@@ -130,9 +149,12 @@ export default function OnboardingScreen() {
           {/* Name */}
           <Text style={styles.fieldLabel}>What should we call you?</Text>
           <TextInput
+            ref={nameInputRef}
             style={styles.input}
             value={name}
             onChangeText={setName}
+            onFocus={handleNameFocus}
+            selectTextOnFocus
             placeholder="Your name"
             placeholderTextColor={DARK.secondaryText}
             autoCapitalize="words"
