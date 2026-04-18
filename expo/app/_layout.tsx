@@ -55,6 +55,31 @@ const AppNavigationTheme = {
 // previous render) — it's harmless and the error would crash dev reloads.
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
+// expo-router (renderRootComponent, router-store) internally calls
+// SplashScreen._internal_preventAutoHideAsync / _internal_maybeHideAsync as
+// floating promises on every mount. After the splash is gone (fast refresh,
+// error boundary retry, Sentry wrap double-mount) those reject with
+// "No native splash screen registered for given view controller".
+// It's harmless — swallow just that one message, let everything else through.
+const __origGlobalHandler = (globalThis as any).ErrorUtils?.getGlobalHandler?.();
+if ((globalThis as any).ErrorUtils?.setGlobalHandler && __origGlobalHandler) {
+  (globalThis as any).ErrorUtils.setGlobalHandler((err: any, isFatal: boolean) => {
+    const msg = err?.message || String(err);
+    if (msg.includes('No native splash screen registered')) return;
+    __origGlobalHandler(err, isFatal);
+  });
+}
+// Also filter the promise-rejection tracker used by React Native.
+const rnTracker = require('react-native/Libraries/promiseRejectionTrackingOptions');
+if (rnTracker?.default) {
+  const origOnUnhandled = rnTracker.default.onUnhandled;
+  rnTracker.default.onUnhandled = (id: number, err: any) => {
+    const msg = err?.message || String(err);
+    if (msg.includes('No native splash screen registered')) return;
+    origOnUnhandled?.(id, err);
+  };
+}
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
