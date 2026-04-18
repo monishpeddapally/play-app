@@ -22,7 +22,7 @@ import {
 } from 'lucide-react-native';
 import { router } from 'expo-router';
 import { safeHaptics, Haptics } from '@/lib/haptics';
-import { toLocalDateString } from '@/lib/date-utils';
+import { toLocalDateString, parseGameDateTime } from '@/lib/date-utils';
 
 import { useGames } from '@/providers/GamesProvider';
 import { useCustomAlert } from '@/components/CustomAlert';
@@ -356,6 +356,22 @@ export default function CreateGameScreen() {
       showAlert('Venue Required', 'Please enter a venue name');
       return;
     }
+
+    // Block creating a match whose start time is already in the past.
+    // The date picker already forbids past dates, but nothing stopped a
+    // host from picking today + a time earlier than now. Use a small (2 min)
+    // grace window so a host who taps Create right at the top of the hour
+    // isn't rejected for being a few seconds late.
+    const startsAt = parseGameDateTime(date, startTime);
+    const GRACE_MS = 2 * 60 * 1000;
+    if (!isNaN(startsAt.getTime()) && startsAt.getTime() + GRACE_MS < Date.now()) {
+      showAlert(
+        'Pick a future time',
+        'This match would start in the past. Please choose a later start time.'
+      );
+      return;
+    }
+
     if (isCreating) return;
     setIsCreating(true);
     try {
