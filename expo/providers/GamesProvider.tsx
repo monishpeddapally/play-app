@@ -1,10 +1,14 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import createContextHook from '@nkzw/create-context-hook';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Game, GameRequest } from '@/types';
 import { useUser } from './UserProvider';
 import { supabase } from '@/lib/supabase-client';
 import { parseGameDateTime } from '@/lib/date-utils';
+
+// Synchronous module-load marker. If you don't see this in the logs, the
+// module never got imported (e.g. a provider higher up threw during render).
+console.log('[GamesProvider] module loaded, supabase client:', !!supabase);
 
 const mapGame = (g: any): Game => ({
   id: g.id,
@@ -47,6 +51,42 @@ export const [GamesProvider, useGames] = createContextHook(() => {
   const { user, isSignedIn } = useUser();
   const queryClient = useQueryClient();
 
+  // Per-mount diagnostic — this fires once when GamesProvider mounts. If this
+  // doesn't appear in logs, the provider is not in the mounted tree (the
+  // splash patch or an error boundary may be swallowing the root render).
+  // Also does a one-time direct supabase call to prove the client works
+  // end-to-end, so we can distinguish "React Query isn't firing" from
+  // "Supabase itself is broken".
+  useEffect(() => {
+    console.log(
+      '[GamesProvider] mounted — isSignedIn=',
+      isSignedIn,
+      'user.id=',
+      user?.id,
+    );
+    (async () => {
+      try {
+        const now = new Date();
+        const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        const { data, error } = await supabase
+          .from('games')
+          .select('id, date, status, creator_id')
+          .in('status', ['open', 'full'])
+          .gte('date', today);
+        console.log(
+          '[GamesProvider] direct probe — today=',
+          today,
+          'returned=',
+          data?.length ?? 'null',
+          'error=',
+          error ? String(error.message || error) : 'none',
+        );
+      } catch (e: any) {
+        console.warn('[GamesProvider] direct probe threw:', e?.message || String(e));
+      }
+    })();
+  }, [isSignedIn, user?.id]);
+
   // Browse all open games (future only).
   //
   // Shorter staleTime + refetchOnMount ensures that when the home screen is
@@ -85,6 +125,20 @@ export const [GamesProvider, useGames] = createContextHook(() => {
     refetchInterval: 1000 * 60 * 2,
     refetchOnMount: 'always',
   });
+
+  // Tracks every render of this provider — lets us see query status changing
+  // over time even if the queryFn itself never runs (which would be a sign
+  // the query isn't being registered with the QueryClient).
+  console.log(
+    '[GamesProvider] render — gamesQuery status=',
+    gamesQuery.status,
+    'fetchStatus=',
+    gamesQuery.fetchStatus,
+    'dataLen=',
+    gamesQuery.data?.length ?? 'undef',
+    'error=',
+    gamesQuery.error ? String((gamesQuery.error as any)?.message || gamesQuery.error) : 'none',
+  );
 
   // My created + joined games (including past for "Past Matches")
   const myGamesQuery = useQuery({
