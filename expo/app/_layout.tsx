@@ -60,24 +60,50 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 // floating promises on every mount. After the splash is gone (fast refresh,
 // error boundary retry, Sentry wrap double-mount) those reject with
 // "No native splash screen registered for given view controller".
-// It's harmless — swallow just that one message, let everything else through.
+// Harmless — filter just that one message everywhere it might surface.
+const SPLASH_NOISE = 'No native splash screen registered';
+
+// (1) Re-install Hermes' promise-rejection tracker with a wrapped onUnhandled.
+// @expo/metro-runtime already installed one that routes to LogBox.addException
+// (bypassing ErrorUtils); calling enablePromiseRejectionTracker again replaces
+// the active handler with ours.
+const hermes: any = (globalThis as any).HermesInternal;
+if (__DEV__ && hermes?.enablePromiseRejectionTracker && hermes?.hasPromise?.()) {
+  try {
+    const ExceptionsManager = require('@expo/metro-runtime/build/error-overlay/modules/ExceptionsManager').default;
+    hermes.enablePromiseRejectionTracker({
+      allRejections: true,
+      onUnhandled: (id: number, rejection: any) => {
+        const msg = rejection?.message || String(rejection ?? '');
+        if (msg.includes(SPLASH_NOISE)) return;
+        // Re-create the same rejection error metro-runtime would have built.
+        const prefix = `Uncaught (in promise, id: ${id})`;
+        const err: any = new Error(`${prefix} ${msg}`, { cause: rejection });
+        err.stack = rejection?.stack
+          ? `${prefix} ${rejection.stack}`
+          : `${prefix} ${msg}`;
+        ExceptionsManager.handleException(err);
+      },
+      onHandled: (id: number) => {
+        console.warn(
+          `Promise rejection handled (id: ${id})\nThis means you can ignore any previous messages of the form "Uncaught (in promise, id: ${id})"`,
+        );
+      },
+    });
+  } catch {
+    // If the metro-runtime path moves, fall through — other filters below still help.
+  }
+}
+
+// (2) Belt-and-suspenders: wrap ErrorUtils global handler for anything that
+// still flows through it.
 const __origGlobalHandler = (globalThis as any).ErrorUtils?.getGlobalHandler?.();
 if ((globalThis as any).ErrorUtils?.setGlobalHandler && __origGlobalHandler) {
   (globalThis as any).ErrorUtils.setGlobalHandler((err: any, isFatal: boolean) => {
     const msg = err?.message || String(err);
-    if (msg.includes('No native splash screen registered')) return;
+    if (msg.includes(SPLASH_NOISE)) return;
     __origGlobalHandler(err, isFatal);
   });
-}
-// Also filter the promise-rejection tracker used by React Native.
-const rnTracker = require('react-native/Libraries/promiseRejectionTrackingOptions');
-if (rnTracker?.default) {
-  const origOnUnhandled = rnTracker.default.onUnhandled;
-  rnTracker.default.onUnhandled = (id: number, err: any) => {
-    const msg = err?.message || String(err);
-    if (msg.includes('No native splash screen registered')) return;
-    origOnUnhandled?.(id, err);
-  };
 }
 
 const queryClient = new QueryClient({
