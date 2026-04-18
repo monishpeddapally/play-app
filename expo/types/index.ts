@@ -37,10 +37,18 @@ export interface Game {
   // When true, join requests auto-approve — player joins the squad
   // immediately without waiting for host approval. Defaults to false.
   auto_approve?: boolean;
+  // Basic scorecard (host-only editable, visible to all participants
+  // after a match completes). Nulls mean no scorecard has been entered.
+  team_a_runs?: number | null;
+  team_b_runs?: number | null;
+  winning_team?: 'A' | 'B' | 'tie' | null;
+  result_notes?: string | null;
   creator_name?: string;
   creator_avatar_id?: AvatarId;
   created_at?: string;
 }
+
+export type ArrivalStatus = 'on_the_way' | 'running_late' | 'cant_make_it' | 'arrived';
 
 export interface GameParticipant {
   id: string;
@@ -49,16 +57,24 @@ export interface GameParticipant {
   user_name?: string;
   joined_at: string;
   status: 'joined' | 'cancelled';
+  // Post-match: did they show up? NULL until they've answered.
+  attended?: boolean | null;
+  // Who this player voted for as MVP (one vote per participant).
+  mvp_vote_user_id?: string | null;
+  // Live status signal for teammates on match day.
+  arrival_status?: ArrivalStatus | null;
+  arrival_status_updated_at?: string | null;
 }
 
 export interface GameRequest {
   id: string;
   game_id: string;
   user_id: string;
-  status: 'pending' | 'approved' | 'rejected';
+  status: 'pending' | 'approved' | 'rejected' | 'expired' | 'cancelled';
   message?: string;
   created_at: string;
   updated_at?: string;
+  expires_at?: string | null;
   // Joined user data
   user?: UserProfile;
 }

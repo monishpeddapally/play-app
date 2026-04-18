@@ -74,6 +74,42 @@ export default function GameDetailScreen() {
   // 'Requested' without waiting for the query cache to refetch.
   const [justRequestedIds, setJustRequestedIds] = useState<Set<string>>(new Set());
 
+  // Match-day status chips. We want teammates to answer a one-tap
+  // "are you still coming?" the morning of the match. Only show today
+  // and the day of (treat 'today' = same YYYY-MM-DD as game.date).
+  // Updates are optimistic locally so the UI feels instant.
+  const updateArrivalStatus = async (
+    status: 'on_the_way' | 'running_late' | 'cant_make_it' | 'arrived'
+  ) => {
+    if (!user?.id || !game) return;
+    const me = participants.find((p: any) => p.user_id === user.id);
+    if (!me) return;
+    // Toggle off if they tap the active chip.
+    const next = me.arrival_status === status ? null : status;
+    safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
+    // Optimistic
+    setParticipants((prev) =>
+      prev.map((p: any) =>
+        p.user_id === user.id
+          ? { ...p, arrival_status: next, arrival_status_updated_at: new Date().toISOString() }
+          : p
+      )
+    );
+    try {
+      await supabase
+        .from('game_participants')
+        .update({
+          arrival_status: next,
+          arrival_status_updated_at: new Date().toISOString(),
+        })
+        .eq('id', me.id);
+    } catch (e: any) {
+      console.warn('Failed to update arrival status:', e);
+      // Revert on failure
+      fetchGame();
+    }
+  };
+
   const handleAddSquadFriend = async (targetUserId: string) => {
     if (!targetUserId) return;
     setJustRequestedIds((prev) => {
@@ -135,7 +171,18 @@ export default function GameDetailScreen() {
           .select('*, user:users(name, avatar_id, primary_role, batting_position, bowling_type, reliability_score, games_played)')
           .eq('game_id', id)
           .order('created_at', { ascending: false });
-        if (!reqsError && reqs) setRequests(reqs as GameRequest[]);
+        if (!reqsError && reqs) {
+          // Client-side: treat any pending request older than its expires_at
+          // as effectively expired so the host UI stays clean even before
+          // the server-side sweeper runs.
+          const now = Date.now();
+          const visible = (reqs as GameRequest[]).filter((r: any) => {
+            if (r.status !== 'pending') return true;
+            if (!r.expires_at) return true;
+            return new Date(r.expires_at).getTime() > now;
+          });
+          setRequests(visible);
+        }
       }
 
       if (user?.id && gameData.creator_id !== user.id) {
@@ -483,6 +530,74 @@ export default function GameDetailScreen() {
 
         <View style={styles.body}>
 
+          {/* ── Scorecard (post-match, read-only for non-hosts) ── */}
+          {isPastGame && (game.team_a_runs != null || game.team_b_runs != null || game.winning_team) && (
+            <View style={styles.scorecard}>
+              <Text style={styles.scorecardLabel}>RESULT</Text>
+              <View style={styles.scoreGrid}>
+                <View style={styles.scoreTeam}>
+                  <Text style={styles.scoreTeamName}>Team A</Text>
+                  <Text style={styles.scoreTeamRuns}>{game.team_a_runs ?? '-'}</Text>
+                </View>
+                <Text style={styles.scoreVs}>vs</Text>
+                <View style={styles.scoreTeam}>
+                  <Text style={styles.scoreTeamName}>Team B</Text>
+                  <Text style={styles.scoreTeamRuns}>{game.team_b_runs ?? '-'}</Text>
+                </View>
+              </View>
+              {game.winning_team && (
+                <Text style={styles.winnerLabel}>
+                  {game.winning_team === 'tie' ? 'Match tied' : `Team ${game.winning_team} won`}
+                </Text>
+              )}
+              {game.result_notes ? (
+                <Text style={styles.resultNotes}>{game.result_notes}</Text>
+              ) : null}
+            </View>
+          )}
+
+          {/* ── Match-day arrival status chips ── */}
+          {/* Show only on the day of the match for signed-in participants
+              (including the host). Gives teammates a live "who's coming?"
+              signal without chat. Hidden once the match date passes. */}
+          {(() => {
+            const today = toLocalDateString(new Date());
+            const isMatchDay = game.date === today && game.status !== 'cancelled';
+            const myPart = participants.find((p: any) => p.user_id === user?.id);
+            if (!isMatchDay || !myPart) return null;
+            const chips: { key: 'on_the_way' | 'running_late' | 'cant_make_it' | 'arrived'; label: string; color: string }[] = [
+              { key: 'on_the_way', label: 'On my way', color: DARK.green },
+              { key: 'running_late', label: 'Running late', color: DARK.orange },
+              { key: 'arrived', label: 'Arrived', color: DARK.green },
+              { key: 'cant_make_it', label: "Can't make it", color: DARK.red },
+            ];
+            return (
+              <View style={styles.statusChipsWrap}>
+                <Text style={styles.statusChipsHeader}>Your status</Text>
+                <View style={styles.statusChipsRow}>
+                  {chips.map((c) => {
+                    const active = myPart.arrival_status === c.key;
+                    return (
+                      <TouchableOpacity
+                        key={c.key}
+                        style={[
+                          styles.statusChip,
+                          active && { backgroundColor: c.color + '22', borderColor: c.color },
+                        ]}
+                        onPress={() => updateArrivalStatus(c.key)}
+                        activeOpacity={0.75}
+                      >
+                        <Text style={[styles.statusChipText, active && { color: c.color }]}>
+                          {c.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+            );
+          })()}
+
           {/* ── Spots ── */}
           <View style={styles.spotsRow}>
             <Users color={isPastGame ? DARK.secondaryText : DARK.green} size={16} />
@@ -591,6 +706,18 @@ export default function GameDetailScreen() {
                   p.user_id &&
                   (hasPendingRequestTo(p.user_id) || justRequestedIds.has(p.user_id));
                 const showAction = isSignedIn && !isSelf && !!p.user_id;
+                const today = toLocalDateString(new Date());
+                const isMatchDay = game.date === today && game.status !== 'cancelled';
+                const statusLabel =
+                  isMatchDay && p.arrival_status
+                    ? p.arrival_status === 'on_the_way'
+                      ? { text: 'On the way', color: DARK.green }
+                      : p.arrival_status === 'running_late'
+                      ? { text: 'Running late', color: DARK.orange }
+                      : p.arrival_status === 'arrived'
+                      ? { text: 'Arrived', color: DARK.green }
+                      : { text: "Can't make it", color: DARK.red }
+                    : null;
                 return (
                   <TouchableOpacity
                     key={p.id || p.user_id}
@@ -603,7 +730,11 @@ export default function GameDetailScreen() {
                       <Text style={styles.squadName} numberOfLines={1}>
                         {pUser.name || 'Player'}{isSelf ? ' (You)' : ''}
                       </Text>
-                      {(pUser.primary_role || pUser.batting_position) && (
+                      {statusLabel ? (
+                        <Text style={[styles.squadMeta, { color: statusLabel.color, fontWeight: '700' }]} numberOfLines={1}>
+                          {statusLabel.text}
+                        </Text>
+                      ) : (pUser.primary_role || pUser.batting_position) && (
                         <Text style={styles.squadMeta} numberOfLines={1}>
                           {[
                             pUser.primary_role ? displayLabel(pUser.primary_role, ROLE_LABELS) : null,
@@ -733,6 +864,20 @@ export default function GameDetailScreen() {
           <View style={{ height: 110 }} />
         </View>
       </ScrollView>
+
+      {/* ── Bottom CTA (past-match review) ── */}
+      {isPastGame && game.status !== 'cancelled' && (isCreator || joined) && (
+        <View style={styles.bottomBar}>
+          <TouchableOpacity
+            style={styles.primaryBtn}
+            onPress={() => router.push(`/post-match/${game.id}` as any)}
+          >
+            <Text style={styles.primaryBtnText}>
+              {isCreator ? 'Enter Result' : 'Review Match'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
       {/* ── Bottom CTA ── */}
       {game.status !== 'cancelled' && !isPastGame && (
@@ -886,6 +1031,94 @@ const styles = StyleSheet.create({
 
   // Notes
   notesText: { fontSize: 15, color: DARK.text, lineHeight: 22 },
+
+  // Scorecard
+  scorecard: {
+    backgroundColor: DARK.card,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: DARK.cardBorder,
+    padding: 16,
+    marginBottom: 20,
+  },
+  scorecardLabel: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: DARK.secondaryText,
+    letterSpacing: 1,
+    marginBottom: 10,
+  },
+  scoreGrid: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  scoreTeam: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  scoreTeamName: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: DARK.secondaryText,
+    marginBottom: 4,
+  },
+  scoreTeamRuns: {
+    fontSize: 28,
+    fontWeight: '800',
+    color: DARK.text,
+    letterSpacing: -0.5,
+  },
+  scoreVs: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: DARK.secondaryText,
+    marginHorizontal: 10,
+  },
+  winnerLabel: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: DARK.green,
+    textAlign: 'center',
+    marginTop: 10,
+  },
+  resultNotes: {
+    fontSize: 13,
+    color: DARK.secondaryText,
+    textAlign: 'center',
+    marginTop: 6,
+    fontStyle: 'italic',
+  },
+
+  // Arrival status chips (match day)
+  statusChipsWrap: {
+    marginBottom: 18,
+  },
+  statusChipsHeader: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: DARK.secondaryText,
+    letterSpacing: 0.6,
+    marginBottom: 8,
+  },
+  statusChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  statusChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: DARK.card,
+    borderWidth: 1,
+    borderColor: DARK.cardBorder,
+  },
+  statusChipText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: DARK.secondaryText,
+  },
 
   // Squad
   squadRow: {
