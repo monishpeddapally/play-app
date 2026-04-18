@@ -1,133 +1,47 @@
-# Test Accounts for App Store Review
+# Test Account for App Store Review
 
-This document contains test account credentials for reviewing the Play app. These accounts demonstrate different user roles and features.
+Play is a cricket matchmaking app that uses **phone number + OTP** for sign-in
+(no email / password). To allow App Review to evaluate the full authenticated
+experience, we provide a demo phone number with a fixed OTP below.
 
-## Test Accounts
+## Demo account
 
-### 1. End User Account (Standard Player)
-This account demonstrates the basic user experience - browsing venues and booking time slots.
+- **Phone number:** `+1 555 012 0000`
+- **OTP code:** `123456`
+- **Pre-populated profile:** "Demo Reviewer", All-Rounder, intermediate skill
+- **Pre-populated matches:** 3 upcoming matches and 2 past matches in the
+  Seattle / Bellevue area to demonstrate the Home, Activity, and Match Detail
+  screens.
 
-- **Email:** `testuser@playapp.com`
-- **Password:** `TestUser2025!`
-- **Phone:** N/A (email login)
-- **Role:** End User
-- **Features to Test:**
-  - Browse available venues
-  - View venue details and time slots
-  - Book pickleball court time slots
-  - View booking history in "My Bookings"
-  - Update profile and stats
-  - Delete account functionality
+> This demo number is whitelisted in Supabase Auth. The OTP is hard-coded for
+> this number only and does not apply to real user phone numbers.
 
-### 2. Venue Owner Account
-This account demonstrates venue management capabilities for venue owners.
+## What to test
 
-- **Email:** `venueowner@playapp.com`
-- **Password:** `VenueOwner2025!`
-- **Phone:** N/A (email login)
-- **Role:** Venue Owner
-- **Features to Test:**
-  - All end user features (booking, browsing)
-  - "Manage Slots" option in Profile menu
-  - Select owned venues
-  - Add/delete time slots for specific dates
-  - Toggle slot availability (available/unavailable)
-  - View all time slots for owned venues
+1. **Sign in**
+   - Open the app → Home is browsable as guest
+   - Tap any match → "Request to Join" prompts sign-in
+   - Enter the demo phone number → receive OTP → enter `123456` → land on Home
+2. **Host a match**
+   - Tap "Host a Game" → pick format, venue, date, time → create
+3. **Join a match**
+   - Tap any match you don't own → "Request to Join" → add optional message → submit
+4. **Profile & cricket stats**
+   - Profile tab → view stats, edit name, pick avatar
+   - "Complete Cricket Profile" → 5-step role / batting / bowling wizard
+5. **Friends**
+   - Friends tab → search by name → send friend request → accept on other side
+6. **Delete account**
+   - Profile → Settings → Delete Account (fully erases all user data)
 
-### 3. Super Admin Account
-This account demonstrates administrative capabilities for managing all venues system-wide.
+## Notes for reviewers
 
-- **Email:** `admin@playapp.com`
-- **Password:** `SuperAdmin2025!`
-- **Phone:** N/A (email login)
-- **Role:** Super Admin
-- **Features to Test:**
-  - All end user features (booking, browsing)
-  - "Manage All Venues" option in Profile menu
-  - View all venues in the system
-  - Delete any venue (with cascading slot deletion)
-  - View venue details including owner information
+- The app is **free**. No in-app purchases, no subscriptions.
+- All communication between players stays inside the app — no external
+  services, no payment processing.
+- Location permission is only used to sort nearby matches. Declining is
+  supported; the app falls back to chronological ordering.
+- Calendar permission is only requested when the user taps "Add to Calendar"
+  on a match detail screen.
 
-## Pre-populated Test Data
-
-The test accounts above have been pre-configured with:
-
-- **Test Venues:** Several pickleball venues in different locations
-- **Test Slots:** Available time slots for the next 7 days
-- **Test Bookings:** Sample booking history for the end user account
-- **Test Payment Methods:** Stripe test mode is configured (no real charges)
-
-## Payment Testing
-
-The app uses Stripe in test mode. To test payment functionality:
-
-- Use test card: `4242 4242 4242 4242`
-- Any future expiry date (e.g., 12/28)
-- Any 3-digit CVC (e.g., 123)
-- Any 5-digit ZIP code (e.g., 12345)
-
-**Note:** No real charges will be processed. All payments are in Stripe test mode.
-
-## Important Notes
-
-1. **Account Deletion:** All accounts support account deletion via Profile > Delete Account. This permanently removes user data, bookings, and owned venues.
-
-2. **Email Verification:** Test accounts are pre-verified and ready to use immediately.
-
-3. **Support Contact:** support@playapp.com (displayed in Help & Support section)
-
-4. **Privacy Policy:** Available at https://play-privacy.vercel.app
-
-5. **No Beta Features:** All features are production-ready. No "coming soon" or "beta" labels.
-
-## Testing Flow Recommendations
-
-### For End User Role:
-1. Sign in with testuser@playapp.com
-2. Browse the Home tab to see available venues
-3. Tap on a venue to view details and time slots
-4. Book a time slot (use test card 4242 4242 4242 4242)
-5. Check "Bookings" tab to see confirmed booking
-6. Go to "Profile" tab to view stats and account options
-7. Test account deletion (optional - creates new test user if deleted)
-
-### For Venue Owner Role:
-1. Sign in with venueowner@playapp.com
-2. Go to Profile tab
-3. Tap "Manage Slots" menu item
-4. Select one of your owned venues
-5. Select today's date or future date
-6. Add new time slots using "Add Slot" button
-7. Toggle slot availability (tap Available/Unavailable badge)
-8. Delete a slot using trash icon
-9. Test booking flow as regular user
-
-### For Super Admin Role:
-1. Sign in with admin@playapp.com
-2. Go to Profile tab
-3. Tap "Manage All Venues" menu item
-4. View all venues in the system
-5. Tap on a venue to see details
-6. Test venue deletion (optional - removes venue and all slots)
-7. Verify cascading deletion works properly
-
-## Technical Details
-
-- **Platform:** iOS (iPhone only, no iPad support)
-- **Minimum iOS Version:** iOS 14.0+
-- **Authentication:** Email/password, Google OAuth, Phone (SMS)
-- **Database:** Supabase (PostgreSQL)
-- **Payments:** Stripe (test mode)
-- **Backend:** Supabase Edge Functions (serverless)
-
-## Contact for Review Issues
-
-If you encounter any issues during review:
-- Email: support@playapp.com
-- Response time: Within 24 hours
-
----
-
-**Generated:** December 29, 2025
-**App Version:** 1.0.0
-**Build Number:** 13
+For any issues during review, contact `monish11062002@gmail.com`.
