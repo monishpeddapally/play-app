@@ -209,11 +209,17 @@ export default function ProfileScreen() {
           </View>
         )}
 
-        {/* Complete profile CTA */}
-        {!(user as any)?.onboarding_completed && (
+        {/* Complete profile CTA — shown whenever any deep cricket fields
+            (batting / bowling / fielding / skill) are missing. After the
+            lightweight 2-field onboarding, this is the path to fill in
+            the full cricket profile. */}
+        {(!((user as any)?.batting_position) ||
+          !((user as any)?.bowling_type) ||
+          !((user as any)?.fielding_position) ||
+          !((user as any)?.skill_level)) && (
           <TouchableOpacity
             style={styles.completeProfileBtn}
-            onPress={() => router.push('/onboarding' as Href)}
+            onPress={() => router.push('/cricket-profile' as Href)}
           >
             <Text style={styles.completeProfileText}>Complete Cricket Profile</Text>
             <ChevronRight color={DARK.green} size={18} />

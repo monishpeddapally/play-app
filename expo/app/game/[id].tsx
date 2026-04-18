@@ -215,12 +215,20 @@ export default function GameDetailScreen() {
     Linking.openURL(url!).catch(() => Linking.openURL(`https://maps.google.com/?q=${encoded}`));
   };
 
+  // Deferred auth: guests tapping "Request to Join" jump to /auth with
+  // redirectTo pointing back at this game so they land right where they
+  // started and can tap Request to Join again (now signed in).
+  const routeGuestToAuth = () => {
+    safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
+    router.push({
+      pathname: '/auth',
+      params: { redirectTo: `/game/${game!.id}`, intent: 'join' },
+    } as any);
+  };
+
   const handleRequestToJoin = async () => {
     if (!isSignedIn) {
-      showAlert('Sign In Required', 'Please sign in to request to join games', [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Sign In', onPress: () => router.push('/auth' as any) },
-      ]);
+      routeGuestToAuth();
       return;
     }
     try {
@@ -594,8 +602,21 @@ export default function GameDetailScreen() {
               <Text style={styles.disabledBtnText}>Match Full</Text>
             </View>
           ) : (
-            <TouchableOpacity style={styles.primaryBtn} onPress={() => setShowRequestInput(true)}>
-              <Text style={styles.primaryBtnText}>Request to Join</Text>
+            <TouchableOpacity
+              style={styles.primaryBtn}
+              onPress={() => {
+                // Guests: short-circuit to /auth with redirect so we never
+                // show the message-input state to someone who can't submit.
+                if (!isSignedIn) {
+                  routeGuestToAuth();
+                  return;
+                }
+                setShowRequestInput(true);
+              }}
+            >
+              <Text style={styles.primaryBtnText}>
+                {isSignedIn ? 'Request to Join' : 'Sign in to Join'}
+              </Text>
             </TouchableOpacity>
           )}
         </View>

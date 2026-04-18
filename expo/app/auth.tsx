@@ -13,7 +13,7 @@ import {
   TouchableWithoutFeedback,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { safeHaptics, Haptics } from '@/lib/haptics';
 import { Smartphone, X } from 'lucide-react-native';
 
@@ -32,6 +32,15 @@ const DARK = {
 };
 
 export default function AuthScreen() {
+  // Deferred-auth params let a guest action (e.g. "Request to Join") deep-link
+  // the user back to their original intent after OTP success. Set by any
+  // screen that pushes to /auth with query params:
+  //   router.push({ pathname: '/auth', params: { redirectTo: `/game/${id}`, intent: 'join' } })
+  const { redirectTo, intent } = useLocalSearchParams<{
+    redirectTo?: string;
+    intent?: string;
+  }>();
+
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [otp, setOtp] = useState('');
@@ -85,9 +94,32 @@ export default function AuthScreen() {
     const formattedPhone = `+1${cleaned}`;
 
     try {
-      await verifyOtp(formattedPhone, otp);
+      const result = await verifyOtp(formattedPhone, otp);
       safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
-      router.back();
+
+      // First-time user? Route through the lightweight (name + role)
+      // onboarding before dropping them back into the app.
+      const isNewUser = !result?.profile?.onboarding_completed;
+
+      if (isNewUser) {
+        // Pass the original intent through onboarding so it can redirect
+        // afterwards rather than dropping the user back onto auth.
+        router.replace({
+          pathname: '/onboarding',
+          params: redirectTo
+            ? { redirectTo: String(redirectTo), intent: String(intent || '') }
+            : {},
+        } as any);
+        return;
+      }
+
+      // Returning user — go straight to wherever they were headed (or back
+      // to the previous screen if no intent was recorded).
+      if (redirectTo) {
+        router.replace(String(redirectTo) as any);
+      } else {
+        router.back();
+      }
     } catch (error: any) {
       console.warn('Verify OTP error:', error);
       safeHaptics.notification(Haptics.NotificationFeedbackType.Error);

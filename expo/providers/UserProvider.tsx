@@ -140,8 +140,8 @@ export const [UserProvider, useUser] = createContextHook(() => {
     try {
       console.log('Verifying OTP...');
       const authUser = await verifyPhoneOtp(phoneNumber, token);
-      console.log('OTP verified, user ID:', authUser.id);
-      
+      console.log('OTP verified, user ID:', authUser.id, 'onboarded:', authUser.onboarding_completed);
+
       const userProfile: UserProfile = {
         id: authUser.id,
         name: authUser.name,
@@ -150,11 +150,25 @@ export const [UserProvider, useUser] = createContextHook(() => {
         role: authUser.role,
         stats: authUser.stats,
       };
-      
+
       setUser(userProfile);
       setIsGuest(false);
       await AsyncStorage.setItem('user', JSON.stringify(userProfile));
       await AsyncStorage.setItem('isAuthenticated', 'true');
+
+      // Return the auth profile so callers (e.g. /auth) can branch on
+      // first-time login vs returning user.
+      return {
+        profile: {
+          id: authUser.id,
+          name: authUser.name,
+          email: authUser.email,
+          role: authUser.role,
+          stats: authUser.stats,
+          onboarding_completed: !!authUser.onboarding_completed,
+          primary_role: authUser.primary_role,
+        },
+      };
     } catch (error: any) {
       console.warn('Verify OTP error:', error.message);
       throw error;

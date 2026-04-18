@@ -26,6 +26,10 @@ export interface AuthUser {
     hours: number;
     level: string;
   };
+  // Present for phone-OTP flow; used by the auth screen to decide whether
+  // a verified user still needs to go through the 2-field onboarding.
+  onboarding_completed?: boolean;
+  primary_role?: string;
 }
 
 export async function registerUser(name: string, email: string, password: string): Promise<AuthUser> {
@@ -385,5 +389,7 @@ async function getOrCreatePhoneUser(supabaseUser: any, phoneNumber: string): Pro
     email: user.email || '',
     role: user.role || 'end_user',
     stats: user.stats || { games: 0, hours: 0, level: 'Beginner' },
+    onboarding_completed: !!user.onboarding_completed,
+    primary_role: user.primary_role,
   };
 }

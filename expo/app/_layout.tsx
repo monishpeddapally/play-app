@@ -101,6 +101,13 @@ function RootLayoutNav() {
         }}
       />
       <Stack.Screen
+        name="cricket-profile"
+        options={{
+          headerShown: false,
+          presentation: "modal",
+        }}
+      />
+      <Stack.Screen
         name="rate-players"
         options={{
           headerShown: false,
