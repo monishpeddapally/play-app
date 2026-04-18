@@ -6,11 +6,24 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { ThemeProvider, DarkTheme } from "@react-navigation/native";
 import * as SystemUI from "expo-system-ui";
 import { StyleSheet, View, Image, StatusBar } from "react-native";
+import * as Sentry from "@sentry/react-native";
 import { GamesProvider } from "@/providers/GamesProvider";
 import { UserProvider } from "@/providers/UserProvider";
 import { FriendsProvider } from "@/providers/FriendsProvider";
 import { initializeDB } from "@/backend/db";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+
+// Sentry crash reporting — no-op if DSN isn't set.
+const SENTRY_DSN = process.env.EXPO_PUBLIC_SENTRY_DSN;
+if (SENTRY_DSN) {
+  Sentry.init({
+    dsn: SENTRY_DSN,
+    debug: false,
+    enableAutoSessionTracking: true,
+    // Sample 100% of events in production. Adjust tracesSampleRate if volume grows.
+    tracesSampleRate: 0.2,
+  });
+}
 
 // Set native root view background to match app theme — prevents white flash
 // during navigation transitions (industry best practice for dark-themed apps)
@@ -126,7 +139,7 @@ function RootLayoutNav() {
 }
 
 
-export default function RootLayout() {
+function RootLayout() {
   const [showWelcome, setShowWelcome] = useState(true);
 
   useEffect(() => {
@@ -205,3 +218,7 @@ const styles = StyleSheet.create({
     height: 140,
   },
 });
+
+// Wrap root with Sentry so it captures uncaught errors. Safe to wrap even when
+// DSN isn't configured — Sentry.wrap becomes a pass-through.
+export default SENTRY_DSN ? Sentry.wrap(RootLayout) : RootLayout;
