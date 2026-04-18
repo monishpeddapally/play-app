@@ -15,7 +15,7 @@ import {
   StatusBar,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MapPin, Users, ArrowLeft, Shield, Circle, ChevronDown, ChevronUp, Clock, Navigation, ChevronRight, CalendarPlus, UserPlus, UserCheck, Check, Share2 } from 'lucide-react-native';
+import { MapPin, Users, ArrowLeft, Shield, Circle, ChevronDown, ChevronUp, Clock, Navigation, ChevronRight, CalendarPlus, UserPlus, UserCheck, Check, Share2, X } from 'lucide-react-native';
 import * as Calendar from 'expo-calendar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -601,14 +601,18 @@ export default function GameDetailScreen() {
                   <Text style={styles.countdownText}>{timeUntil}</Text>
                 </View>
               )}
+              {/* Host-only Cancel icon. Swapped with the bottom sticky
+                  CTA so the rare, destructive action (cancel) lives
+                  in a subtle top-right chip while the common action
+                  (share) gets the prominent bottom button. */}
               {isCreator && game.status !== 'cancelled' && !isPastGame && (
                 <TouchableOpacity
-                  onPress={handleShare}
-                  style={styles.shareBtn}
-                  accessibilityLabel="Share match"
+                  onPress={handleCancel}
+                  style={styles.cancelIconBtn}
+                  accessibilityLabel="Cancel match"
                   accessibilityRole="button"
                 >
-                  <Share2 color={DARK.green} size={20} />
+                  <X color={DARK.red} size={20} />
                 </TouchableOpacity>
               )}
             </View>
@@ -1078,8 +1082,12 @@ export default function GameDetailScreen() {
       {game.status !== 'cancelled' && !isPastGame && (
         <View style={styles.bottomBar}>
           {isCreator ? (
-            <TouchableOpacity style={styles.dangerBtn} onPress={handleCancel}>
-              <Text style={styles.dangerBtnText}>Cancel Match</Text>
+            // Primary action for hosts: share. Cancel is a top-right X in
+            // the hero now. Flipping these two so the common, constructive
+            // action gets the prominent button.
+            <TouchableOpacity style={styles.primaryBtn} onPress={handleShare}>
+              <Share2 color="#000" size={18} />
+              <Text style={[styles.primaryBtnText, { marginLeft: 8 }]}>Share this match</Text>
             </TouchableOpacity>
           ) : joined ? (
             <TouchableOpacity style={styles.dangerBtn} onPress={handleLeave}>
@@ -1189,6 +1197,14 @@ const styles = StyleSheet.create({
     width: 38, height: 38, borderRadius: 19,
     backgroundColor: 'rgba(0,200,83,0.18)',
     borderWidth: 1, borderColor: DARK.green + '55',
+    justifyContent: 'center', alignItems: 'center',
+  },
+  // Host-only cancel icon in the hero. Subtle red tint — destructive
+  // but not screaming, since the confirm dialog is the real safety net.
+  cancelIconBtn: {
+    width: 38, height: 38, borderRadius: 19,
+    backgroundColor: 'rgba(239,68,68,0.15)',
+    borderWidth: 1, borderColor: DARK.red + '55',
     justifyContent: 'center', alignItems: 'center',
   },
   countdownPill: {
@@ -1493,7 +1509,7 @@ const styles = StyleSheet.create({
     backgroundColor: DARK.bg, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 36,
     borderTopWidth: 1, borderTopColor: DARK.cardBorder,
   },
-  primaryBtn: { backgroundColor: DARK.green, borderRadius: 14, height: 52, justifyContent: 'center', alignItems: 'center' },
+  primaryBtn: { backgroundColor: DARK.green, borderRadius: 14, height: 52, flexDirection: 'row', justifyContent: 'center', alignItems: 'center' },
   primaryBtnText: { color: '#000', fontSize: 17, fontWeight: '700' },
   dangerBtn: { backgroundColor: DARK.red + '15', borderRadius: 14, height: 52, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: DARK.red },
   dangerBtnText: { color: DARK.red, fontSize: 17, fontWeight: '700' },
