@@ -11,8 +11,10 @@ import {
   Linking,
   Platform,
   Share,
+  ImageBackground,
+  StatusBar,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MapPin, Users, ArrowLeft, Shield, Circle, ChevronDown, ChevronUp, Clock, Navigation, ChevronRight, CalendarPlus, UserPlus, UserCheck, Check, Share2 } from 'lucide-react-native';
 import * as Calendar from 'expo-calendar';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -73,6 +75,7 @@ const SHARE_BASE = 'https://share-site-ecru.vercel.app';
 export default function GameDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user, isSignedIn } = useUser();
+  const insets = useSafeAreaInsets();
   const { requestToJoin, handleRequest, leaveGame, cancelGame, isGameJoined, isGameCreator, refreshGames } = useGames();
   const { isFriend, hasPendingRequestTo, sendRequest } = useFriends();
   const { showAlert, AlertComponent } = useCustomAlert();
@@ -138,6 +141,7 @@ export default function GameDetailScreen() {
   };
 
   const [game, setGame] = useState<Game | null>(null);
+  const [venueImage, setVenueImage] = useState<string | null>(null);
   const [participants, setParticipants] = useState<any[]>([]);
   const [requests, setRequests] = useState<GameRequest[]>([]);
   const [loading, setLoading] = useState(true);
@@ -164,6 +168,28 @@ export default function GameDetailScreen() {
       if (!gameData) { setGame(null); setLoading(false); return; }
 
       setGame({ ...gameData, creator_name: gameData.creator?.name || 'Unknown' } as Game);
+
+      // Venue photo for the hero. Best-effort: if the game has a venue_id
+      // joined to a venue with an image URL we use that. Silently skipped
+      // on any error so the fallback gradient still renders.
+      if (gameData.venue_id) {
+        try {
+          const { data: v } = await supabase
+            .from('venues')
+            .select('image, images')
+            .eq('id', gameData.venue_id)
+            .maybeSingle();
+          const img =
+            (v as any)?.image ||
+            (Array.isArray((v as any)?.images) && (v as any).images[0]) ||
+            null;
+          setVenueImage(typeof img === 'string' && img.length > 0 ? img : null);
+        } catch {
+          setVenueImage(null);
+        }
+      } else {
+        setVenueImage(null);
+      }
 
       const { data: parts, error: partsError } = await supabase
         .from('game_participants')
@@ -520,14 +546,43 @@ export default function GameDetailScreen() {
   const timeUntil = !isPastGame ? getTimeUntil(game.date, game.start_time) : null;
   const ballLabel = game.ball_type ? (BALL_LABELS[game.ball_type] || game.ball_type) : '';
 
+  const HeroBackground: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+    const heroPadTop = insets.top + 12;
+    if (venueImage) {
+      return (
+        <ImageBackground
+          source={{ uri: venueImage }}
+          style={[styles.hero, { paddingTop: heroPadTop }]}
+          imageStyle={styles.heroImage}
+        >
+          {/* Dark scrim so text stays legible over any photo */}
+          <LinearGradient
+            colors={['rgba(15,20,25,0.55)', 'rgba(15,20,25,0.92)']}
+            style={StyleSheet.absoluteFillObject}
+          />
+          {children}
+        </ImageBackground>
+      );
+    }
+    return (
+      <LinearGradient
+        colors={['#162420', '#0F1419']}
+        style={[styles.hero, { paddingTop: heroPadTop }]}
+      >
+        {children}
+      </LinearGradient>
+    );
+  };
+
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.container} edges={['bottom']}>
+      <StatusBar barStyle="light-content" />
       <ScrollView
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={DARK.green} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={DARK.green} progressViewOffset={insets.top} />}
       >
         {/* Hero Header */}
-        <LinearGradient colors={['#162420', '#0F1419']} style={styles.hero}>
+        <HeroBackground>
           {/* Nav row */}
           <View style={styles.navBar}>
             <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
@@ -585,7 +640,7 @@ export default function GameDetailScreen() {
               <Text style={[styles.statusBannerText, { color: DARK.green }]}>Completed</Text>
             </View>
           )}
-        </LinearGradient>
+        </HeroBackground>
 
         <View style={styles.body}>
 
@@ -683,26 +738,46 @@ export default function GameDetailScreen() {
             <View style={{ flex: 1 }}>
               <Text style={styles.infoValue}>{formatDate(game.date)}  ·  {game.start_time}</Text>
             </View>
-            {!isPastGame && (
-              <TouchableOpacity style={styles.calendarBtn} onPress={addToCalendar} activeOpacity={0.7}>
-                <CalendarPlus color={DARK.green} size={18} />
-              </TouchableOpacity>
-            )}
           </View>
 
           {/* ── Venue ── */}
-          <TouchableOpacity
-            style={styles.infoRow}
-            activeOpacity={game.venue_name ? 0.6 : 1}
-            onPress={game.venue_name ? openMaps : undefined}
-          >
+          <View style={styles.infoRow}>
             <MapPin color={DARK.secondaryText} size={18} />
             <View style={{ flex: 1 }}>
               <Text style={styles.infoValue}>{game.venue_name || 'Venue TBD'}</Text>
               {game.venue_address ? <Text style={styles.infoSub}>{game.venue_address}</Text> : null}
             </View>
-            {game.venue_name && <Navigation color={DARK.green} size={16} />}
-          </TouchableOpacity>
+          </View>
+
+          {/* ── Action pills (labeled, unambiguous) ── */}
+          {(!isPastGame || game.venue_name) && (
+            <View style={styles.actionRow}>
+              {!isPastGame && (
+                <TouchableOpacity
+                  style={styles.actionPill}
+                  onPress={addToCalendar}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityLabel="Add to calendar"
+                >
+                  <CalendarPlus color={DARK.green} size={16} />
+                  <Text style={styles.actionPillText}>Add to calendar</Text>
+                </TouchableOpacity>
+              )}
+              {game.venue_name && (
+                <TouchableOpacity
+                  style={styles.actionPill}
+                  onPress={openMaps}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityLabel="Get directions"
+                >
+                  <Navigation color={DARK.green} size={16} />
+                  <Text style={styles.actionPillText}>Directions</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          )}
 
           <View style={styles.divider} />
 
@@ -1021,27 +1096,45 @@ const styles = StyleSheet.create({
   goBackBtnText: { color: '#000', fontSize: 15, fontWeight: '700' },
 
   // Hero
-  hero: { paddingBottom: 24, paddingHorizontal: 20 },
+  hero: {
+    paddingBottom: 28,
+    paddingHorizontal: 20,
+    // paddingTop set at runtime = insets.top + 12 so content clears the
+    // status bar while the background still extends edge-to-edge.
+    overflow: 'hidden',
+  },
+  heroImage: {
+    // ImageBackground renders the underlying Image with these styles.
+    // cover + slight desaturation-via-overlay gives a consistent mood
+    // regardless of which venue photo is used.
+    resizeMode: 'cover',
+  },
   navBar: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingTop: 4, paddingBottom: 16,
+    paddingBottom: 20,
   },
   backBtn: {
     width: 38, height: 38, borderRadius: 19,
-    backgroundColor: DARK.card, justifyContent: 'center', alignItems: 'center',
+    // Slightly translucent so the button remains visible whether the
+    // hero is a solid gradient or a venue photo.
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)',
+    justifyContent: 'center', alignItems: 'center',
   },
   navRight: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
   },
   shareBtn: {
     width: 38, height: 38, borderRadius: 19,
-    backgroundColor: DARK.green + '15',
-    borderWidth: 1, borderColor: DARK.green + '40',
+    backgroundColor: 'rgba(0,200,83,0.18)',
+    borderWidth: 1, borderColor: DARK.green + '55',
     justifyContent: 'center', alignItems: 'center',
   },
   countdownPill: {
     flexDirection: 'row', alignItems: 'center', gap: 5,
-    backgroundColor: DARK.green + '15', paddingHorizontal: 12, paddingVertical: 6,
+    backgroundColor: 'rgba(0,200,83,0.2)',
+    borderWidth: 1, borderColor: DARK.green + '55',
+    paddingHorizontal: 12, paddingVertical: 6,
     borderRadius: 20,
   },
   countdownText: { fontSize: 13, fontWeight: '700', color: DARK.green },
@@ -1069,12 +1162,35 @@ const styles = StyleSheet.create({
 
   // Info rows
   infoRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 },
-  calendarBtn: {
-    width: 38, height: 38, borderRadius: 10,
-    backgroundColor: DARK.green + '15', justifyContent: 'center', alignItems: 'center',
-  },
   infoValue: { fontSize: 15, fontWeight: '600', color: DARK.text },
   infoSub: { fontSize: 13, color: DARK.secondaryText, marginTop: 2 },
+
+  // Labeled action pills (Add to calendar / Directions). Placed on their
+  // own row so the affordance is unambiguous — icon + text, green accent
+  // on dark pill, same shape as Share button in the header.
+  actionRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginTop: 6,
+    marginBottom: 4,
+  },
+  actionPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 22,
+    backgroundColor: DARK.green + '15',
+    borderWidth: 1,
+    borderColor: DARK.green + '40',
+  },
+  actionPillText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: DARK.green,
+  },
 
   // Host
   hostRow: {
