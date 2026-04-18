@@ -350,23 +350,41 @@ async function getOrCreateOAuthUser(supabaseUser: any): Promise<AuthUser> {
 
 async function getOrCreatePhoneUser(supabaseUser: any, phoneNumber: string): Promise<AuthUser> {
   console.log('Getting or creating phone user:', phoneNumber);
-  
-  const results = await query('users', [
-    { field: 'phone', operator: '=', value: phoneNumber }
-  ]);
-  
-  let user = results.length > 0 ? results[0] : null;
-  
+
+  // Prefer lookup by Supabase auth id (stable per phone), then fall back to phone.
+  // This handles cases where a prior row was created with a different id.
+  let user: any = null;
+  if (supabaseUser?.id) {
+    const byId = await query('users', [
+      { field: 'id', operator: '=', value: supabaseUser.id },
+    ]);
+    if (byId.length > 0) user = byId[0];
+  }
+  if (!user) {
+    const byPhone = await query('users', [
+      { field: 'phone', operator: '=', value: phoneNumber },
+    ]);
+    if (byPhone.length > 0) user = byPhone[0];
+  }
+
   if (!user) {
     console.log('Creating new user from phone auth...');
-    const name = supabaseUser.user_metadata?.full_name || 
-                 supabaseUser.user_metadata?.name || 
+    const name = supabaseUser.user_metadata?.full_name ||
+                 supabaseUser.user_metadata?.name ||
                  `User ${phoneNumber.slice(-4)}`;
-    
-    const userData = {
+
+    // IMPORTANT: users.email is NOT NULL and UNIQUE. For phone-only sign-ups
+    // we don't have a real email, so synthesise a stable unique placeholder
+    // (based on the Supabase auth id) to avoid collisions with other phone users.
+    const placeholderEmail = `phone+${supabaseUser.id}@play.local`;
+    const email = (supabaseUser.email && supabaseUser.email.length > 0)
+      ? supabaseUser.email
+      : placeholderEmail;
+
+    const userData: Record<string, any> = {
       id: supabaseUser.id,
       name,
-      email: supabaseUser.email || '',
+      email,
       phone: phoneNumber,
       password: '',
       role: 'end_user' as UserRole,
@@ -378,9 +396,30 @@ async function getOrCreatePhoneUser(supabaseUser: any, phoneNumber: string): Pro
       oauth_provider: 'phone',
       created_at: new Date().toISOString(),
     };
-    
-    user = await create('users', userData);
-    console.log('Phone user created:', user);
+
+    try {
+      user = await create('users', userData);
+      console.log('Phone user created:', user);
+    } catch (e: any) {
+      // Defensive: if another row already claims this id/phone (e.g. from a
+      // previous incomplete sign-up), fetch and reuse instead of erroring out.
+      console.warn('Phone user create failed, attempting recovery:', e?.message || e);
+      const recover = await query('users', [
+        { field: 'id', operator: '=', value: supabaseUser.id },
+      ]);
+      if (recover.length > 0) {
+        user = recover[0];
+      } else {
+        const recoverByPhone = await query('users', [
+          { field: 'phone', operator: '=', value: phoneNumber },
+        ]);
+        if (recoverByPhone.length > 0) {
+          user = recoverByPhone[0];
+        } else {
+          throw e;
+        }
+      }
+    }
   }
   
   return {
