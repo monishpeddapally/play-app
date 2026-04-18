@@ -44,22 +44,6 @@ export default function HomeScreen() {
   const { games, myCreatedGames, myJoinedGames, isLoading, refreshGames, isGameJoined, isGameCreator } = useGames();
   const { showAlert, AlertComponent } = useCustomAlert();
 
-  // Temporary diagnostic — if this doesn't print, the Home screen isn't
-  // rendering. If it prints but games.length stays 0, queries aren't
-  // returning data. Pair with [GamesProvider] logs to triangulate.
-  console.log(
-    '[HomeScreen] render — games=',
-    games.length,
-    'myCreated=',
-    myCreatedGames.length,
-    'myJoined=',
-    myJoinedGames.length,
-    'isLoading=',
-    isLoading,
-    'isSignedIn=',
-    isSignedIn,
-  );
-
   // Refresh games list whenever the Home tab regains focus. This ensures a
   // match the user just created (and then tapped back to Home) appears
   // immediately rather than after the stale window.
