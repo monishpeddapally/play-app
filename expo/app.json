@@ -16,13 +16,15 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "app.monish.play",
-      "buildNumber": "16",
+      "buildNumber": "17",
       "infoPlist": {
         "CFBundleAllowMixedLocalizations": true,
         "CFBundleLocalizations": [
           "en"
         ],
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSCalendarsUsageDescription": "Play adds your matches to your calendar so you don't miss a game.",
+        "NSCalendarsWriteOnlyAccessUsageDescription": "Play adds your matches to your calendar so you don't miss a game."
       }
     },
     "android": {
@@ -41,7 +43,13 @@
     "plugins": [
       "expo-router",
       "expo-font",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "Play adds your matches to your calendar so you don't miss a game."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

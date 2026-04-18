@@ -723,35 +723,14 @@ export default function GameDetailScreen() {
             );
           })()}
 
-          {/* ═══ SCHEDULE CARD ═══
-              One unified card for the three logistics questions users
-              ask most: when, where, how full. Replaces the old stack of
-              divider-separated rows for a tighter, more glanceable layout. */}
+          {/* ═══ SPOTS CARD ═══
+              Pulled out of the Schedule card so match-fill gets its own
+              dedicated surface — it's the single most important signal
+              on this screen ("can I still join?"). Card sits above
+              Schedule so users see fill state before logistics. */}
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>SCHEDULE</Text>
-
-            {/* Date & Time */}
-            <View style={styles.cardRow}>
-              <Clock color={DARK.secondaryText} size={18} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.infoValue}>{formatDate(game.date)}  ·  {game.start_time}</Text>
-              </View>
-            </View>
-
-            {/* Venue */}
-            <View style={[styles.cardRow, { marginTop: 10 }]}>
-              <MapPin color={DARK.secondaryText} size={18} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.infoValue}>{game.venue_name || 'Venue TBD'}</Text>
-                {game.venue_address ? <Text style={styles.infoSub}>{game.venue_address}</Text> : null}
-              </View>
-            </View>
-
-            {/* Spots — promoted to a proper stat block with a full-width
-                progress bar below the count. Bar is thicker (10pt) so
-                it reads as a key piece of info, not a hairline. */}
-            <View style={styles.cardHairline} />
-            <View style={styles.spotsBlock}>
+            <Text style={styles.cardTitle}>SPOTS</Text>
+            <View style={[styles.spotsBlock, { marginTop: 4 }]}>
               <View style={styles.spotsHeader}>
                 <Users color={isPastGame ? DARK.secondaryText : DARK.green} size={18} />
                 <Text style={styles.spotsCount}>
@@ -773,6 +752,31 @@ export default function GameDetailScreen() {
                   />
                 </View>
               )}
+            </View>
+          </View>
+
+          {/* ═══ SCHEDULE CARD ═══
+              Date + venue + calendar/directions actions. Spots moved
+              to its own card above; this card focuses purely on
+              "when and where". */}
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>SCHEDULE</Text>
+
+            {/* Date & Time */}
+            <View style={styles.cardRow}>
+              <Clock color={DARK.secondaryText} size={18} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.infoValue}>{formatDate(game.date)}  ·  {game.start_time}</Text>
+              </View>
+            </View>
+
+            {/* Venue */}
+            <View style={[styles.cardRow, { marginTop: 10 }]}>
+              <MapPin color={DARK.secondaryText} size={18} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.infoValue}>{game.venue_name || 'Venue TBD'}</Text>
+                {game.venue_address ? <Text style={styles.infoSub}>{game.venue_address}</Text> : null}
+              </View>
             </View>
 
             {/* Action buttons — rectangular, equal-width 50/50 so they
@@ -932,55 +936,60 @@ export default function GameDetailScreen() {
           </View>
 
           {/* ═══ MATCH DETAILS CARD (collapsible) ═══
-              Equipment + notes live here. Most users don't need this
-              every time they open the page, so it defaults collapsed.
-              The header itself is the tap target. */}
-          {(game.equipment_provided || game.description) && (
-            <View style={styles.card}>
-              <TouchableOpacity
-                onPress={() => setShowDetails((v) => !v)}
-                activeOpacity={0.7}
-                style={styles.cardCollapseHeader}
-                accessibilityRole="button"
-                accessibilityState={{ expanded: showDetails }}
-              >
-                <Text style={styles.cardTitle}>MATCH DETAILS</Text>
-                {showDetails
-                  ? <ChevronUp color={DARK.secondaryText} size={18} />
-                  : <ChevronDown color={DARK.secondaryText} size={18} />}
-              </TouchableOpacity>
-              {showDetails && (
-                <View style={{ marginTop: 12, gap: 16 }}>
-                  {/* Equipment */}
-                  <View>
-                    <Text style={styles.cardSubLabel}>Equipment</Text>
-                    {game.equipment_provided && game.equipment_provided.length > 0 ? (
-                      <View style={styles.equipmentRow}>
-                        <Text style={styles.equipmentIcon}>✅</Text>
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.equipmentSharing}>Host is sharing</Text>
-                          <Text style={styles.equipmentItems}>{game.equipment_provided.join('  ·  ')}</Text>
-                        </View>
+              Equipment + notes live here. Always renders so players can
+              confirm there are no host notes (vs. wondering if they missed
+              something). Defaults collapsed — most users don't need this
+              every time they open the page. */}
+          <View style={styles.card}>
+            <TouchableOpacity
+              onPress={() => setShowDetails((v) => !v)}
+              activeOpacity={0.7}
+              style={styles.cardCollapseHeader}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: showDetails }}
+            >
+              <Text style={styles.cardTitle}>MATCH DETAILS</Text>
+              {showDetails
+                ? <ChevronUp color={DARK.secondaryText} size={18} />
+                : <ChevronDown color={DARK.secondaryText} size={18} />}
+            </TouchableOpacity>
+            {showDetails && (
+              <View style={{ marginTop: 12, gap: 16 }}>
+                {/* Equipment */}
+                <View>
+                  <Text style={styles.cardSubLabel}>Equipment</Text>
+                  {game.equipment_provided && game.equipment_provided.length > 0 ? (
+                    <View style={styles.equipmentRow}>
+                      <Text style={styles.equipmentIcon}>✅</Text>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.equipmentSharing}>Host is sharing</Text>
+                        <Text style={styles.equipmentItems}>{game.equipment_provided.join('  ·  ')}</Text>
                       </View>
-                    ) : (
-                      <View style={styles.equipmentRow}>
-                        <Text style={styles.equipmentIcon}>🎒</Text>
-                        <Text style={styles.equipmentBring}>Bring your own gear</Text>
-                      </View>
-                    )}
-                  </View>
-
-                  {/* Notes */}
-                  {game.description ? (
-                    <View>
-                      <Text style={styles.cardSubLabel}>Notes</Text>
-                      <Text style={styles.notesText}>{game.description}</Text>
                     </View>
-                  ) : null}
+                  ) : (
+                    <View style={styles.equipmentRow}>
+                      <Text style={styles.equipmentIcon}>🎒</Text>
+                      <Text style={styles.equipmentBring}>Bring your own gear</Text>
+                    </View>
+                  )}
                 </View>
-              )}
-            </View>
-          )}
+
+                {/* Notes — always rendered. Empty state tells the player
+                    the host didn't leave anything, so they don't have to
+                    wonder if they missed a detail. */}
+                <View>
+                  <Text style={styles.cardSubLabel}>Notes</Text>
+                  {game.description ? (
+                    <Text style={styles.notesText}>{game.description}</Text>
+                  ) : (
+                    <Text style={styles.notesEmpty}>
+                      No special notes for this game from the host.
+                    </Text>
+                  )}
+                </View>
+              </View>
+            )}
+          </View>
 
           {/* ═══ REQUESTS CARD (host only) ═══
               Kept as its own card so pending approvals stay visually
@@ -1376,6 +1385,9 @@ const styles = StyleSheet.create({
 
   // Notes
   notesText: { fontSize: 15, color: DARK.text, lineHeight: 22 },
+  // Muted, italicized empty state so it's visually distinct from a real
+  // host note and reads as a system message.
+  notesEmpty: { fontSize: 14, color: DARK.secondaryText, lineHeight: 20, fontStyle: 'italic' },
 
   // Scorecard
   scorecard: {
