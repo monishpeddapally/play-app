@@ -89,6 +89,31 @@ export const [FriendsProvider, useFriends] = createContextHook(() => {
     staleTime: 1000 * 60 * 1,
   });
 
+  // Fetch outgoing pending requests so we can show 'Requested' on buttons
+  // the user already tapped (e.g. 'Add friend' on a squad member they've
+  // already friend-requested but who hasn't accepted yet).
+  const outgoingRequestsQuery = useQuery({
+    queryKey: ['friendRequests', 'outgoing', user?.id],
+    queryFn: async () => {
+      if (!user?.id) return [] as string[];
+
+      const { data, error } = await supabase
+        .from('friendships')
+        .select('addressee_id')
+        .eq('status', 'pending')
+        .eq('requester_id', user.id);
+
+      if (error) {
+        console.warn('Failed to fetch outgoing requests:', error);
+        return [] as string[];
+      }
+
+      return (data || []).map((r: any) => r.addressee_id as string);
+    },
+    enabled: !!isSignedIn && !!user,
+    staleTime: 1000 * 60 * 1,
+  });
+
   const refreshFriends = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: ['friends'] });
     queryClient.invalidateQueries({ queryKey: ['friendRequests'] });
@@ -202,6 +227,10 @@ export const [FriendsProvider, useFriends] = createContextHook(() => {
     return friendsQuery.data.find((f: FriendEntry) => f.user.id === userId);
   }, [friendsQuery.data]);
 
+  const hasPendingRequestTo = useCallback((userId: string) => {
+    return (outgoingRequestsQuery.data || []).includes(userId);
+  }, [outgoingRequestsQuery.data]);
+
   return {
     friends: (friendsQuery.data || []) as FriendEntry[],
     incomingRequests: (incomingRequestsQuery.data || []) as FriendRequestEntry[],
@@ -217,5 +246,6 @@ export const [FriendsProvider, useFriends] = createContextHook(() => {
     refreshFriends,
     friendCount: (friendsQuery.data || []).length,
     pendingCount: (incomingRequestsQuery.data || []).length,
+    hasPendingRequestTo,
   };
 });

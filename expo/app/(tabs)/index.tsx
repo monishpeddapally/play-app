@@ -30,10 +30,15 @@ const DARK = {
   green: '#00D084',
 };
 
-type DateFilter = 'today' | 'tomorrow' | 'weekend' | 'all';
+type DateFilter = 'today' | 'tomorrow' | 'weekend' | 'week' | 'all';
 
 export default function HomeScreen() {
-  const [dateFilter, setDateFilter] = useState<DateFilter>('all');
+  // Default: 'week' — most users are planning for the next few days, not
+  // hunting for matches 3 weeks out. 'All' is still one tap away for people
+  // who want to see further. This reduces the 'no games' feel when the
+  // overall database is sparse but the next 7 days are active, and surfaces
+  // the matches a player can realistically show up to.
+  const [dateFilter, setDateFilter] = useState<DateFilter>('week');
   const [refreshing, setRefreshing] = useState(false);
   const { user, isSignedIn } = useUser();
   const { games, myCreatedGames, myJoinedGames, isLoading, refreshGames, isGameJoined, isGameCreator } = useGames();
@@ -81,6 +86,14 @@ export default function HomeScreen() {
     const satStr = toLocalDateString(sat);
     const sunStr = toLocalDateString(sun);
 
+    // 'week' = today through +6 days inclusive (rolling 7-day window). We
+    // build the set of YYYY-MM-DD strings once to avoid string comparisons
+    // that break on timezone/DST edges.
+    const weekSet = new Set<string>();
+    for (let i = 0; i < 7; i++) {
+      weekSet.add(toLocalDateString(new Date(Date.now() + i * 86400000)));
+    }
+
     let result = games;
     if (dateFilter === 'today') {
       result = result.filter(g => g.date === today);
@@ -88,6 +101,8 @@ export default function HomeScreen() {
       result = result.filter(g => g.date === tomorrow);
     } else if (dateFilter === 'weekend') {
       result = result.filter(g => g.date === satStr || g.date === sunStr);
+    } else if (dateFilter === 'week') {
+      result = result.filter(g => weekSet.has(g.date));
     }
     return result;
   }, [games, dateFilter]);
@@ -177,8 +192,12 @@ export default function HomeScreen() {
           {!isLoading && <Text style={styles.sectionCount}>{filteredGames.length} games</Text>}
         </View>
 
-        <View style={styles.filterRow}>
-          {(['all', 'today', 'tomorrow', 'weekend'] as DateFilter[]).map((f) => (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterRow}
+        >
+          {(['week', 'today', 'tomorrow', 'weekend', 'all'] as DateFilter[]).map((f) => (
             <TouchableOpacity
               key={f}
               style={[styles.filterChip, dateFilter === f && styles.filterChipActive]}
@@ -188,11 +207,17 @@ export default function HomeScreen() {
               }}
             >
               <Text style={[styles.filterText, dateFilter === f && styles.filterTextActive]}>
-                {f === 'all' ? 'All' : f === 'weekend' ? 'This Weekend' : f.charAt(0).toUpperCase() + f.slice(1)}
+                {f === 'all'
+                  ? 'All'
+                  : f === 'weekend'
+                  ? 'This Weekend'
+                  : f === 'week'
+                  ? 'This Week'
+                  : f.charAt(0).toUpperCase() + f.slice(1)}
               </Text>
             </TouchableOpacity>
           ))}
-        </View>
+        </ScrollView>
 
         {/* Games List */}
         <ScrollView
@@ -293,6 +318,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     gap: 8,
     marginBottom: 12,
+    alignItems: 'center',
   },
   filterChip: {
     paddingHorizontal: 14,

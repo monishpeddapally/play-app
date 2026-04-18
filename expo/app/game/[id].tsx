@@ -12,16 +12,17 @@ import {
   Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { MapPin, Users, ArrowLeft, Shield, Circle, ChevronDown, ChevronUp, Clock, Navigation, ChevronRight, CalendarPlus } from 'lucide-react-native';
+import { MapPin, Users, ArrowLeft, Shield, Circle, ChevronDown, ChevronUp, Clock, Navigation, ChevronRight, CalendarPlus, UserPlus, UserCheck, Check } from 'lucide-react-native';
 import * as Calendar from 'expo-calendar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { safeHaptics, Haptics } from '@/lib/haptics';
 import { toLocalDateString, parseGameDateTime } from '@/lib/date-utils';
-import { formatLabel, BALL_LABELS, displayLabel, SKILL_LABELS } from '@/lib/format-labels';
+import { formatLabel, BALL_LABELS, displayLabel, SKILL_LABELS, ROLE_LABELS, BATTING_LABELS } from '@/lib/format-labels';
 
 import { useGames } from '@/providers/GamesProvider';
 import { useUser } from '@/providers/UserProvider';
+import { useFriends } from '@/providers/FriendsProvider';
 import { useCustomAlert } from '@/components/CustomAlert';
 import CricketAvatar from '@/components/CricketAvatar';
 import { supabase } from '@/lib/supabase-client';
@@ -67,7 +68,32 @@ export default function GameDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user, isSignedIn } = useUser();
   const { requestToJoin, handleRequest, leaveGame, cancelGame, isGameJoined, isGameCreator, refreshGames } = useGames();
+  const { isFriend, hasPendingRequestTo, sendRequest } = useFriends();
   const { showAlert, AlertComponent } = useCustomAlert();
+  // Optimistic: once the user taps 'Add Friend' we immediately show
+  // 'Requested' without waiting for the query cache to refetch.
+  const [justRequestedIds, setJustRequestedIds] = useState<Set<string>>(new Set());
+
+  const handleAddSquadFriend = async (targetUserId: string) => {
+    if (!targetUserId) return;
+    setJustRequestedIds((prev) => {
+      const next = new Set(prev);
+      next.add(targetUserId);
+      return next;
+    });
+    try {
+      await sendRequest.mutateAsync(targetUserId);
+      safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
+    } catch (e: any) {
+      // Revert optimistic flip on error
+      setJustRequestedIds((prev) => {
+        const next = new Set(prev);
+        next.delete(targetUserId);
+        return next;
+      });
+      showAlert('Error', e.message || 'Failed to send friend request');
+    }
+  };
 
   const [game, setGame] = useState<Game | null>(null);
   const [participants, setParticipants] = useState<any[]>([]);
@@ -547,6 +573,76 @@ export default function GameDetailScreen() {
             </View>
           ) : null}
 
+          {/* ── Squad ── */}
+          {/* Show players who've joined. For signed-in users who aren't already
+              friends with a squad member, surface a one-tap 'Add Friend' so
+              players can build a network off the back of every match they
+              play — the single biggest driver of retention in pickup sports
+              apps. Hidden for guests (no friend concept) and for the
+              signed-in user's own row. */}
+          {participants.length > 0 && (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Squad ({participants.length})</Text>
+              {participants.map((p: any) => {
+                const pUser = p.user || {};
+                const isSelf = isSignedIn && user?.id === p.user_id;
+                const alreadyFriend = p.user_id ? isFriend(p.user_id) : false;
+                const pendingReq =
+                  p.user_id &&
+                  (hasPendingRequestTo(p.user_id) || justRequestedIds.has(p.user_id));
+                const showAction = isSignedIn && !isSelf && !!p.user_id;
+                return (
+                  <TouchableOpacity
+                    key={p.id || p.user_id}
+                    style={styles.squadRow}
+                    onPress={() => p.user_id && router.push(`/player/${p.user_id}` as any)}
+                    activeOpacity={0.7}
+                  >
+                    <CricketAvatar avatarId={pUser.avatar_id} fallbackName={pUser.name} size={40} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.squadName} numberOfLines={1}>
+                        {pUser.name || 'Player'}{isSelf ? ' (You)' : ''}
+                      </Text>
+                      {(pUser.primary_role || pUser.batting_position) && (
+                        <Text style={styles.squadMeta} numberOfLines={1}>
+                          {[
+                            pUser.primary_role ? displayLabel(pUser.primary_role, ROLE_LABELS) : null,
+                            pUser.batting_position ? displayLabel(pUser.batting_position, BATTING_LABELS) : null,
+                          ].filter(Boolean).join('  ·  ')}
+                        </Text>
+                      )}
+                    </View>
+                    {showAction && (
+                      alreadyFriend ? (
+                        <View style={[styles.squadBtn, styles.squadBtnFriend]}>
+                          <UserCheck color={DARK.green} size={14} />
+                          <Text style={[styles.squadBtnText, { color: DARK.green }]}>Friends</Text>
+                        </View>
+                      ) : pendingReq ? (
+                        <View style={[styles.squadBtn, styles.squadBtnPending]}>
+                          <Check color={DARK.secondaryText} size={14} />
+                          <Text style={[styles.squadBtnText, { color: DARK.secondaryText }]}>Requested</Text>
+                        </View>
+                      ) : (
+                        <TouchableOpacity
+                          style={[styles.squadBtn, styles.squadBtnAdd]}
+                          onPress={(e) => {
+                            e.stopPropagation();
+                            handleAddSquadFriend(p.user_id);
+                          }}
+                          disabled={sendRequest.isPending}
+                        >
+                          <UserPlus color={DARK.green} size={14} />
+                          <Text style={[styles.squadBtnText, { color: DARK.green }]}>Add</Text>
+                        </TouchableOpacity>
+                      )
+                    )}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
+
           {/* ── Join Requests (Host) ── */}
           {isCreator && requests.length > 0 && (
             <View style={styles.section}>
@@ -790,6 +886,31 @@ const styles = StyleSheet.create({
 
   // Notes
   notesText: { fontSize: 15, color: DARK.text, lineHeight: 22 },
+
+  // Squad
+  squadRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    borderTopColor: DARK.cardBorder,
+  },
+  squadName: { fontSize: 15, fontWeight: '600', color: DARK.text },
+  squadMeta: { fontSize: 13, color: DARK.secondaryText, marginTop: 2 },
+  squadBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderWidth: 1,
+  },
+  squadBtnAdd: { backgroundColor: DARK.green + '14', borderColor: DARK.green + '55' },
+  squadBtnFriend: { backgroundColor: DARK.green + '14', borderColor: DARK.green + '55' },
+  squadBtnPending: { backgroundColor: DARK.card, borderColor: DARK.cardBorder },
+  squadBtnText: { fontSize: 12, fontWeight: '700', letterSpacing: 0.2 },
 
   // Requests
   requestCard: { paddingVertical: 14, borderTopWidth: 1, borderTopColor: DARK.cardBorder },
