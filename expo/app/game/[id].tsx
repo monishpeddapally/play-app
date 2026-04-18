@@ -10,9 +10,10 @@ import {
   RefreshControl,
   Linking,
   Platform,
+  Share,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { MapPin, Users, ArrowLeft, Shield, Circle, ChevronDown, ChevronUp, Clock, Navigation, ChevronRight, CalendarPlus, UserPlus, UserCheck, Check } from 'lucide-react-native';
+import { MapPin, Users, ArrowLeft, Shield, Circle, ChevronDown, ChevronUp, Clock, Navigation, ChevronRight, CalendarPlus, UserPlus, UserCheck, Check, Share2 } from 'lucide-react-native';
 import * as Calendar from 'expo-calendar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -63,6 +64,11 @@ const BALL_DOT: Record<string, string> = {
   tennis: '🟡',
   tape: '⚪',
 };
+
+// Public share host. Keep in sync with /app/game-created/[id].tsx.
+// The site detects /g/<id>, tries the play-app:// deep link first, and
+// falls back to the App Store for users who don't have the app yet.
+const SHARE_BASE = 'https://share-site-ecru.vercel.app';
 
 export default function GameDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -426,6 +432,47 @@ export default function GameDetailScreen() {
     ]);
   };
 
+  // Native share sheet. Host-only entry-point from the header. We prebuild a
+  // WhatsApp-friendly message so recipients can read key details even before
+  // tapping the link. The URL goes through our Vercel redirector which tries
+  // play-app:// first and falls back to the App Store.
+  const handleShare = async () => {
+    if (!game) return;
+    try {
+      safeHaptics.impact(Haptics.ImpactFeedbackStyle.Medium);
+      const url = `${SHARE_BASE}/g/${game.id}`;
+      const overs = game.custom_overs ? ` (${game.custom_overs} overs)` : '';
+      const ballLbl = game.ball_type ? (BALL_LABELS[game.ball_type] || game.ball_type) : '';
+      const dateStr = (() => {
+        try {
+          const d = parseGameDateTime(game.date, game.start_time);
+          return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+        } catch { return game.date; }
+      })();
+      const spotsTotal = (game as any).spots_total || (game as any).max_players || game.players_per_side;
+      const spotsFilled = (game as any).spots_filled ?? '';
+      const lines = [
+        `Cricket match on ${dateStr} at ${game.start_time}`,
+        game.venue_name ? `Venue: ${game.venue_name}` : null,
+        game.format ? `Format: ${formatLabel(game.format)}${overs}` : null,
+        ballLbl ? `Ball: ${ballLbl}` : null,
+        spotsTotal ? `Spots: ${spotsFilled}/${spotsTotal}` : null,
+        '',
+        `Join here: ${url}`,
+      ].filter(Boolean) as string[];
+      await Share.share(
+        {
+          message: lines.join('\n'),
+          url: Platform.OS === 'ios' ? url : undefined,
+          title: 'Join my cricket match on Play',
+        },
+        { subject: 'Join my cricket match on Play', dialogTitle: 'Share match' },
+      );
+    } catch (_) {
+      // user cancelled share sheet — no-op
+    }
+  };
+
   // --- Loading / Not Found ---
   if (loading) {
     return (
@@ -486,12 +533,24 @@ export default function GameDetailScreen() {
             <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
               <ArrowLeft color={DARK.text} size={22} />
             </TouchableOpacity>
-            {timeUntil && (
-              <View style={styles.countdownPill}>
-                <Clock color={DARK.green} size={13} />
-                <Text style={styles.countdownText}>{timeUntil}</Text>
-              </View>
-            )}
+            <View style={styles.navRight}>
+              {timeUntil && (
+                <View style={styles.countdownPill}>
+                  <Clock color={DARK.green} size={13} />
+                  <Text style={styles.countdownText}>{timeUntil}</Text>
+                </View>
+              )}
+              {isCreator && game.status !== 'cancelled' && !isPastGame && (
+                <TouchableOpacity
+                  onPress={handleShare}
+                  style={styles.shareBtn}
+                  accessibilityLabel="Share match"
+                  accessibilityRole="button"
+                >
+                  <Share2 color={DARK.green} size={20} />
+                </TouchableOpacity>
+              )}
+            </View>
           </View>
 
           {/* Format + Overs */}
@@ -970,6 +1029,15 @@ const styles = StyleSheet.create({
   backBtn: {
     width: 38, height: 38, borderRadius: 19,
     backgroundColor: DARK.card, justifyContent: 'center', alignItems: 'center',
+  },
+  navRight: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+  },
+  shareBtn: {
+    width: 38, height: 38, borderRadius: 19,
+    backgroundColor: DARK.green + '15',
+    borderWidth: 1, borderColor: DARK.green + '40',
+    justifyContent: 'center', alignItems: 'center',
   },
   countdownPill: {
     flexDirection: 'row', alignItems: 'center', gap: 5,
