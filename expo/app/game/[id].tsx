@@ -157,9 +157,10 @@ export default function GameDetailScreen() {
   // Collapsible squad: keep the 'People' card compact by default so the
   // rest of the page is glanceable. User can expand to see everyone.
   const [showAllPlayers, setShowAllPlayers] = useState(false);
-  // Collapsible Match details (equipment + notes). Defaults collapsed
-  // because most users don't need it every visit.
-  const [showDetails, setShowDetails] = useState(false);
+  // Collapsible Match details (equipment + notes). Defaults expanded
+  // so equipment + notes are visible without an extra tap; users can
+  // still collapse it if they want a tighter view.
+  const [showDetails, setShowDetails] = useState(true);
 
   const fetchGame = useCallback(async () => {
     if (!id) return;
