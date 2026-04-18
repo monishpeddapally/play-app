@@ -50,7 +50,10 @@ const AppNavigationTheme = {
   },
 };
 
-SplashScreen.preventAutoHideAsync();
+// Keep the native splash visible until the first paint. Catch the rejection
+// that happens during Fast Refresh (when the splash was already hidden on a
+// previous render) — it's harmless and the error would crash dev reloads.
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -160,7 +163,10 @@ function RootLayout() {
     };
 
     initialize();
-    SplashScreen.hideAsync();
+    // Hiding can reject with "No native splash screen registered" when the
+    // splash is already gone (Fast Refresh, hot reload, or a second mount).
+    // Swallow — this is purely cosmetic at this point.
+    SplashScreen.hideAsync().catch(() => {});
 
     // Simple timeout-based splash — reliable on all platforms
     const timer = setTimeout(() => {
