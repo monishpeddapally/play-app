@@ -205,11 +205,12 @@ export const [FriendsProvider, useFriends] = createContextHook(() => {
     mutationFn: async (query: string) => {
       if (!user?.id) return [];
 
+      // Phone-only app: search by name only (we don't collect or expose email).
       const { data, error } = await supabase
         .from('users')
-        .select('id, name, email, stats, total_karma')
+        .select('id, name, stats, total_karma')
         .neq('id', user.id)
-        .or(`name.ilike.%${query}%,email.ilike.%${query}%`)
+        .ilike('name', `%${query}%`)
         .limit(20);
 
       if (error) throw error;

@@ -1,25 +1,17 @@
 import { create, findByEmail, getSupabase, query } from '@/backend/db';
-import * as Crypto from 'expo-crypto';
 import * as AuthSession from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
+import { generateCricketUsername } from '@/lib/cricketUsername';
 
 
 WebBrowser.maybeCompleteAuthSession();
-
-async function hashPassword(password: string): Promise<string> {
-  const hash = await Crypto.digestStringAsync(
-    Crypto.CryptoDigestAlgorithm.SHA256,
-    password
-  );
-  return hash;
-}
 
 export type UserRole = 'end_user' | 'venue_owner' | 'super_admin';
 
 export interface AuthUser {
   id: string;
   name: string;
-  email: string;
+  email?: string | null;
   role: UserRole;
   stats: {
     games: number;
@@ -30,73 +22,6 @@ export interface AuthUser {
   // a verified user still needs to go through the 2-field onboarding.
   onboarding_completed?: boolean;
   primary_role?: string;
-}
-
-export async function registerUser(name: string, email: string, password: string): Promise<AuthUser> {
-  console.log('Registering user:', email);
-  
-  const existingUser = await findByEmail(email);
-  if (existingUser) {
-    throw new Error('User already exists');
-  }
-  
-  const hashedPassword = await hashPassword(password);
-  
-  const userData = {
-    name,
-    email,
-    password: hashedPassword,
-    role: 'end_user' as UserRole,
-    stats: {
-      games: 0,
-      hours: 0,
-      level: 'Beginner',
-    },
-    created_at: new Date().toISOString(),
-  };
-  
-  const userId = await Crypto.digestStringAsync(
-    Crypto.CryptoDigestAlgorithm.SHA256,
-    email + Date.now().toString()
-  );
-  
-  const user = await create('users', {
-    id: userId,
-    ...userData,
-  });
-  console.log('User created:', user);
-  
-  return {
-    id: user.id,
-    name: user.name,
-    email: user.email,
-    role: user.role,
-    stats: user.stats,
-  };
-}
-
-export async function loginUser(email: string, password: string): Promise<AuthUser> {
-  console.log('Logging in user:', email);
-  
-  const user = await findByEmail(email);
-  if (!user) {
-    throw new Error('Invalid email or password');
-  }
-  
-  const hashedPassword = await hashPassword(password);
-  if (user.password !== hashedPassword) {
-    throw new Error('Invalid email or password');
-  }
-  
-  console.log('Login successful');
-  
-  return {
-    id: user.id,
-    name: user.name,
-    email: user.email,
-    role: user.role,
-    stats: user.stats,
-  };
 }
 
 export async function signInWithGoogle(): Promise<AuthUser> {
@@ -369,22 +294,19 @@ async function getOrCreatePhoneUser(supabaseUser: any, phoneNumber: string): Pro
 
   if (!user) {
     console.log('Creating new user from phone auth...');
+    // Reddit-style cricket username (no spaces, unique-ish, seeded by the
+    // Supabase auth id so a user gets the same handle if the row is ever
+    // recreated). Real names are collected in the onboarding step.
     const name = supabaseUser.user_metadata?.full_name ||
                  supabaseUser.user_metadata?.name ||
-                 `User ${phoneNumber.slice(-4)}`;
+                 generateCricketUsername({ seed: supabaseUser.id });
 
-    // IMPORTANT: users.email is NOT NULL and UNIQUE. For phone-only sign-ups
-    // we don't have a real email, so synthesise a stable unique placeholder
-    // (based on the Supabase auth id) to avoid collisions with other phone users.
-    const placeholderEmail = `phone+${supabaseUser.id}@play.local`;
-    const email = (supabaseUser.email && supabaseUser.email.length > 0)
-      ? supabaseUser.email
-      : placeholderEmail;
-
+    // Play is phone-only — we never ask users for an email. The email column
+    // is nullable and only populated for OAuth flows that surface a real one.
     const userData: Record<string, any> = {
       id: supabaseUser.id,
       name,
-      email,
+      email: null,
       phone: phoneNumber,
       password: '',
       role: 'end_user' as UserRole,
@@ -425,7 +347,7 @@ async function getOrCreatePhoneUser(supabaseUser: any, phoneNumber: string): Pro
   return {
     id: user.id,
     name: user.name,
-    email: user.email || '',
+    email: user.email ?? null,
     role: user.role || 'end_user',
     stats: user.stats || { games: 0, hours: 0, level: 'Beginner' },
     onboarding_completed: !!user.onboarding_completed,

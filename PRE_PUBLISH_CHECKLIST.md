@@ -100,17 +100,17 @@ Use this checklist to verify every feature and screen before submitting to the A
 - [ ] AvatarPicker shows all 8 avatars in grid
 - [ ] Swiping down on AvatarPicker dismisses it (bottom sheet behavior)
 - [ ] Selecting an avatar saves to Supabase
-- [ ] Name and email display correctly
+- [ ] Name and phone display correctly
 - [ ] Role shows proper label (e.g., "All-Rounder" not "all_rounder")
-- [ ] Edit button opens inline editing for name and email
-- [ ] Save validates email format
+- [ ] Edit button opens inline editing for name
+- [ ] Save trims whitespace and enforces 2-40 chars
 - [ ] Cancel restores original values
 - [ ] Stats row: Matches, Hosted, Reliability % show correctly
 - [ ] Reliability shield color: green (≥80), orange (≥50), red (<50)
 - [ ] Cricket Profile card shows: Batting, Bowling, Fielding, Role with proper labels
 - [ ] "Complete Cricket Profile" link shows when onboarding not done
 - [ ] Menu items navigate: Friends, Settings, Help & Support
-- [ ] Help & Support shows custom alert with email
+- [ ] Help & Support shows custom alert with support contact
 - [ ] Sign Out works with confirmation dialog
 - [ ] Guest user sees Sign In button
 
@@ -124,7 +124,7 @@ Use this checklist to verify every feature and screen before submitting to the A
 - [ ] Accept/Decline buttons work
 - [ ] Pending count badge shows on tab
 - [ ] "Find Players" tab shows search input
-- [ ] Search by name or email returns results
+- [ ] Search by name returns results
 - [ ] "Add" button sends friend request with success alert
 - [ ] Empty states show appropriate messages for each tab
 - [ ] Pull-to-refresh works on All and Requests tabs

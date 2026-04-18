@@ -14,12 +14,12 @@
             color: #333;
         }
         h1 {
-            color: #4ECDC4;
-            border-bottom: 3px solid #4ECDC4;
+            color: #00D084;
+            border-bottom: 3px solid #00D084;
             padding-bottom: 10px;
         }
         h2 {
-            color: #4ECDC4;
+            color: #00D084;
             margin-top: 30px;
         }
         .last-updated {
@@ -28,8 +28,8 @@
             margin-bottom: 30px;
         }
         .contact {
-            background-color: #f5f5f5;
-            padding: 15px;
+            background: #f5f5f5;
+            padding: 20px;
             border-radius: 8px;
             margin-top: 30px;
         }
@@ -37,126 +37,95 @@
 </head>
 <body>
     <h1>Privacy Policy</h1>
-    <p class="last-updated">Last Updated: December 29, 2025</p>
+    <p class="last-updated">Last Updated: April 18, 2026</p>
 
     <h2>1. Introduction</h2>
-    <p>Play ("we," "our," or "us") is committed to protecting your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our mobile application for booking pickleball courts and venues.</p>
+    <p>Play ("we," "our," or "us") is a cricket matchmaking app for the Pacific Northwest. Players can post their own matches and other players can join. This Privacy Policy explains what we collect, how we use it, and the choices you have.</p>
 
     <h2>2. Information We Collect</h2>
-    <h3>Personal Information</h3>
+    <h3>Information You Provide</h3>
     <ul>
-        <li><strong>Account Information:</strong> Name, email address, phone number (if using phone authentication)</li>
-        <li><strong>Profile Data:</strong> Player statistics, skill level, game history</li>
-        <li><strong>Payment Information:</strong> Payment card details (processed securely through Stripe)</li>
+        <li><strong>Phone Number:</strong> We use your phone number only to authenticate you via a one-time SMS code. We do not ask for, collect, or store an email address or a password.</li>
+        <li><strong>Display Name:</strong> The name you choose to show on your profile. This is visible to other players.</li>
+        <li><strong>Cricket Profile (optional):</strong> Primary role (batter, bowler, all-rounder, wicketkeeper), batting position, bowling style, fielding position, and skill level. You can fill these in, skip them, or edit them later.</li>
+        <li><strong>Profile Avatar:</strong> An avatar you pick from our built-in options. We do not collect photos from your camera or photo library.</li>
     </ul>
 
-    <h3>Usage Information</h3>
+    <h3>Information Created by Using the App</h3>
     <ul>
-        <li><strong>Booking Data:</strong> Venue bookings, time slots, booking history</li>
-        <li><strong>Device Information:</strong> Device type, operating system, app version</li>
-        <li><strong>Analytics:</strong> App usage patterns, features accessed, performance data</li>
+        <li><strong>Match Activity:</strong> Matches you host or join, participant lists, match outcomes, player ratings you give or receive, and reliability signals (e.g. no-shows).</li>
+        <li><strong>Friendships:</strong> Friend requests you send or accept and the resulting friend list.</li>
+        <li><strong>Notifications:</strong> In-app notifications related to your matches and friend activity.</li>
+        <li><strong>Device Information:</strong> Basic device type, operating system, and app version, used for crash reporting and debugging.</li>
+        <li><strong>Crash Reports:</strong> If the app crashes, Sentry receives a diagnostic report that may include device model, OS version, and a stack trace. It does not include your phone number or message contents.</li>
+    </ul>
+
+    <h3>What We Do Not Collect</h3>
+    <ul>
+        <li>We do not collect an email address.</li>
+        <li>We do not collect passwords (sign-in is phone + SMS code only).</li>
+        <li>We do not collect precise GPS location. Location is currently only used as free-text labels on matches you create.</li>
+        <li>We do not process payments and do not collect any payment or financial information.</li>
+        <li>We do not access your contacts, photos, microphone, or camera.</li>
     </ul>
 
     <h2>3. How We Use Your Information</h2>
-    <p>We use the information we collect to:</p>
     <ul>
-        <li>Provide and maintain the Play app services</li>
-        <li>Process and manage your venue bookings</li>
-        <li>Process payments securely through Stripe</li>
-        <li>Send booking confirmations and important updates</li>
-        <li>Improve app functionality and user experience</li>
-        <li>Respond to your support requests and inquiries</li>
-        <li>Prevent fraudulent transactions and ensure app security</li>
+        <li>To authenticate you via phone + SMS.</li>
+        <li>To let you create, join, and manage cricket matches.</li>
+        <li>To show your display name, avatar, and public cricket profile fields to other players you might play with.</li>
+        <li>To compute player ratings, reliability, and karma signals that help hosts build balanced teams.</li>
+        <li>To deliver in-app notifications about your matches and friend requests.</li>
+        <li>To diagnose crashes and improve stability.</li>
     </ul>
 
-    <h2>4. Information Sharing and Disclosure</h2>
-    <p>We do not sell your personal information. We may share your information with:</p>
+    <h2>4. How Information Is Shared</h2>
+    <p>We do not sell your personal information. Your display name, avatar, cricket profile fields, and match history are visible to other Play users in the context of matches and friend lookup. Beyond that, we share data only with the service providers needed to run the app:</p>
     <ul>
-        <li><strong>Venue Owners:</strong> Your booking details with the venues you book</li>
-        <li><strong>Payment Processors:</strong> Stripe for secure payment processing</li>
-        <li><strong>Service Providers:</strong> Supabase for database and authentication services</li>
-        <li><strong>Legal Requirements:</strong> When required by law or to protect our rights</li>
+        <li><strong>Supabase:</strong> Database, authentication, and storage.</li>
+        <li><strong>Twilio (via Supabase Auth):</strong> Delivery of one-time SMS verification codes.</li>
+        <li><strong>Sentry:</strong> Crash and error reporting.</li>
+        <li><strong>Apple:</strong> App Store distribution and push notification delivery.</li>
+        <li><strong>Legal Requirements:</strong> When required by law or to protect rights and safety.</li>
     </ul>
 
     <h2>5. Data Security</h2>
-    <p>We implement industry-standard security measures to protect your information:</p>
     <ul>
-        <li>Encrypted data transmission (HTTPS/TLS)</li>
-        <li>Secure password hashing</li>
-        <li>PCI-compliant payment processing through Stripe</li>
-        <li>Regular security audits and updates</li>
+        <li>All network traffic uses HTTPS/TLS.</li>
+        <li>Authentication is handled by Supabase Auth; session tokens are stored securely on your device.</li>
+        <li>We follow standard industry practices, but no system is perfectly secure.</li>
     </ul>
-    <p>However, no method of transmission over the internet is 100% secure, and we cannot guarantee absolute security.</p>
 
     <h2>6. Your Rights and Choices</h2>
-    <p>You have the right to:</p>
     <ul>
-        <li><strong>Access:</strong> Request a copy of your personal data</li>
-        <li><strong>Update:</strong> Correct or update your account information</li>
-        <li><strong>Delete:</strong> Delete your account and associated data through the app's Profile section</li>
-        <li><strong>Opt-Out:</strong> Unsubscribe from marketing communications</li>
+        <li><strong>Access &amp; Update:</strong> Edit your display name, avatar, and cricket profile at any time from the Profile tab.</li>
+        <li><strong>Delete:</strong> You can delete your account and all associated data from Profile → Settings → Delete Account. This is permanent and cannot be undone.</li>
+        <li><strong>Notifications:</strong> You can disable app notifications from your device's system settings.</li>
     </ul>
 
     <h2>7. Account Deletion</h2>
-    <p>You can delete your account at any time through the Profile section in the app. When you delete your account:</p>
-    <ul>
-        <li>Your profile and statistics will be permanently deleted</li>
-        <li>All your booking history will be removed</li>
-        <li>If you're a venue owner, your venue data and slots will be deleted</li>
-        <li>This action cannot be undone</li>
-    </ul>
+    <p>When you delete your account, we permanently remove your profile, cricket profile fields, friendships, match participation records, ratings, karma, reliability history, and any matches you hosted, along with their participant lists. MVP votes you cast on other players are retained but de-linked from your identity. SMS delivery logs held by our provider expire per their retention policy.</p>
 
     <h2>8. Children's Privacy</h2>
-    <p>Our app is not intended for children under the age of 13. We do not knowingly collect personal information from children under 13. If you believe we have collected information from a child under 13, please contact us immediately.</p>
+    <p>Play is not intended for children under 13, and we do not knowingly collect information from children under 13. If you believe we have, contact us and we will delete it.</p>
 
-    <h2>9. Third-Party Services</h2>
-    <p>Our app uses the following third-party services:</p>
-    <ul>
-        <li><strong>Stripe:</strong> Payment processing (see Stripe's Privacy Policy)</li>
-        <li><strong>Supabase:</strong> Database and authentication (see Supabase's Privacy Policy)</li>
-        <li><strong>Expo:</strong> Mobile app development platform</li>
-    </ul>
-    <p>These services have their own privacy policies, and we encourage you to review them.</p>
+    <h2>9. International Users</h2>
+    <p>Play is operated from the United States. If you use the app from outside the US, your information will be transferred to and processed in the US.</p>
 
-    <h2>10. Changes to This Privacy Policy</h2>
-    <p>We may update this Privacy Policy from time to time. We will notify you of any significant changes by:</p>
-    <ul>
-        <li>Updating the "Last Updated" date at the top of this policy</li>
-        <li>Sending you a notification through the app</li>
-        <li>Posting a notice on our website (if applicable)</li>
-    </ul>
+    <h2>10. California Privacy Rights (CCPA)</h2>
+    <p>California residents have the right to know what information is collected, to access a copy, to request deletion, and to equal service regardless of exercising these rights. We do not sell personal information. To exercise these rights, contact us below.</p>
 
-    <h2>11. International Data Transfers</h2>
-    <p>Your information may be transferred to and processed in countries other than your country of residence. We ensure appropriate safeguards are in place to protect your information in accordance with this Privacy Policy.</p>
+    <h2>11. European Privacy Rights (GDPR)</h2>
+    <p>If you are in the European Economic Area, you have rights to access, rectify, erase, restrict, port, and object to processing of your personal data. To exercise these rights, contact us below.</p>
 
-    <h2>12. Contact Us</h2>
+    <h2>12. Changes to This Policy</h2>
+    <p>We may update this Privacy Policy from time to time. We will update the "Last Updated" date above. Material changes will be announced in the app.</p>
+
+    <h2>13. Contact Us</h2>
     <div class="contact">
         <p><strong>Questions about this Privacy Policy?</strong></p>
         <p>Email: <a href="mailto:support@playapp.com">support@playapp.com</a></p>
-        <p>We typically respond within 24 hours.</p>
+        <p>We typically respond within a few business days.</p>
     </div>
-
-    <h2>13. California Privacy Rights (CCPA)</h2>
-    <p>If you are a California resident, you have additional rights under the California Consumer Privacy Act (CCPA):</p>
-    <ul>
-        <li>Right to know what personal information is collected</li>
-        <li>Right to know whether your personal information is sold or disclosed</li>
-        <li>Right to say no to the sale of personal information</li>
-        <li>Right to access your personal information</li>
-        <li>Right to equal service and price</li>
-    </ul>
-    <p>To exercise these rights, contact us at support@playapp.com.</p>
-
-    <h2>14. European Privacy Rights (GDPR)</h2>
-    <p>If you are in the European Economic Area (EEA), you have rights under the General Data Protection Regulation (GDPR):</p>
-    <ul>
-        <li>Right to access your personal data</li>
-        <li>Right to rectification of inaccurate data</li>
-        <li>Right to erasure ("right to be forgotten")</li>
-        <li>Right to restrict processing</li>
-        <li>Right to data portability</li>
-        <li>Right to object to processing</li>
-    </ul>
-    <p>To exercise these rights, contact us at support@playapp.com.</p>
 </body>
 </html>

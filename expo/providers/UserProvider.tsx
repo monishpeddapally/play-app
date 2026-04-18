@@ -8,7 +8,9 @@ import { getUser, updateUser as dbUpdateUser } from '@/backend/db';
 export interface UserProfile {
   id: string;
   name: string;
-  email: string;
+  // Legacy column — nullable since Play is phone-only. Kept so OAuth flows
+  // (if ever enabled) can still store a real address.
+  email?: string | null;
   phone?: string;
   role?: string;
   avatar_id?: string;
@@ -52,7 +54,7 @@ export const [UserProvider, useUser] = createContextHook(() => {
           setIsLoading(false);
           return;
         }
-        console.log('User loaded from storage:', userData.email, 'Role:', userData.role);
+        console.log('User loaded from storage:', userData.name, 'Role:', userData.role);
         
         // Use cached data, don't block on DB fetch
         setUser(userData);

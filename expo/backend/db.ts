@@ -38,7 +38,7 @@ export async function initializeDB() {
     if (error && error.code === '42P01') {
       console.log('Users table does not exist. Please create it in Supabase dashboard.');
       console.log('Required tables:');
-      console.log('- users: id (uuid), name (text), email (text), phone (text), password (text), stats (jsonb), oauth_provider (text), created_at (timestamp)');
+      console.log('- users: id (uuid), name (text), phone (text), email (text, nullable, OAuth only), stats (jsonb), oauth_provider (text), created_at (timestamp)');
       console.log('- bookings: id (uuid), user_id (uuid), venue_id (text), activity (text), date (text), time (text), players (int), status (text), created_at (timestamp)');
     } else if (error) {
       console.warn('Database check warning:', error.message);
@@ -816,11 +816,12 @@ export async function searchUsers(query: string, excludeUserId: string): Promise
   const client = getSupabase();
   if (!client) return [];
 
+  // Phone-only app: search by name only (no public email to match against).
   const { data, error } = await client
     .from('users')
-    .select('id, name, email, stats, total_karma')
+    .select('id, name, stats, total_karma')
     .neq('id', excludeUserId)
-    .or(`name.ilike.%${query}%,email.ilike.%${query}%`)
+    .ilike('name', `%${query}%`)
     .limit(20);
 
   if (error) {

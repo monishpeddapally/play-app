@@ -8,9 +8,10 @@ import {
   TextInput,
   ActivityIndicator,
   KeyboardAvoidingView,
+  Keyboard,
   Platform,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check } from 'lucide-react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { safeHaptics, Haptics } from '@/lib/haptics';
@@ -52,6 +53,7 @@ export default function OnboardingScreen() {
 
   const { user, updateProfile } = useUser();
   const { showAlert, AlertComponent } = useCustomAlert();
+  const insets = useSafeAreaInsets();
 
   const [name, setName] = useState(user?.name || '');
   const [primaryRole, setPrimaryRole] = useState(
@@ -96,10 +98,11 @@ export default function OnboardingScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={{ flex: 1 }}
+        keyboardVerticalOffset={0}
       >
         {/* Header — no back button: this screen only appears right after
             a successful OTP verification, so "back" would send them to the
@@ -116,6 +119,7 @@ export default function OnboardingScreen() {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
         >
           <Text style={styles.heroTitle}>Let's get you on the pitch</Text>
           <Text style={styles.heroSubtitle}>
@@ -134,7 +138,9 @@ export default function OnboardingScreen() {
             autoCapitalize="words"
             autoCorrect={false}
             maxLength={40}
-            returnKeyType="next"
+            returnKeyType="done"
+            onSubmitEditing={Keyboard.dismiss}
+            blurOnSubmit
           />
 
           {/* Primary role */}
@@ -176,11 +182,16 @@ export default function OnboardingScreen() {
           <View style={{ height: 100 }} />
         </ScrollView>
 
-        {/* Bottom CTA */}
-        <View style={styles.bottomBar}>
+        {/* Bottom CTA — paddingBottom uses the safe-area inset so the button
+            clears the home indicator. KeyboardAvoidingView handles lifting it
+            above the keyboard when one is up. */}
+        <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
           <TouchableOpacity
             style={[styles.cta, !canSave && styles.ctaDisabled]}
-            onPress={handleSave}
+            onPress={() => {
+              Keyboard.dismiss();
+              handleSave();
+            }}
             disabled={!canSave || saving}
           >
             {saving ? (
@@ -263,7 +274,8 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     paddingHorizontal: 16,
     paddingVertical: 14,
-    fontSize: 16,
+    fontSize: 17,
+    fontWeight: '700',
     color: DARK.text,
     borderWidth: 1.5,
     borderColor: DARK.cardBorder,
@@ -314,10 +326,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   bottomBar: {
-    padding: 16,
-    paddingBottom: 8,
+    paddingHorizontal: 16,
+    paddingTop: 12,
     borderTopWidth: 1,
     borderTopColor: DARK.cardBorder,
+    backgroundColor: DARK.bg,
   },
   cta: {
     flexDirection: 'row',
