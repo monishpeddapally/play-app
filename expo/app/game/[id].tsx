@@ -601,18 +601,19 @@ export default function GameDetailScreen() {
                   <Text style={styles.countdownText}>{timeUntil}</Text>
                 </View>
               )}
-              {/* Host-only Cancel icon. Swapped with the bottom sticky
-                  CTA so the rare, destructive action (cancel) lives
-                  in a subtle top-right chip while the common action
-                  (share) gets the prominent bottom button. */}
+              {/* Host-only Cancel pill. Labeled so it's unambiguous:
+                  a lone X reads like 'close the page', not 'cancel
+                  the match'. Still understated vs the bottom Share
+                  CTA so the destructive action doesn't dominate. */}
               {isCreator && game.status !== 'cancelled' && !isPastGame && (
                 <TouchableOpacity
                   onPress={handleCancel}
-                  style={styles.cancelIconBtn}
+                  style={styles.cancelPill}
                   accessibilityLabel="Cancel match"
                   accessibilityRole="button"
                 >
-                  <X color={DARK.red} size={20} />
+                  <X color={DARK.red} size={14} />
+                  <Text style={styles.cancelPillText}>Cancel</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -746,52 +747,62 @@ export default function GameDetailScreen() {
               </View>
             </View>
 
-            {/* Spots — hairline inside the card so it reads as part of
-                the same unit of info, not a separate section. */}
+            {/* Spots — promoted to a proper stat block with a full-width
+                progress bar below the count. Bar is thicker (10pt) so
+                it reads as a key piece of info, not a hairline. */}
             <View style={styles.cardHairline} />
-            <View style={styles.spotsRow}>
-              <Users color={isPastGame ? DARK.secondaryText : DARK.green} size={16} />
-              <Text style={styles.spotsText}>
-                {isPastGame ? `${spotsFilled} players` : `${spotsFilled}/${spotsTotal} players`}
-              </Text>
+            <View style={styles.spotsBlock}>
+              <View style={styles.spotsHeader}>
+                <Users color={isPastGame ? DARK.secondaryText : DARK.green} size={18} />
+                <Text style={styles.spotsCount}>
+                  {isPastGame ? `${spotsFilled} players` : `${spotsFilled}/${spotsTotal} players`}
+                </Text>
+                {isPastGame ? null : !isFull ? (
+                  <Text style={styles.spotsOpen}>{spotsLeft} open</Text>
+                ) : (
+                  <Text style={[styles.spotsOpen, { color: DARK.orange }]}>Full</Text>
+                )}
+              </View>
               {!isPastGame && (
                 <View style={styles.progressTrack}>
-                  <View style={[styles.progressFill, { width: `${fillPercent * 100}%`, backgroundColor: isFull ? DARK.orange : DARK.green }]} />
+                  <View
+                    style={[
+                      styles.progressFill,
+                      { width: `${fillPercent * 100}%`, backgroundColor: isFull ? DARK.orange : DARK.green },
+                    ]}
+                  />
                 </View>
-              )}
-              {isPastGame ? null : !isFull ? (
-                <Text style={styles.spotsOpen}>{spotsLeft} open</Text>
-              ) : (
-                <Text style={[styles.spotsOpen, { color: DARK.orange }]}>Full</Text>
               )}
             </View>
 
-            {/* Action pills stay inside the card so 'what can I do about
-                the when/where' sits with the when/where itself. */}
+            {/* Action buttons — rectangular, equal-width 50/50 so they
+                match the visual weight of the sticky Share CTA. When
+                only one is available (e.g. past match with a venue)
+                it still fills the row cleanly thanks to flex: 1. */}
             {(!isPastGame || game.venue_name) && (
               <View style={styles.actionRow}>
                 {!isPastGame && (
                   <TouchableOpacity
-                    style={styles.actionPill}
+                    style={styles.actionBtn}
                     onPress={addToCalendar}
                     activeOpacity={0.7}
                     accessibilityRole="button"
                     accessibilityLabel="Add to calendar"
                   >
                     <CalendarPlus color={DARK.green} size={16} />
-                    <Text style={styles.actionPillText}>Add to calendar</Text>
+                    <Text style={styles.actionBtnText}>Add to calendar</Text>
                   </TouchableOpacity>
                 )}
                 {game.venue_name && (
                   <TouchableOpacity
-                    style={styles.actionPill}
+                    style={styles.actionBtn}
                     onPress={openMaps}
                     activeOpacity={0.7}
                     accessibilityRole="button"
                     accessibilityLabel="Get directions"
                   >
                     <Navigation color={DARK.green} size={16} />
-                    <Text style={styles.actionPillText}>Directions</Text>
+                    <Text style={styles.actionBtnText}>Directions</Text>
                   </TouchableOpacity>
                 )}
               </View>
@@ -1199,13 +1210,17 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: DARK.green + '55',
     justifyContent: 'center', alignItems: 'center',
   },
-  // Host-only cancel icon in the hero. Subtle red tint — destructive
-  // but not screaming, since the confirm dialog is the real safety net.
-  cancelIconBtn: {
-    width: 38, height: 38, borderRadius: 19,
+  // Host-only cancel pill in the hero. Labeled so it reads as 'cancel
+  // the match' rather than 'close the page'. Subtle red tint keeps
+  // the destructive action from dominating the hero.
+  cancelPill: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    height: 38, paddingHorizontal: 14, borderRadius: 19,
     backgroundColor: 'rgba(239,68,68,0.15)',
     borderWidth: 1, borderColor: DARK.red + '55',
-    justifyContent: 'center', alignItems: 'center',
+  },
+  cancelPillText: {
+    color: DARK.red, fontSize: 13, fontWeight: '700',
   },
   countdownPill: {
     flexDirection: 'row', alignItems: 'center', gap: 5,
@@ -1290,14 +1305,21 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
 
-  // Spots — sits inside the Schedule card now, so vertical padding is
-  // tighter (the card already has its own padding).
+  // Spots — promoted to a stat block with a header row (icon + count +
+  // open/full label) and a full-width progress bar beneath. The bar is
+  // a prominent signal of match fill, so it's sized bigger than a
+  // hairline and given a bit of vertical breathing room.
+  spotsBlock: { gap: 10 },
+  spotsHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  spotsCount: { flex: 1, fontSize: 15, fontWeight: '700', color: DARK.text },
+  // Legacy names kept in case other screens reference them.
   spotsRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   spotsText: { fontSize: 14, fontWeight: '600', color: DARK.text },
   // Track uses the outer bg (not card) because this control now lives
-  // inside a card — same-color-as-card would render invisible.
-  progressTrack: { flex: 1, height: 5, backgroundColor: DARK.bg, borderRadius: 3, overflow: 'hidden', borderWidth: 1, borderColor: DARK.cardBorder },
-  progressFill: { height: 5, borderRadius: 3 },
+  // inside a card — same-color-as-card would render invisible. Bumped
+  // from 5pt → 10pt so the fill reads as a real piece of info.
+  progressTrack: { height: 10, backgroundColor: DARK.bg, borderRadius: 6, overflow: 'hidden', borderWidth: 1, borderColor: DARK.cardBorder },
+  progressFill: { height: '100%', borderRadius: 6 },
   spotsOpen: { fontSize: 13, fontWeight: '700', color: DARK.green },
 
   // Info rows
@@ -1305,27 +1327,27 @@ const styles = StyleSheet.create({
   infoValue: { fontSize: 15, fontWeight: '600', color: DARK.text },
   infoSub: { fontSize: 13, color: DARK.secondaryText, marginTop: 2 },
 
-  // Labeled action pills (Add to calendar / Directions). Placed on their
-  // own row so the affordance is unambiguous — icon + text, green accent
-  // on dark pill, same shape as Share button in the header.
+  // Action buttons (Add to calendar / Directions). Rectangular and
+  // equal-width so they feel like a real two-up control — same
+  // silhouette as the sticky Share CTA, just split across the row.
   actionRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: 10,
     marginTop: 16,
   },
-  actionPill: {
+  actionBtn: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 22,
+    height: 48,
+    borderRadius: 12,
     backgroundColor: DARK.green + '15',
     borderWidth: 1,
     borderColor: DARK.green + '40',
   },
-  actionPillText: {
+  actionBtnText: {
     fontSize: 14,
     fontWeight: '700',
     color: DARK.green,
