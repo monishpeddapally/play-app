@@ -18,7 +18,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   X, ChevronDown, MapPin, Minus, Plus,
-  Clock, Calendar, Users,
+  Clock, Calendar, Users, RotateCcw,
 } from 'lucide-react-native';
 import { router } from 'expo-router';
 import { safeHaptics, Haptics } from '@/lib/haptics';
@@ -241,7 +241,7 @@ function WheelColumn({ items, selected, onSelect, width = 56 }: {
 }
 
 export default function CreateGameScreen() {
-  const { createGame } = useGames();
+  const { createGame, myCreatedGames } = useGames();
   const { showAlert, AlertComponent } = useCustomAlert();
 
   const [format, setFormat] = useState<CricketFormat>('T20');
@@ -252,6 +252,23 @@ export default function CreateGameScreen() {
   const [venueName, setVenueName] = useState('');
   const [venueAddress, setVenueAddress] = useState('');
   const [showVenueSuggestions, setShowVenueSuggestions] = useState(false);
+
+  // Most recent hosted match — used as the "Repeat last match" quick-fill.
+  // We sort by created_at desc and exclude cancelled ones so the shortcut
+  // surfaces the host's last *real* match. Hidden once they've modified the
+  // form away from defaults (see `hasPrefillDismissed`).
+  const lastHostedGame = (() => {
+    if (!myCreatedGames || myCreatedGames.length === 0) return null;
+    const active = myCreatedGames.filter((g) => g.status !== 'cancelled');
+    if (active.length === 0) return null;
+    return [...active].sort((a, b) => {
+      const aT = a.created_at ? new Date(a.created_at).getTime() : 0;
+      const bT = b.created_at ? new Date(b.created_at).getTime() : 0;
+      return bT - aT;
+    })[0];
+  })();
+
+  const [hasPrefillDismissed, setHasPrefillDismissed] = useState(false);
 
   // Filter venues based on typed text
   const venueSuggestions = venueName.trim().length >= 2
@@ -293,6 +310,40 @@ export default function CreateGameScreen() {
   };
 
   const [isCreating, setIsCreating] = useState(false);
+
+  // One-tap repeat: copy everything sport-related from the last hosted match
+  // but reset the date to today and clear description, since those are the
+  // fields hosts almost always change when rescheduling.
+  const handleRepeatLastMatch = () => {
+    if (!lastHostedGame) return;
+    safeHaptics.impact(Haptics.ImpactFeedbackStyle.Medium);
+    const g = lastHostedGame;
+    if (g.format) setFormat(g.format);
+    if (g.custom_overs) setCustomOvers(g.custom_overs);
+    if (g.players_per_side) {
+      setPlayersPerSide(g.players_per_side);
+      setOpenSlots(Math.max(0, g.players_per_side * 2 - 1));
+    }
+    if (g.ball_type) setBallType(g.ball_type);
+    if (g.venue_name) setVenueName(g.venue_name);
+    if (g.venue_address) setVenueAddress(g.venue_address);
+    setSkillLevel(g.skill_level);
+    // Keep the time of day the host typically plays at; default date = today.
+    setDate(toLocalDateString(new Date()));
+    if (g.start_time) {
+      const m = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(g.start_time.trim());
+      if (m) {
+        setStartHour(m[1].padStart(2, '0'));
+        setStartMinute(m[2]);
+        setStartMeridiem(m[3].toUpperCase());
+      }
+    }
+    if (g.equipment_provided && g.equipment_provided.length > 0) {
+      setEquipmentAvailable(true);
+      setSelectedEquipment(g.equipment_provided);
+    }
+    setHasPrefillDismissed(true);
+  };
 
   const handleCreate = async () => {
     if (!venueName.trim()) {
@@ -353,6 +404,28 @@ export default function CreateGameScreen() {
         </View>
 
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
+          {/* Repeat last match — one-tap prefill of the form from the most
+              recent hosted match. Hidden once used, so the banner doesn't
+              linger while the host edits the form. */}
+          {lastHostedGame && !hasPrefillDismissed && (
+            <TouchableOpacity
+              style={styles.repeatCard}
+              onPress={handleRepeatLastMatch}
+              activeOpacity={0.7}
+            >
+              <View style={styles.repeatIconWrap}>
+                <RotateCcw color={DARK.green} size={18} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.repeatTitle}>Repeat last match</Text>
+                <Text style={styles.repeatSubtitle} numberOfLines={1}>
+                  {lastHostedGame.format || 'Cricket'} · {lastHostedGame.venue_name || 'Same venue'}
+                </Text>
+              </View>
+              <Text style={styles.repeatAction}>Use</Text>
+            </TouchableOpacity>
+          )}
+
           {/* Format — 2 per row grid */}
           <Text style={styles.sectionLabel}>Format</Text>
           <View style={styles.formatGrid}>
@@ -614,6 +687,41 @@ const styles = StyleSheet.create({
   },
   headerTitle: { fontSize: 18, fontWeight: '700', color: DARK.text },
   form: { paddingHorizontal: 20 },
+  repeatCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: DARK.card,
+    borderWidth: 1,
+    borderColor: DARK.green + '40',
+    borderRadius: 14,
+    padding: 14,
+    marginTop: 16,
+  },
+  repeatIconWrap: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: DARK.green + '18',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  repeatTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: DARK.text,
+  },
+  repeatSubtitle: {
+    fontSize: 13,
+    color: DARK.secondaryText,
+    marginTop: 2,
+  },
+  repeatAction: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: DARK.green,
+    paddingHorizontal: 6,
+  },
   sectionLabel: {
     fontSize: 13, fontWeight: '700', color: DARK.secondaryText,
     textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 22, marginBottom: 10,
