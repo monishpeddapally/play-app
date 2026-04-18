@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="apple-itunes-app" content="app-id=6756867220">
+    <title>Opening Play&hellip;</title>
+    <style>
+        * { box-sizing: border-box; }
+        html, body {
+            margin: 0; padding: 0;
+            background: #0F1419;
+            color: #FFFFFF;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            min-height: 100vh;
+            -webkit-font-smoothing: antialiased;
+        }
+        .wrap {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            text-align: center;
+        }
+        .mark {
+            width: 72px; height: 72px;
+            border-radius: 18px;
+            background: #00D084;
+            display: flex; align-items: center; justify-content: center;
+            color: #0F1419;
+            font-weight: 800;
+            font-size: 32px;
+            margin-bottom: 20px;
+        }
+        h1 { font-size: 20px; font-weight: 700; margin: 0 0 8px; }
+        p { font-size: 14px; color: #8E8E93; margin: 0 0 20px; max-width: 320px; line-height: 1.5; }
+        .cta {
+            display: inline-block;
+            background: #00D084;
+            color: #0F1419 !important;
+            text-decoration: none;
+            font-weight: 700;
+            font-size: 15px;
+            padding: 14px 28px;
+            border-radius: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="wrap">
+        <div class="mark">P</div>
+        <h1>Opening Play&hellip;</h1>
+        <p id="sub">If the Play app doesn&rsquo;t open automatically, tap below to install it.</p>
+        <a id="store" class="cta" href="https://apps.apple.com/app/id6756867220">Get Play on the App Store</a>
+    </div>
+
+<script>
+(function () {
+    var APP_SCHEME = 'play-app';
+    var APPLE_APP_ID = '6756867220';
+    var APP_STORE_URL = 'https://apps.apple.com/app/id' + APPLE_APP_ID;
+    // Google Play link stays as a placeholder until the Android build is up.
+    var PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=app.monish.play';
+
+    // Read the game id from /g/<id>. If the URL shape ever changes, we fall
+    // back to opening the app root rather than routing to a bogus screen.
+    var pathMatch = window.location.pathname.match(/\/g\/([a-zA-Z0-9-]+)/);
+    var gameId = pathMatch ? pathMatch[1] : null;
+    var deepLink = gameId ? APP_SCHEME + '://game/' + gameId : APP_SCHEME + '://';
+
+    var ua = navigator.userAgent || '';
+    var isIOS = /iPhone|iPad|iPod/i.test(ua);
+    var isAndroid = /Android/i.test(ua);
+    var isMobile = isIOS || isAndroid;
+
+    // Pre-wire the CTA per platform before any auto-redirect runs, so even if
+    // something blocks the deep-link attempt the tap always goes somewhere
+    // sensible.
+    var storeLink = document.getElementById('store');
+    if (isAndroid) storeLink.href = PLAY_STORE_URL;
+
+    if (!isMobile) {
+        // Desktop visitors almost certainly don't have the app \u2014 just send them
+        // to the store so they can install on their phone via the iCloud handoff
+        // / "Open on iPhone" flow.
+        document.getElementById('sub').textContent = 'Play is a mobile app. Get it on the App Store to join this match.';
+        return;
+    }
+
+    // Attempt to open the app. If the scheme is registered, iOS/Android will
+    // intercept and the page will be backgrounded \u2014 the App Store fallback
+    // timer never runs. If it isn't installed, we redirect after ~1.5s.
+    var redirected = false;
+    function goToStore() {
+        if (redirected) return;
+        redirected = true;
+        window.location.replace(isAndroid ? PLAY_STORE_URL : APP_STORE_URL);
+    }
+
+    // Background detection \u2014 when the app opens, this tab loses focus and we
+    // cancel the store redirect.
+    function onHide() {
+        redirected = true; // cancel the fallback
+    }
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'hidden') onHide();
+    });
+    window.addEventListener('pagehide', onHide);
+    window.addEventListener('blur', onHide);
+
+    // Kick off the deep-link attempt immediately on load. On iOS Safari we use
+    // window.location assignment; Chrome on Android honors intent URIs but the
+    // plain scheme also works when the app is installed.
+    setTimeout(function () {
+        try {
+            window.location.href = deepLink;
+        } catch (e) { /* no-op */ }
+    }, 50);
+
+    // Fallback to the store if nothing handled the scheme.
+    setTimeout(goToStore, 1500);
+})();
+</script>
+</body>
+</html>

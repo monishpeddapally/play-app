@@ -136,6 +136,14 @@ function RootLayoutNav() {
         }}
       />
       <Stack.Screen
+        name="game-created/[id]"
+        options={{
+          headerShown: false,
+          presentation: "modal",
+          gestureEnabled: false,
+        }}
+      />
+      <Stack.Screen
         name="game/[id]"
         options={{
           headerShown: false,

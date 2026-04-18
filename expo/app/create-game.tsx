@@ -387,10 +387,17 @@ export default function CreateGameScreen() {
         safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
       } catch (_) { /* ignore haptics failures */ }
 
-      // Navigate back immediately — the new game will appear in the matches list.
-      // Industry standard: don't block with a dialog after a successful create action.
+      // Dismiss the create-game modal first, then present the confirmation
+      // screen. Using dismiss + push (instead of just replace) keeps the tab
+      // navigator underneath intact so Home is what's behind the new modal.
       setIsCreating(false);
       router.back();
+      // Give the modal dismiss animation a beat before we push the next
+      // modal — otherwise expo-router queues both transitions and iOS can
+      // drop the second one.
+      setTimeout(() => {
+        router.push(`/game-created/${result?.id}` as any);
+      }, 120);
     } catch (error: any) {
       console.warn('[CreateGame] Error:', error);
       setIsCreating(false);
