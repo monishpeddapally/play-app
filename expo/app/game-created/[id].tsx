@@ -41,7 +41,7 @@ const DARK = {
 // Public share host. Deployed to Vercel and hands off to the app via deep
 // link when opened on a device that already has Play installed. Keep this
 // in sync with the vercel project name below.
-const SHARE_BASE = 'https://share-site-ecru.vercel.app';
+const SHARE_BASE = 'https://playapp4u.com';
 
 const mapGame = (g: any): Game => ({
   id: g.id,
@@ -115,7 +115,7 @@ export default function GameCreatedScreen() {
           if (data && !error) setGame(mapGame(data));
           setLoading(false);
         }
-      } catch (_) {
+      } catch {
         if (!cancelled) setLoading(false);
       }
     })();
@@ -128,7 +128,7 @@ export default function GameCreatedScreen() {
   // the share body is readable even if the recipient never clicks the link
   // (a must for WhatsApp/iMessage group chats where many players skim).
   const { shareUrl, shareMessage } = useMemo(() => {
-    const url = `${SHARE_BASE}/g/${id}`;
+    const url = `${SHARE_BASE}/?g=${id}`;
     if (!game) return { shareUrl: url, shareMessage: url };
 
     const niceDate = formatNiceDate(game.date, game.start_time);
@@ -159,7 +159,7 @@ export default function GameCreatedScreen() {
           dialogTitle: 'Share match',
         },
       );
-    } catch (_) {
+    } catch {
       // user cancelled share sheet — no-op
     }
   };

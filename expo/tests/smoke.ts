@@ -1,7 +1,8 @@
 /**
  * Play — Supabase smoke test.
  *
- * Run against production before every App Store submission to catch:
+ * Run against a dedicated smoke-test Supabase project before every App Store
+ * submission to catch:
  *   - Schema drift (missing columns, wrong types)
  *   - FK cascade regressions (delete user → orphaned child rows)
  *   - RLS misconfigurations (anon can read/write what it shouldn't)
@@ -11,24 +12,36 @@
  *   cd expo
  *   npx tsx tests/smoke.ts
  *
- * Requires EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY to be
- * set, either in the shell or (preferred) in a local .env file. The script
- * creates ephemeral test rows and deletes them at the end — safe to run
- * against prod as-is.
+ * Requires PLAY_SMOKE_SUPABASE_URL and PLAY_SMOKE_SUPABASE_ANON_KEY to be
+ * set, plus PLAY_SMOKE_ALLOW_WRITES=true. The script creates and deletes test
+ * rows, so it refuses to target production unless explicitly overridden.
  */
 
 import { createClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
 
 // ---------- config ----------
-const SUPABASE_URL =
-  process.env.EXPO_PUBLIC_SUPABASE_URL ||
-  'https://oujjhnxozcxpevmuogfv.supabase.co';
-const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+const SUPABASE_URL = process.env.PLAY_SMOKE_SUPABASE_URL;
+const SUPABASE_ANON_KEY = process.env.PLAY_SMOKE_SUPABASE_ANON_KEY;
+const ALLOW_WRITES = process.env.PLAY_SMOKE_ALLOW_WRITES === 'true';
+const ALLOW_PRODUCTION = process.env.PLAY_SMOKE_ALLOW_PRODUCTION === 'true';
+const PRODUCTION_PROJECT_REF = 'oujjhnxozcxpevmuogfv';
 
-if (!SUPABASE_ANON_KEY) {
-  console.error('✗ Missing EXPO_PUBLIC_SUPABASE_ANON_KEY in env.');
-  console.error('  Set it in your shell or copy from eas.json production.env.');
+if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+  console.error('✗ Missing PLAY_SMOKE_SUPABASE_URL or PLAY_SMOKE_SUPABASE_ANON_KEY.');
+  console.error('  Point these at a dedicated smoke-test Supabase project.');
+  process.exit(1);
+}
+
+if (!ALLOW_WRITES) {
+  console.error('✗ Refusing to run without PLAY_SMOKE_ALLOW_WRITES=true.');
+  console.error('  This script creates and deletes temporary data.');
+  process.exit(1);
+}
+
+if (SUPABASE_URL.includes(PRODUCTION_PROJECT_REF) && !ALLOW_PRODUCTION) {
+  console.error('✗ Refusing to target the production Supabase project.');
+  console.error('  Use a smoke-test project instead, or set PLAY_SMOKE_ALLOW_PRODUCTION=true if you really mean it.');
   process.exit(1);
 }
 
@@ -120,13 +133,13 @@ async function run() {
     assert(data![0].active, 'cron job is not active');
   });
 
-  // 6. PNW venues seed still present
-  await test('seed: at least 10 PNW venues exist', async () => {
+  // 6. Venue catalog is readable
+  await test('venues: table is readable and has at least one row', async () => {
     const { count, error } = await sb
       .from('venues')
       .select('id', { count: 'exact', head: true });
     assert(!error, error?.message ?? '');
-    assert((count ?? 0) >= 10, `only ${count} venues found`);
+    assert((count ?? 0) >= 1, `only ${count} venues found`);
   });
 
   // 7. Can insert + read a test user (users table has no RLS restriction on insert for setup)
@@ -134,7 +147,7 @@ async function run() {
   await test('users: insert + read round-trip', async () => {
     const { error: insErr } = await sb.from('users').insert({
       id: testUserId,
-      name: 'Smoke Test User',
+      name: `Prod Check ${testUserId.slice(0, 8)}`,
       email: `smoke-${testUserId.slice(0, 8)}@playtest.local`,
       password: 'x', // legacy column, not used in prod auth
       phone: `+1555${Date.now().toString().slice(-7)}`,
@@ -152,7 +165,7 @@ async function run() {
       .eq('id', testUserId)
       .single();
     assert(!readErr, readErr?.message ?? '');
-    assert(data?.name === 'Smoke Test User', 'readback mismatch');
+    assert(data?.name === `Prod Check ${testUserId.slice(0, 8)}`, 'readback mismatch');
   });
 
   // 8. Full game lifecycle: create → request → approve → scorecard → complete
@@ -172,7 +185,7 @@ async function run() {
       skill_level: 'intermediate',
       status: 'open',
       auto_approve: false,
-      venue_name: 'Smoke Test Ground',
+      venue_name: `Prod Check Ground ${gameId.slice(0, 8)}`,
     });
     assert(!error, error?.message ?? '');
     createdGameIds.push(gameId);
@@ -198,7 +211,7 @@ async function run() {
       player_id: joinerId,
       status: 'pending',
       expires_at: expiresAt,
-      message: 'smoke test',
+      message: 'production health check',
     });
     assert(!rErr, `request insert failed: ${rErr?.message}`);
   });

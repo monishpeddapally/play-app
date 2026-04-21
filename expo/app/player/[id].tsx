@@ -33,7 +33,7 @@ const DARK = {
 export default function PlayerProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useUser();
-  const { isFriend, sendRequest, getFriendshipWith } = useFriends();
+  const { isFriend, sendRequest } = useFriends();
   const { showAlert, AlertComponent } = useCustomAlert();
 
   const [profile, setProfile] = useState<any>(null);

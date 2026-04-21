@@ -1,22 +1,22 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ThemeProvider, DarkTheme } from "@react-navigation/native";
+import Constants, { ExecutionEnvironment } from "expo-constants";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import { useEffect, useState } from "react";
-import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { ThemeProvider, DarkTheme } from "@react-navigation/native";
 import * as SystemUI from "expo-system-ui";
+import { useEffect, useState } from "react";
 import { StyleSheet, View, Image, StatusBar } from "react-native";
-// Sentry is a native module — it only works in dev/prod builds, not Expo Go.
-// Use a require so the import doesn't break when running in Expo Go.
-import Constants, { ExecutionEnvironment } from "expo-constants";
-const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
-const Sentry: any = isExpoGo ? null : require("@sentry/react-native");
-
-import { GamesProvider } from "@/providers/GamesProvider";
-import { UserProvider } from "@/providers/UserProvider";
-import { FriendsProvider } from "@/providers/FriendsProvider";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { initializeDB } from "@/backend/db";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { FriendsProvider } from "@/providers/FriendsProvider";
+import { GamesProvider } from "@/providers/GamesProvider";
+import { UserProvider } from "@/providers/UserProvider";
+// Sentry is a native module — it only works in dev/prod builds, not Expo Go.
+// Use a require so the import doesn't break when running in Expo Go.
+const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const Sentry: any = isExpoGo ? null : require("@sentry/react-native");
 
 // Sentry crash reporting — no-op if DSN isn't set or we're in Expo Go.
 const SENTRY_DSN = process.env.EXPO_PUBLIC_SENTRY_DSN;
@@ -65,6 +65,7 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 // resolve instead of rejecting. This stops the rejection at the source,
 // before any tracker/LogBox/ErrorUtils path sees it.
 try {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const routerSplash = require('expo-router/build/utils/splash');
   const SPLASH_NOISE = 'No native splash screen registered';
   const wrap = <T extends (...args: any[]) => Promise<any>>(fn: T): T =>

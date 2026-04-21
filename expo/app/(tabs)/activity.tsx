@@ -87,7 +87,7 @@ export default function MyMatchesScreen() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
   const { user, isSignedIn } = useUser();
-  const { showAlert, AlertComponent } = useCustomAlert();
+  const { AlertComponent } = useCustomAlert();
   const {
     myCreatedGames,
     myJoinedGames,
@@ -154,8 +154,6 @@ export default function MyMatchesScreen() {
     return `${days}d ago`;
   };
 
-  const todayStr = toLocalDateString(new Date());
-
   // Dedupe all my games
   const allMyGames = useMemo(() => {
     const all = [...myCreatedGames, ...myJoinedGames];
@@ -172,7 +170,7 @@ export default function MyMatchesScreen() {
   // "Upcoming" is time-aware (not just date-aware): a 9am match shouldn't
   // still be in Upcoming at 2pm. isGameUpcoming uses end_time when present,
   // otherwise start_time + a 3h buffer, otherwise end of the calendar day.
-  const { upcomingGames, pendingGames, pastGames } = useMemo(() => {
+  const { upcomingGames, pastGames } = useMemo(() => {
     const now = new Date();
     const upcoming = allMyGames
       .filter(g => g.status !== 'cancelled' && g.status !== 'completed' && isGameUpcoming(g, now))
@@ -193,7 +191,7 @@ export default function MyMatchesScreen() {
       .sort((a, b) => b.date.localeCompare(a.date));
 
     return { upcomingGames: upcoming, pendingGames: pending, pastGames: past };
-  }, [allMyGames, todayStr]);
+  }, [allMyGames]);
 
   const onRefresh = async () => {
     setRefreshing(true);

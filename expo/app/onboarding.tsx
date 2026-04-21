@@ -140,7 +140,7 @@ export default function OnboardingScreen() {
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
         >
-          <Text style={styles.heroTitle}>Let's get you on the pitch</Text>
+          <Text style={styles.heroTitle}>{`Let's get you on the pitch`}</Text>
           <Text style={styles.heroSubtitle}>
             Two quick questions. You can fill in the rest of your cricket
             profile later from the Profile tab.
@@ -167,7 +167,7 @@ export default function OnboardingScreen() {
 
           {/* Primary role */}
           <Text style={[styles.fieldLabel, { marginTop: 28 }]}>
-            What's your primary role?
+            {`What's your primary role?`}
           </Text>
           <Text style={styles.fieldHint}>Helps hosts build balanced teams</Text>
           <View style={styles.roleGrid}>
@@ -221,7 +221,7 @@ export default function OnboardingScreen() {
             ) : (
               <>
                 <Check color="#000" size={20} />
-                <Text style={styles.ctaText}>Let's play</Text>
+                <Text style={styles.ctaText}>{`Let's play`}</Text>
               </>
             )}
           </TouchableOpacity>

@@ -29,6 +29,63 @@ export const parseGameDateTime = (dateStr: string, timeStr: string): Date => {
 };
 
 /**
+ * Format a Date to the 12-hour clock strings used by the games table,
+ * e.g. "09:00 AM" or "1:15 PM".
+ */
+export const formatTime12Hour = (date: Date): string => {
+  const hours24 = date.getHours();
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  const meridiem = hours24 >= 12 ? 'PM' : 'AM';
+  const hours12 = hours24 % 12 === 0 ? 12 : hours24 % 12;
+  return `${String(hours12).padStart(2, '0')}:${minutes} ${meridiem}`;
+};
+
+/**
+ * Derive a reasonable end time for a match when hosts only pick a start time.
+ * We bias toward slightly generous windows so active matches don't disappear
+ * too early from the UI.
+ */
+export const estimateGameEndTime = (
+  dateStr: string,
+  startTime: string,
+  opts?: {
+    format?: string | null;
+    customOvers?: number | null;
+    playersPerSide?: number | null;
+  }
+): string => {
+  const start = parseGameDateTime(dateStr, startTime);
+  if (isNaN(start.getTime())) return startTime;
+
+  const format = opts?.format ?? null;
+  const customOvers = opts?.customOvers ?? null;
+  const playersPerSide = opts?.playersPerSide ?? null;
+
+  let durationMinutes = 180; // safe default for typical cricket matches
+
+  if (format === 'Net Session') {
+    durationMinutes = 120;
+  } else if (format === 'Box Cricket') {
+    durationMinutes = 90;
+  } else if (format === 'T10') {
+    durationMinutes = 120;
+  } else if (format === 'T20') {
+    durationMinutes = 180;
+  } else if (format === 'Tape Ball') {
+    durationMinutes = 150;
+  } else if (customOvers && customOvers > 0) {
+    // Rough rule of thumb for community cricket:
+    // ~6 min per over across both innings, plus setup/changeovers.
+    durationMinutes = Math.max(90, Math.min(300, customOvers * 6 + 45));
+  } else if (playersPerSide && playersPerSide <= 6) {
+    durationMinutes = 120;
+  }
+
+  const end = new Date(start.getTime() + durationMinutes * 60 * 1000);
+  return formatTime12Hour(end);
+};
+
+/**
  * Returns true if a match should still be considered upcoming (i.e. not yet
  * over). Used by the home screen's browse list and the activity screen's
  * upcoming/past split so that a 9am match isn't still showing as "upcoming"

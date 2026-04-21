@@ -5,6 +5,14 @@ import { useQueryClient } from '@tanstack/react-query';
 import { signInWithPhoneNumber, verifyPhoneOtp } from '@/lib/auth';
 import { getUser, updateUser as dbUpdateUser } from '@/backend/db';
 
+const isDev = typeof __DEV__ !== 'undefined' ? __DEV__ : process.env.NODE_ENV !== 'production';
+
+function debugLog(...args: unknown[]) {
+  if (isDev) {
+    console.log(...args);
+  }
+}
+
 export interface UserProfile {
   id: string;
   name: string;
@@ -14,6 +22,14 @@ export interface UserProfile {
   phone?: string;
   role?: string;
   avatar_id?: string;
+  primary_role?: string;
+  batting_position?: string;
+  bowling_type?: string;
+  fielding_position?: string;
+  skill_level?: string;
+  onboarding_completed?: boolean;
+  reliability_score?: number;
+  games_played?: number;
   stats: {
     games: number;
     hours: number;
@@ -34,12 +50,10 @@ export const [UserProvider, useUser] = createContextHook(() => {
 
   const loadUser = async () => {
     try {
-      console.log('Loading user from storage...');
       const storedUser = await AsyncStorage.getItem('user');
       const isAuthenticated = await AsyncStorage.getItem('isAuthenticated');
       const existingToken = await AsyncStorage.getItem('authToken');
-      
-      console.log('Auth state - isAuthenticated:', isAuthenticated, 'hasToken:', !!existingToken);
+      debugLog('Loaded auth state from storage', { isAuthenticated, hasToken: !!existingToken });
       
       if (storedUser && isAuthenticated === 'true') {
         let userData: UserProfile;
@@ -54,7 +68,7 @@ export const [UserProvider, useUser] = createContextHook(() => {
           setIsLoading(false);
           return;
         }
-        console.log('User loaded from storage:', userData.name, 'Role:', userData.role);
+        debugLog('User loaded from storage');
         
         // Use cached data, don't block on DB fetch
         setUser(userData);
@@ -64,7 +78,7 @@ export const [UserProvider, useUser] = createContextHook(() => {
         getUser(userData.id)
           .then(async (freshUser) => {
             if (freshUser) {
-              console.log('Refreshed user from DB, role:', freshUser.role);
+              debugLog('Refreshed user from DB');
               const profile: UserProfile = {
                 id: freshUser.id,
                 name: freshUser.name,
@@ -72,21 +86,42 @@ export const [UserProvider, useUser] = createContextHook(() => {
                 phone: freshUser.phone || userData.phone,
                 role: freshUser.role,
                 avatar_id: freshUser.avatar_id,
+                primary_role: freshUser.primary_role,
+                batting_position: freshUser.batting_position,
+                bowling_type: freshUser.bowling_type,
+                fielding_position: freshUser.fielding_position,
+                skill_level: freshUser.skill_level,
+                onboarding_completed: !!freshUser.onboarding_completed,
+                reliability_score: freshUser.reliability_score,
+                games_played: freshUser.games_played,
                 stats: freshUser.stats || { games: 0, hours: 0, level: 'Beginner' },
               };
               // Only update if there are actual changes (especially role)
-              if (userData.role !== freshUser.role || userData.name !== freshUser.name || userData.email !== freshUser.email || userData.avatar_id !== freshUser.avatar_id || userData.phone !== (freshUser.phone || userData.phone)) {
-                console.log('User data changed, updating local state. Old role:', userData.role, 'New role:', freshUser.role);
+              if (
+                userData.role !== freshUser.role ||
+                userData.name !== freshUser.name ||
+                userData.email !== freshUser.email ||
+                userData.avatar_id !== freshUser.avatar_id ||
+                userData.phone !== (freshUser.phone || userData.phone) ||
+                userData.primary_role !== freshUser.primary_role ||
+                userData.batting_position !== freshUser.batting_position ||
+                userData.bowling_type !== freshUser.bowling_type ||
+                userData.fielding_position !== freshUser.fielding_position ||
+                userData.skill_level !== freshUser.skill_level ||
+                !!userData.onboarding_completed !== !!freshUser.onboarding_completed ||
+                userData.reliability_score !== freshUser.reliability_score ||
+                userData.games_played !== freshUser.games_played
+              ) {
+                debugLog('User data changed, updating local state');
                 setUser(profile);
                 await AsyncStorage.setItem('user', JSON.stringify(profile));
               }
             }
           })
           .catch((error) => {
-            console.log('Could not refresh user from DB (using cached):', error.message);
+            debugLog('Could not refresh user from DB (using cached):', error.message);
           });
       } else {
-        console.log('No stored user found');
         setIsGuest(true);
       }
     } catch (error) {
@@ -98,7 +133,6 @@ export const [UserProvider, useUser] = createContextHook(() => {
   };
 
   const continueAsGuest = async () => {
-    console.log('Continuing as guest');
     setIsGuest(true);
     setUser(null);
     setIsLoading(false);
@@ -106,7 +140,6 @@ export const [UserProvider, useUser] = createContextHook(() => {
 
   const signOut = async () => {
     try {
-      console.log('Signing out...');
       await AsyncStorage.removeItem('user');
       await AsyncStorage.removeItem('isAuthenticated');
       await AsyncStorage.removeItem('authToken');
@@ -116,7 +149,7 @@ export const [UserProvider, useUser] = createContextHook(() => {
       
       setUser(null);
       setIsGuest(true);
-      console.log('Sign out successful');
+      debugLog('Sign out successful');
     } catch (error) {
       console.warn('Error signing out:', error);
       throw error;
@@ -126,9 +159,8 @@ export const [UserProvider, useUser] = createContextHook(() => {
   const signInWithPhone = async (phoneNumber: string) => {
     setIsAuthenticating(true);
     try {
-      console.log('Sending OTP to:', phoneNumber);
       await signInWithPhoneNumber(phoneNumber);
-      console.log('OTP sent successfully');
+      debugLog('OTP sent successfully');
     } catch (error: any) {
       console.warn('Send OTP error:', error.message);
       throw error;
@@ -140,9 +172,8 @@ export const [UserProvider, useUser] = createContextHook(() => {
   const verifyOtp = async (phoneNumber: string, token: string) => {
     setIsAuthenticating(true);
     try {
-      console.log('Verifying OTP...');
       const authUser = await verifyPhoneOtp(phoneNumber, token);
-      console.log('OTP verified, user ID:', authUser.id, 'onboarded:', authUser.onboarding_completed);
+      debugLog('OTP verified');
 
       const userProfile: UserProfile = {
         id: authUser.id,
@@ -150,6 +181,14 @@ export const [UserProvider, useUser] = createContextHook(() => {
         email: authUser.email,
         phone: phoneNumber,
         role: authUser.role,
+        primary_role: authUser.primary_role,
+        batting_position: (authUser as any).batting_position,
+        bowling_type: (authUser as any).bowling_type,
+        fielding_position: (authUser as any).fielding_position,
+        skill_level: (authUser as any).skill_level,
+        onboarding_completed: !!authUser.onboarding_completed,
+        reliability_score: (authUser as any).reliability_score,
+        games_played: (authUser as any).games_played,
         stats: authUser.stats,
       };
 
@@ -169,6 +208,13 @@ export const [UserProvider, useUser] = createContextHook(() => {
           stats: authUser.stats,
           onboarding_completed: !!authUser.onboarding_completed,
           primary_role: authUser.primary_role,
+          batting_position: authUser.batting_position,
+          bowling_type: authUser.bowling_type,
+          fielding_position: authUser.fielding_position,
+          skill_level: authUser.skill_level,
+          avatar_id: authUser.avatar_id,
+          reliability_score: authUser.reliability_score,
+          games_played: authUser.games_played,
         },
       };
     } catch (error: any) {
@@ -181,12 +227,12 @@ export const [UserProvider, useUser] = createContextHook(() => {
 
   const updateProfile = async (updates: Partial<UserProfile>) => {
     if (!user) {
-      console.log('Cannot update profile: no user');
+      debugLog('Cannot update profile: no user');
       return;
     }
     
     try {
-      console.log('Updating profile:', updates);
+      debugLog('Updating profile');
       const updatedUser = { ...user, ...updates };
       
       // Build update payload with all supported fields
@@ -207,7 +253,7 @@ export const [UserProvider, useUser] = createContextHook(() => {
       
       await AsyncStorage.setItem('user', JSON.stringify(updatedUser));
       setUser(updatedUser);
-      console.log('Profile updated successfully');
+      debugLog('Profile updated successfully');
     } catch (error) {
       console.warn('Error updating profile:', error);
       throw error;

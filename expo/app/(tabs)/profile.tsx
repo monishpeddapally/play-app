@@ -65,6 +65,11 @@ export default function ProfileScreen() {
   const gamesPlayed = (user as any)?.games_played || totalGames;
   const reliabilityScore = (user as any)?.reliability_score ?? 100;
   const reliabilityColor = reliabilityScore >= 80 ? DARK.green : reliabilityScore >= 50 ? DARK.orange : DARK.red;
+  const isCricketProfileIncomplete =
+    !((user as any)?.batting_position) ||
+    !((user as any)?.bowling_type) ||
+    !((user as any)?.fielding_position) ||
+    !((user as any)?.skill_level);
 
   const handleSave = async () => {
     if (!name.trim()) {
@@ -158,7 +163,10 @@ export default function ProfileScreen() {
             </View>
           ) : (
             <TouchableOpacity onPress={() => setIsEditing(true)} activeOpacity={0.7}>
-              <Text style={styles.heroName}>{user?.name || 'Player'}</Text>
+              <View style={styles.heroNameRow}>
+                <Text style={styles.heroName}>{user?.name || 'Player'}</Text>
+                <Edit3 color={DARK.secondaryText} size={15} />
+              </View>
               {user?.phone ? (
                 <Text style={styles.heroPhone}>{formatPhone(user.phone)}</Text>
               ) : null}
@@ -209,22 +217,15 @@ export default function ProfileScreen() {
           </View>
         )}
 
-        {/* Complete profile CTA — shown whenever any deep cricket fields
-            (batting / bowling / fielding / skill) are missing. After the
-            lightweight 2-field onboarding, this is the path to fill in
-            the full cricket profile. */}
-        {(!((user as any)?.batting_position) ||
-          !((user as any)?.bowling_type) ||
-          !((user as any)?.fielding_position) ||
-          !((user as any)?.skill_level)) && (
-          <TouchableOpacity
-            style={styles.completeProfileBtn}
-            onPress={() => router.push('/cricket-profile' as Href)}
-          >
-            <Text style={styles.completeProfileText}>Complete Cricket Profile</Text>
-            <ChevronRight color={DARK.green} size={18} />
-          </TouchableOpacity>
-        )}
+        <TouchableOpacity
+          style={styles.completeProfileBtn}
+          onPress={() => router.push('/cricket-profile' as Href)}
+        >
+          <Text style={styles.completeProfileText}>
+            {isCricketProfileIncomplete ? 'Complete Cricket Profile' : 'Edit Cricket Profile'}
+          </Text>
+          <ChevronRight color={DARK.green} size={18} />
+        </TouchableOpacity>
 
         {/* Menu card */}
         <View style={styles.menuCard}>
@@ -232,7 +233,7 @@ export default function ProfileScreen() {
             style={styles.menuItem}
             onPress={() => {
               safeHaptics.impact(Haptics.ImpactFeedbackStyle.Light);
-              showAlert('Help & Support', 'Need help? Contact us at:\n\nsupport@playapp.com\n\nWe typically respond within 24 hours.');
+              showAlert('Help & Support', 'Need help? Contact us at:\n\nsupport@playapp4u.com\n\nWe typically respond within 24 hours.');
             }}
           >
             <HelpCircle color={DARK.secondaryText} size={20} />
@@ -374,6 +375,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: DARK.text,
     textAlign: 'center',
+  },
+  heroNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
     marginTop: 14,
   },
   heroPhone: {

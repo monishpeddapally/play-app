@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Game, GameRequest } from '@/types';
 import { useUser } from './UserProvider';
 import { supabase } from '@/lib/supabase-client';
-import { parseGameDateTime } from '@/lib/date-utils';
+import { parseGameDateTime, estimateGameEndTime } from '@/lib/date-utils';
 
 const mapGame = (g: any): Game => ({
   id: g.id,
@@ -136,8 +136,10 @@ export const [GamesProvider, useGames] = createContextHook(() => {
 
   const refreshGames = useCallback(async () => {
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['games'] }),
-      queryClient.invalidateQueries({ queryKey: ['myGames'] }),
+      queryClient.invalidateQueries({ queryKey: ['games'], refetchType: 'all' }),
+      queryClient.invalidateQueries({ queryKey: ['myGames'], refetchType: 'all' }),
+      queryClient.refetchQueries({ queryKey: ['games'], type: 'all' }),
+      queryClient.refetchQueries({ queryKey: ['myGames'], type: 'all' }),
     ]);
   }, [queryClient]);
 
@@ -168,6 +170,11 @@ export const [GamesProvider, useGames] = createContextHook(() => {
       if (!user?.id) throw new Error('Must be signed in to create a game');
 
       console.log('[createGame] Starting insert for user:', user.id);
+      const derivedEndTime = input.end_time ?? estimateGameEndTime(input.date, input.start_time, {
+        format: input.format ?? null,
+        customOvers: input.custom_overs ?? null,
+        playersPerSide: input.players_per_side ?? null,
+      });
       const insertPayload = {
         creator_id: user.id,
         venue_id: input.venue_id || null,
@@ -180,7 +187,7 @@ export const [GamesProvider, useGames] = createContextHook(() => {
         ball_type: input.ball_type || null,
         date: input.date,
         start_time: input.start_time,
-        end_time: input.end_time ?? null,
+        end_time: derivedEndTime,
         max_players: input.max_players,
         spots_total: input.spots_total || input.max_players,
         current_players: 1,
@@ -223,7 +230,43 @@ export const [GamesProvider, useGames] = createContextHook(() => {
 
       return game;
     },
-    onSuccess: async () => {
+    onSuccess: async (game) => {
+      const createdGame = mapGame({
+        ...game,
+        users: {
+          name: user?.name || game.creator_name || 'Unknown',
+          avatar_id: user?.avatar_id || game.creator_avatar_id || null,
+        },
+      });
+
+      queryClient.setQueryData(['games'], (prev: Game[] | undefined) => {
+        const withoutCreated = (prev || []).filter((existing) => existing.id !== createdGame.id);
+        return [createdGame, ...withoutCreated].sort((a, b) =>
+          a.date === b.date
+            ? a.start_time.localeCompare(b.start_time)
+            : a.date.localeCompare(b.date)
+        );
+      });
+
+      if (user?.id) {
+        queryClient.setQueryData(['myGames', user.id], (prev: { created: Game[]; joined: Game[] } | undefined) => {
+          const previous = prev || { created: [], joined: [] };
+          const created = [
+            createdGame,
+            ...previous.created.filter((existing) => existing.id !== createdGame.id),
+          ].sort((a, b) => {
+            const aTime = a.created_at ? new Date(a.created_at).getTime() : 0;
+            const bTime = b.created_at ? new Date(b.created_at).getTime() : 0;
+            return bTime - aTime;
+          });
+
+          return {
+            created,
+            joined: previous.joined.filter((existing) => existing.id !== createdGame.id),
+          };
+        });
+      }
+
       // Await the invalidation so callers that await mutateAsync can also
       // rely on fresh query data being in flight before they navigate. This
       // fixes a race where the user created a game, router.back()'d, and

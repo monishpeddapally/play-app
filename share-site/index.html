@@ -64,10 +64,14 @@
     // Google Play link stays as a placeholder until the Android build is up.
     var PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=app.monish.play';
 
-    // Read the game id from /g/<id>. If the URL shape ever changes, we fall
-    // back to opening the app root rather than routing to a bogus screen.
+    // Support both:
+    //   1. /?g=<id>    -> rewrite-free, works on basic static hosting
+    //   2. /g/<id>     -> legacy path-based links kept for compatibility
+    // If neither is present we fall back to the app root.
+    var params = new URLSearchParams(window.location.search || '');
+    var queryGameId = params.get('g');
     var pathMatch = window.location.pathname.match(/\/g\/([a-zA-Z0-9-]+)/);
-    var gameId = pathMatch ? pathMatch[1] : null;
+    var gameId = queryGameId || (pathMatch ? pathMatch[1] : null);
     var deepLink = gameId ? APP_SCHEME + '://game/' + gameId : APP_SCHEME + '://';
 
     var ua = navigator.userAgent || '';

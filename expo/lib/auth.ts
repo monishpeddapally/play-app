@@ -3,6 +3,13 @@ import * as AuthSession from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
 import { generateCricketUsername } from '@/lib/cricketUsername';
 
+const isDev = typeof __DEV__ !== 'undefined' ? __DEV__ : process.env.NODE_ENV !== 'production';
+
+function debugLog(...args: unknown[]) {
+  if (isDev) {
+    console.log(...args);
+  }
+}
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -22,10 +29,17 @@ export interface AuthUser {
   // a verified user still needs to go through the 2-field onboarding.
   onboarding_completed?: boolean;
   primary_role?: string;
+  batting_position?: string;
+  bowling_type?: string;
+  fielding_position?: string;
+  skill_level?: string;
+  avatar_id?: string;
+  reliability_score?: number;
+  games_played?: number;
 }
 
 export async function signInWithGoogle(): Promise<AuthUser> {
-  console.log('Starting Google sign in...');
+  debugLog('Starting Google sign in...');
   
   const supabase = getSupabase();
   if (!supabase) {
@@ -37,7 +51,7 @@ export async function signInWithGoogle(): Promise<AuthUser> {
     path: 'auth/callback',
   });
   
-  console.log('Redirect URL:', redirectUrl);
+  debugLog('Redirect URL:', redirectUrl);
   
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
@@ -56,7 +70,7 @@ export async function signInWithGoogle(): Promise<AuthUser> {
     throw new Error('No OAuth URL returned');
   }
   
-  console.log('Opening OAuth URL...');
+  debugLog('Opening OAuth URL...');
   const result = await WebBrowser.openAuthSessionAsync(data.url, redirectUrl);
   
   if (result.type !== 'success') {
@@ -91,7 +105,7 @@ export async function signInWithGoogle(): Promise<AuthUser> {
 }
 
 export async function signInWithApple(): Promise<AuthUser> {
-  console.log('Starting Apple sign in...');
+  debugLog('Starting Apple sign in...');
   
   const supabase = getSupabase();
   if (!supabase) {
@@ -103,7 +117,7 @@ export async function signInWithApple(): Promise<AuthUser> {
     path: 'auth/callback',
   });
   
-  console.log('Redirect URL:', redirectUrl);
+  debugLog('Redirect URL:', redirectUrl);
   
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'apple',
@@ -122,7 +136,7 @@ export async function signInWithApple(): Promise<AuthUser> {
     throw new Error('No OAuth URL returned');
   }
   
-  console.log('Opening OAuth URL...');
+  debugLog('Opening OAuth URL...');
   const result = await WebBrowser.openAuthSessionAsync(data.url, redirectUrl);
   
   if (result.type !== 'success') {
@@ -157,15 +171,7 @@ export async function signInWithApple(): Promise<AuthUser> {
 }
 
 export async function signInWithPhoneNumber(phoneNumber: string): Promise<void> {
-  console.log('Sending OTP to:', phoneNumber);
-
-  // Demo mode for Apple Review - bypass for test phone number
-  const DEMO_PHONE = '+15550000001';
-  if (phoneNumber === DEMO_PHONE) {
-    console.log('Demo mode: Using test credentials for Apple Review');
-    // Skip actual OTP sending for demo phone
-    return;
-  }
+  debugLog('Sending OTP');
 
   const supabase = getSupabase();
   if (!supabase) {
@@ -181,28 +187,11 @@ export async function signInWithPhoneNumber(phoneNumber: string): Promise<void> 
     throw new Error(error.message);
   }
 
-  console.log('OTP sent successfully');
+  debugLog('OTP sent successfully');
 }
 
 export async function verifyPhoneOtp(phoneNumber: string, token: string): Promise<AuthUser> {
-  console.log('Verifying OTP for:', phoneNumber);
-
-  // Demo mode for Apple Review - bypass OTP verification for test phone
-  const DEMO_PHONE = '+15550000001';
-  const DEMO_OTP = '123456';
-
-  if (phoneNumber === DEMO_PHONE && token === DEMO_OTP) {
-    console.log('Demo mode: Accepting test credentials for Apple Review');
-    // Return a demo user for Apple reviewers
-    const demoUser = {
-      id: '00000000-0000-0000-0000-000000000099',
-      user_metadata: {
-        full_name: 'Apple Reviewer',
-      },
-      email: '',
-    };
-    return await getOrCreatePhoneUser(demoUser, phoneNumber);
-  }
+  debugLog('Verifying OTP');
 
   const supabase = getSupabase();
   if (!supabase) {
@@ -234,12 +223,12 @@ export async function verifyPhoneOtp(phoneNumber: string, token: string): Promis
 }
 
 async function getOrCreateOAuthUser(supabaseUser: any): Promise<AuthUser> {
-  console.log('Getting or creating OAuth user:', supabaseUser.email);
+  debugLog('Getting or creating OAuth user');
   
   let user = await findByEmail(supabaseUser.email);
   
   if (!user) {
-    console.log('Creating new user from OAuth...');
+    debugLog('Creating new user from OAuth...');
     const name = supabaseUser.user_metadata?.full_name || 
                  supabaseUser.user_metadata?.name || 
                  supabaseUser.email?.split('@')[0] || 
@@ -261,7 +250,7 @@ async function getOrCreateOAuthUser(supabaseUser: any): Promise<AuthUser> {
     };
     
     user = await create('users', userData);
-    console.log('OAuth user created:', user);
+    debugLog('OAuth user created');
   }
   
   return {
@@ -274,7 +263,7 @@ async function getOrCreateOAuthUser(supabaseUser: any): Promise<AuthUser> {
 }
 
 async function getOrCreatePhoneUser(supabaseUser: any, phoneNumber: string): Promise<AuthUser> {
-  console.log('Getting or creating phone user:', phoneNumber);
+  debugLog('Getting or creating phone user');
 
   // Prefer lookup by Supabase auth id (stable per phone), then fall back to phone.
   // This handles cases where a prior row was created with a different id.
@@ -293,7 +282,7 @@ async function getOrCreatePhoneUser(supabaseUser: any, phoneNumber: string): Pro
   }
 
   if (!user) {
-    console.log('Creating new user from phone auth...');
+    debugLog('Creating new user from phone auth...');
     // Reddit-style cricket username (no spaces, unique-ish, seeded by the
     // Supabase auth id so a user gets the same handle if the row is ever
     // recreated). Real names are collected in the onboarding step.
@@ -321,7 +310,7 @@ async function getOrCreatePhoneUser(supabaseUser: any, phoneNumber: string): Pro
 
     try {
       user = await create('users', userData);
-      console.log('Phone user created:', user);
+      debugLog('Phone user created');
     } catch (e: any) {
       // Defensive: if another row already claims this id/phone (e.g. from a
       // previous incomplete sign-up), fetch and reuse instead of erroring out.
@@ -352,5 +341,12 @@ async function getOrCreatePhoneUser(supabaseUser: any, phoneNumber: string): Pro
     stats: user.stats || { games: 0, hours: 0, level: 'Beginner' },
     onboarding_completed: !!user.onboarding_completed,
     primary_role: user.primary_role,
+    batting_position: user.batting_position,
+    bowling_type: user.bowling_type,
+    fielding_position: user.fielding_position,
+    skill_level: user.skill_level,
+    avatar_id: user.avatar_id,
+    reliability_score: user.reliability_score,
+    games_played: user.games_played,
   };
 }

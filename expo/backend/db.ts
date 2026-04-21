@@ -1,6 +1,13 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
 let supabase: SupabaseClient | null = null;
+const isDev = typeof __DEV__ !== 'undefined' ? __DEV__ : process.env.NODE_ENV !== 'production';
+
+function debugLog(...args: unknown[]) {
+  if (isDev) {
+    console.log(...args);
+  }
+}
 
 export function getSupabase(): SupabaseClient | null {
   if (supabase) return supabase;
@@ -15,7 +22,7 @@ export function getSupabase(): SupabaseClient | null {
 
   try {
     supabase = createClient(supabaseUrl, supabaseAnonKey);
-    console.log('Supabase client initialized');
+    debugLog('Supabase client initialized');
     return supabase;
   } catch (error) {
     console.error('Failed to create Supabase client:', error);
@@ -25,7 +32,7 @@ export function getSupabase(): SupabaseClient | null {
 
 export async function initializeDB() {
   try {
-    console.log('Initializing Supabase connection...');
+    debugLog('Initializing Supabase connection...');
     const client = getSupabase();
     
     if (!client) {
@@ -36,14 +43,14 @@ export async function initializeDB() {
     const { error } = await client.from('users').select('id').limit(1);
     
     if (error && error.code === '42P01') {
-      console.log('Users table does not exist. Please create it in Supabase dashboard.');
-      console.log('Required tables:');
-      console.log('- users: id (uuid), name (text), phone (text), email (text, nullable, OAuth only), stats (jsonb), oauth_provider (text), created_at (timestamp)');
-      console.log('- bookings: id (uuid), user_id (uuid), venue_id (text), activity (text), date (text), time (text), players (int), status (text), created_at (timestamp)');
+      debugLog('Users table does not exist. Please create it in Supabase dashboard.');
+      debugLog('Required tables:');
+      debugLog('- users: id (uuid), name (text), phone (text), email (text, nullable, OAuth only), stats (jsonb), oauth_provider (text), created_at (timestamp)');
+      debugLog('- bookings: id (uuid), user_id (uuid), venue_id (text), activity (text), date (text), time (text), players (int), status (text), created_at (timestamp)');
     } else if (error) {
       console.warn('Database check warning:', error.message);
     } else {
-      console.log('Database connection successful');
+      debugLog('Database connection successful');
     }
     
     return true;
@@ -56,9 +63,7 @@ export async function initializeDB() {
 export async function create<T = any>(table: string, data: Record<string, any>): Promise<T> {
   const client = getSupabase();
   if (!client) throw new Error('Database not available');
-  
-  console.log(`Creating record in ${table}:`, JSON.stringify(data).substring(0, 200));
-  
+
   const { data: result, error } = await client
     .from(table)
     .insert(data)
@@ -70,15 +75,12 @@ export async function create<T = any>(table: string, data: Record<string, any>):
     throw new Error(`Failed to create record: ${error.message}`);
   }
   
-  console.log('Record created:', result);
   return result as T;
 }
 
 export async function findByEmail(email: string): Promise<any> {
   const client = getSupabase();
   if (!client) throw new Error('Database not available');
-  
-  console.log('Finding user by email:', email);
   
   const { data, error } = await client
     .from('users')
@@ -98,8 +100,6 @@ export async function updateUser(userId: string, data: Record<string, any>): Pro
   const client = getSupabase();
   if (!client) throw new Error('Database not available');
   
-  console.log('Updating user:', userId, data);
-  
   const { data: result, error } = await client
     .from('users')
     .update(data)
@@ -118,8 +118,6 @@ export async function updateUser(userId: string, data: Record<string, any>): Pro
 export async function getUser(userId: string): Promise<any> {
   const client = getSupabase();
   if (!client) return null;
-  
-  console.log('Getting user:', userId);
   
   const { data, error } = await client
     .from('users')
@@ -147,8 +145,6 @@ export async function createBooking(bookingData: {
   const client = getSupabase();
   if (!client) throw new Error('Database not available');
   
-  console.log('Creating booking:', bookingData);
-  
   const { data, error } = await client
     .from('bookings')
     .insert({
@@ -170,8 +166,6 @@ export async function getUserBookings(userId: string): Promise<any[]> {
   const client = getSupabase();
   if (!client) return [];
   
-  console.log('Getting bookings for user:', userId);
-  
   const { data, error } = await client
     .from('bookings')
     .select('*')
@@ -192,8 +186,6 @@ export async function query(
 ): Promise<any[]> {
   const client = getSupabase();
   if (!client) return [];
-  
-  console.log(`Querying ${table} with filters:`, filters);
   
   let queryBuilder = client.from(table).select('*');
   

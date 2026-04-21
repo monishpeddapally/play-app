@@ -9,7 +9,7 @@ import {
   RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { MapPin, Clock, Users, ChevronRight, Zap } from 'lucide-react-native';
+import { MapPin, ChevronRight, Zap } from 'lucide-react-native';
 import { router, Href, useFocusEffect } from 'expo-router';
 import { safeHaptics, Haptics } from '@/lib/haptics';
 
@@ -137,7 +137,7 @@ export default function HomeScreen() {
     setRefreshing(true);
     try {
       await refreshGames();
-    } catch (e) {
+    } catch {
       // Silently fail on refresh
     } finally {
       setRefreshing(false);

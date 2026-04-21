@@ -1,4 +1,4 @@
-import { TouchableOpacity, View, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import { TouchableOpacity, View, Text, StyleSheet } from 'react-native';
 import { MapPin, Clock, Users } from 'lucide-react-native';
 import { Game } from '@/types';
 import { toLocalDateString } from '@/lib/date-utils';

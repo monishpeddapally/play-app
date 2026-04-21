@@ -7,7 +7,6 @@ import {
   StyleSheet,
   Animated,
   PanResponder,
-  Dimensions,
   TouchableWithoutFeedback,
   Platform,
   Modal,
@@ -15,7 +14,6 @@ import {
 import { AvatarId } from '@/types';
 import { AVATARS } from '@/constants/avatars';
 
-const SCREEN_HEIGHT = Dimensions.get('window').height;
 const SHEET_HEIGHT = 420;
 const DISMISS_THRESHOLD = 100;
 

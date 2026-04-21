@@ -49,15 +49,6 @@ const SKILL_COLORS: Record<string, string> = {
   all: '#8E8E93',
 };
 
-const BALL_COLORS: Record<string, string> = {
-  Leather: '#FF453A',
-  Tennis: '#FFD60A',
-  Tape: '#A0A0A0',
-  leather: '#FF453A',
-  tennis: '#FFD60A',
-  tape: '#A0A0A0',
-};
-
 const BALL_DOT: Record<string, string> = {
   Leather: '🔴',
   Tennis: '🟡',
@@ -70,7 +61,7 @@ const BALL_DOT: Record<string, string> = {
 // Public share host. Keep in sync with /app/game-created/[id].tsx.
 // The site detects /g/<id>, tries the play-app:// deep link first, and
 // falls back to the App Store for users who don't have the app yet.
-const SHARE_BASE = 'https://share-site-ecru.vercel.app';
+const SHARE_BASE = 'https://playapp4u.com';
 
 export default function GameDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -494,7 +485,7 @@ export default function GameDetailScreen() {
     if (!game) return;
     try {
       safeHaptics.impact(Haptics.ImpactFeedbackStyle.Medium);
-      const url = `${SHARE_BASE}/g/${game.id}`;
+      const url = `${SHARE_BASE}/?g=${game.id}`;
       const overs = game.custom_overs ? ` (${game.custom_overs} overs)` : '';
       const ballLbl = game.ball_type ? (BALL_LABELS[game.ball_type] || game.ball_type) : '';
       const dateStr = (() => {
@@ -522,7 +513,7 @@ export default function GameDetailScreen() {
         },
         { subject: 'Join my cricket match on Play', dialogTitle: 'Share match' },
       );
-    } catch (_) {
+    } catch {
       // user cancelled share sheet — no-op
     }
   };
@@ -1046,7 +1037,7 @@ export default function GameDetailScreen() {
                           {reqUser?.games_played ? ` · ${reqUser.games_played} games` : ''}
                         </Text>
                         {score < 50 && <Text style={styles.reliabilityWarn}>Low reliability — history of late cancellations</Text>}
-                        {req.message && <Text style={styles.requestMsg}>"{req.message}"</Text>}
+                        {req.message && <Text style={styles.requestMsg}>&ldquo;{req.message}&rdquo;</Text>}
                       </View>
                     </View>
                     {req.status === 'pending' ? (

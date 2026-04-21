@@ -17,12 +17,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
-  X, ChevronDown, MapPin, Minus, Plus,
-  Clock, Calendar, Users, RotateCcw,
+  X, MapPin, Minus, Plus, RotateCcw,
 } from 'lucide-react-native';
 import { router } from 'expo-router';
 import { safeHaptics, Haptics } from '@/lib/haptics';
-import { toLocalDateString, parseGameDateTime } from '@/lib/date-utils';
+import { toLocalDateString, parseGameDateTime, estimateGameEndTime } from '@/lib/date-utils';
 
 import { useGames } from '@/providers/GamesProvider';
 import { useCustomAlert } from '@/components/CustomAlert';
@@ -86,7 +85,7 @@ const BALL_TYPE_OPTIONS: { name: BallType; emoji: string }[] = [
   { name: 'Tape', emoji: '⚪' },
 ];
 
-const SKILL_LEVELS: Array<'beginner' | 'intermediate' | 'advanced'> = [
+const SKILL_LEVELS: ('beginner' | 'intermediate' | 'advanced')[] = [
   'beginner', 'intermediate', 'advanced',
 ];
 
@@ -504,6 +503,11 @@ export default function CreateGameScreen() {
     setIsCreating(true);
     try {
       const totalPlayers = playersPerSide * 2;
+      const endTime = estimateGameEndTime(date, startTime, {
+        format,
+        customOvers,
+        playersPerSide,
+      });
       const payload = {
         venue_name: venueName.trim(),
         venue_address: venueAddress.trim() || undefined,
@@ -514,12 +518,7 @@ export default function CreateGameScreen() {
         ball_type: ballType,
         date,
         start_time: startTime,
-        // end_time intentionally omitted — we don't ask the host for an
-        // end time and the real duration depends on overs + innings. The
-        // activity/home time filters use start_time + a 3h buffer when
-        // end_time is absent, which is accurate enough for T20-length
-        // matches. Previously we set end_time = start_time as a placeholder,
-        // which made matches look 'over' the instant the start minute passed.
+        end_time: endTime,
         max_players: totalPlayers,
         spots_total: openSlots + 1, // +1 for host
         skill_level: skillLevel,
@@ -534,7 +533,7 @@ export default function CreateGameScreen() {
 
       try {
         safeHaptics.notification(Haptics.NotificationFeedbackType.Success);
-      } catch (_) { /* ignore haptics failures */ }
+      } catch { /* ignore haptics failures */ }
 
       // Dismiss the create-game modal first, then present the confirmation
       // screen. Using dismiss + push (instead of just replace) keeps the tab

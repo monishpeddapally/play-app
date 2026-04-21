@@ -7,8 +7,10 @@ export function redirectSystemPath({
   initial,
 }: { path: string; initial: boolean }) {
   try {
-    // Normalize: strip leading slash and any query string.
-    const normalized = (path || '').replace(/^\/+/, '').split('?')[0];
+    const raw = path || '';
+    const [pathname, queryString = ''] = raw.split('?');
+    const normalized = pathname.replace(/^\/+/, '');
+    const params = new URLSearchParams(queryString);
 
     // play-app://game/<id> or /game/<id>
     const gameMatch = normalized.match(/^game\/([^/]+)$/);
@@ -18,6 +20,11 @@ export function redirectSystemPath({
     // the app installed and universal links resolve in-app).
     const shareMatch = normalized.match(/^g\/([^/]+)$/);
     if (shareMatch) return `/game/${shareMatch[1]}`;
+
+    // Rewrite-free share URL shape /?g=<id>. This works on basic static
+    // hosting where path rewrites like /g/:id -> /index.html are unavailable.
+    const sharedGameId = params.get('g');
+    if (sharedGameId) return `/game/${sharedGameId}`;
 
     // Player profile links.
     const playerMatch = normalized.match(/^player\/([^/]+)$/);

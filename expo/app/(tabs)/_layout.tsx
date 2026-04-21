@@ -1,7 +1,7 @@
 import { Tabs } from "expo-router";
 import { Home, Swords, Users, User } from "lucide-react-native";
 import React, { useEffect, useRef } from "react";
-import { StyleSheet, View, Animated, Dimensions, Pressable, Text } from "react-native";
+import { StyleSheet, View, Animated, Dimensions, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 

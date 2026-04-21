@@ -1,6 +1,14 @@
 import { getSupabase } from '@/backend/db';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
+const missingSupabaseProxy = new Proxy({} as SupabaseClient, {
+  get() {
+    throw new Error(
+      'Supabase is not configured. Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY in expo/.env or your shell before starting Expo.'
+    );
+  },
+});
+
 // Use the same Supabase client instance as backend/db to share auth session.
 // Falls back to creating a fresh client if getSupabase() returns null.
 function getSharedClient(): SupabaseClient {
@@ -11,6 +19,7 @@ function getSharedClient(): SupabaseClient {
   const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || '';
   if (!supabaseUrl || !supabaseAnonKey) {
     console.warn('Supabase credentials missing');
+    return missingSupabaseProxy;
   }
   return createClient(supabaseUrl, supabaseAnonKey);
 }

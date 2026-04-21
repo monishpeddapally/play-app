@@ -1,0 +1,11 @@
+{
+  "name": "play-app-root",
+  "private": true,
+  "scripts": {
+    "start": "npm --prefix expo run start",
+    "start:tunnel": "npm --prefix expo run start:tunnel",
+    "typecheck": "npm --prefix expo run typecheck",
+    "lint": "npm --prefix expo run lint",
+    "test:smoke": "npm --prefix expo run test:smoke"
+  }
+}
