@@ -6,6 +6,8 @@ import { useUser } from './UserProvider';
 import { supabase } from '@/lib/supabase-client';
 import { parseGameDateTime, estimateGameEndTime } from '@/lib/date-utils';
 
+const debugLog = __DEV__ ? console.log : () => {};
+
 const mapGame = (g: any): Game => ({
   id: g.id,
   creator_id: g.creator_id,
@@ -74,7 +76,7 @@ export const [GamesProvider, useGames] = createContextHook(() => {
           return [];
         }
 
-        console.log(`[gamesQuery] Fetched ${data?.length ?? 0} games (today>=${today})`);
+        debugLog(`[gamesQuery] Fetched ${data?.length ?? 0} games (today>=${today})`);
         return (data || []).map(mapGame);
       } catch (error) {
         console.warn('[gamesQuery] Threw:', error);
@@ -91,7 +93,7 @@ export const [GamesProvider, useGames] = createContextHook(() => {
     queryKey: ['myGames', user?.id],
     queryFn: async () => {
       if (!user?.id) {
-        console.log('[myGamesQuery] Skipping — no user.id');
+        debugLog('[myGamesQuery] Skipping — no user.id');
         return { created: [], joined: [] };
       }
 
@@ -117,9 +119,7 @@ export const [GamesProvider, useGames] = createContextHook(() => {
           .map((p: any) => (p.games ? mapGame(p.games) : null))
           .filter((g: any): g is Game => g !== null && g.creator_id !== user.id);
 
-        console.log(
-          `[myGamesQuery] user=${user.id} created=${createdGames.length} joined=${joinedGames.length}`,
-        );
+        debugLog(`[myGamesQuery] user=${user.id} created=${createdGames.length} joined=${joinedGames.length}`);
         return { created: createdGames, joined: joinedGames };
       } catch (error) {
         console.warn('[myGamesQuery] threw:', error);
@@ -169,7 +169,7 @@ export const [GamesProvider, useGames] = createContextHook(() => {
     }) => {
       if (!user?.id) throw new Error('Must be signed in to create a game');
 
-      console.log('[createGame] Starting insert for user:', user.id);
+      debugLog('[createGame] Starting insert for user:', user.id);
       const derivedEndTime = input.end_time ?? estimateGameEndTime(input.date, input.start_time, {
         format: input.format ?? null,
         customOvers: input.custom_overs ?? null,
@@ -201,7 +201,7 @@ export const [GamesProvider, useGames] = createContextHook(() => {
         auto_approve: input.auto_approve ?? false,
         status: 'open',
       };
-      console.log('[createGame] Insert payload:', JSON.stringify(insertPayload));
+      debugLog('[createGame] Insert payload:', JSON.stringify(insertPayload));
 
       const { data: game, error } = await supabase
         .from('games')
@@ -213,7 +213,7 @@ export const [GamesProvider, useGames] = createContextHook(() => {
         console.warn('[createGame] Insert error:', JSON.stringify(error));
         throw error;
       }
-      console.log('[createGame] Game created:', game.id);
+      debugLog('[createGame] Game created:', game.id);
 
       // Auto-join creator as participant
       const { error: participantError } = await supabase.from('game_participants').insert({
@@ -225,7 +225,7 @@ export const [GamesProvider, useGames] = createContextHook(() => {
         console.warn('[createGame] Participant insert error:', JSON.stringify(participantError));
         // Don't throw here — the game was created successfully
       } else {
-        console.log('[createGame] Creator auto-joined as participant');
+        debugLog('[createGame] Creator auto-joined as participant');
       }
 
       return game;

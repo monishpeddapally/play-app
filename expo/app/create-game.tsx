@@ -527,9 +527,9 @@ export default function CreateGameScreen() {
         equipment_required: !equipmentAvailable,
         auto_approve: autoApprove,
       };
-      console.log('[CreateGame] Submitting:', JSON.stringify(payload));
+      if (__DEV__) console.log('[CreateGame] Submitting:', JSON.stringify(payload));
       const result = await createGame.mutateAsync(payload);
-      console.log('[CreateGame] Success! Game ID:', result?.id);
+      if (__DEV__) console.log('[CreateGame] Success! Game ID:', result?.id);
 
       try {
         safeHaptics.notification(Haptics.NotificationFeedbackType.Success);

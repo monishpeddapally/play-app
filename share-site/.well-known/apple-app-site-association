@@ -1,0 +1,11 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "3TLYBU5CR5.app.monish.play",
+        "paths": ["/g/*", "/player/*"]
+      }
+    ]
+  }
+}

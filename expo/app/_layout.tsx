@@ -198,11 +198,12 @@ function RootLayout() {
   useEffect(() => {
     const initialize = async () => {
       try {
-        console.log('Initializing database...');
+        if (__DEV__) console.log('Initializing database...');
         await initializeDB();
-        console.log('Database initialized successfully');
+        if (__DEV__) console.log('Database initialized successfully');
       } catch (error) {
-        console.error('Database initialization error:', error);
+        Sentry?.captureException(error);
+        if (__DEV__) console.error('Database initialization error:', error);
       }
     };
 

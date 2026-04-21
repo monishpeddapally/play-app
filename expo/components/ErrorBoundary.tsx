@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { AlertCircle } from 'lucide-react-native';
-import Colors from '@/constants/colors';
+import * as Sentry from '@sentry/react-native';
 
 interface Props {
   children: React.ReactNode;
@@ -23,7 +23,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
   }
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
-    console.error('ErrorBoundary caught an error:', error, errorInfo);
+    Sentry.captureException(error, { extra: { componentStack: errorInfo.componentStack } });
   }
 
   handleReset = () => {
@@ -34,7 +34,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
     if (this.state.hasError) {
       return (
         <View style={styles.container}>
-          <AlertCircle color={Colors.light.primary} size={64} />
+          <AlertCircle color="#00D084" size={64} />
           <Text style={styles.title}>Something went wrong</Text>
           <Text style={styles.message}>
             {this.state.error?.message || 'An unexpected error occurred'}
@@ -56,23 +56,23 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
-    backgroundColor: Colors.light.background,
+    backgroundColor: '#0F1419',
   },
   title: {
     fontSize: 24,
     fontWeight: '700',
-    color: Colors.light.text,
+    color: '#FFFFFF',
     marginTop: 16,
     marginBottom: 8,
   },
   message: {
     fontSize: 16,
-    color: Colors.light.secondaryText,
+    color: '#8E9BAE',
     textAlign: 'center',
     marginBottom: 24,
   },
   button: {
-    backgroundColor: Colors.light.primary,
+    backgroundColor: '#00D084',
     paddingHorizontal: 32,
     paddingVertical: 16,
     borderRadius: 12,

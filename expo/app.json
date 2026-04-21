@@ -33,6 +33,7 @@
         "backgroundColor": "#0F1419"
       },
       "package": "app.play",
+      "versionCode": 17,
       "permissions": [
         "android.permission.VIBRATE"
       ]
