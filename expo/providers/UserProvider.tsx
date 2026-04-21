@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import createContextHook from '@nkzw/create-context-hook';
 import { useQueryClient } from '@tanstack/react-query';
 import { signInWithPhoneNumber, verifyPhoneOtp } from '@/lib/auth';
-import { getUser, updateUser as dbUpdateUser } from '@/backend/db';
+import { getUser, updateUser as dbUpdateUser, getSupabase } from '@/backend/db';
 
 const isDev = typeof __DEV__ !== 'undefined' ? __DEV__ : process.env.NODE_ENV !== 'production';
 
@@ -140,10 +140,11 @@ export const [UserProvider, useUser] = createContextHook(() => {
 
   const signOut = async () => {
     try {
+      await getSupabase()?.auth.signOut();
       await AsyncStorage.removeItem('user');
       await AsyncStorage.removeItem('isAuthenticated');
       await AsyncStorage.removeItem('authToken');
-      
+
       // Clear all cached queries
       queryClient.clear();
       

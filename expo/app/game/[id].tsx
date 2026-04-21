@@ -20,7 +20,7 @@ import * as Calendar from 'expo-calendar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { safeHaptics, Haptics } from '@/lib/haptics';
-import { toLocalDateString, parseGameDateTime } from '@/lib/date-utils';
+import { toLocalDateString, parseGameDateTime, isGameUpcoming } from '@/lib/date-utils';
 import { formatLabel, BALL_LABELS, displayLabel, SKILL_LABELS, ROLE_LABELS, BATTING_LABELS } from '@/lib/format-labels';
 
 import { useGames } from '@/providers/GamesProvider';
@@ -561,7 +561,7 @@ export default function GameDetailScreen() {
   const skillColor = SKILL_COLORS[game.skill_level] || DARK.secondaryText;
   const skillLabel = SKILL_LABELS[game.skill_level] || 'All Levels';
   const pendingRequests = requests.filter(r => r.status === 'pending');
-  const isPastGame = game.status === 'completed' || game.date < toLocalDateString(new Date());
+  const isPastGame = game.status === 'completed' || !isGameUpcoming(game);
   const timeUntil = !isPastGame ? getTimeUntil(game.date, game.start_time) : null;
   const ballLabel = game.ball_type ? (BALL_LABELS[game.ball_type] || game.ball_type) : '';
 

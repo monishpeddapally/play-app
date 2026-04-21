@@ -310,15 +310,21 @@ export const [GamesProvider, useGames] = createContextHook(() => {
           });
         if (partErr) throw partErr;
 
-        // Keep counts in sync so "X / Y spots" doesn't lie until refresh.
-        const newCount = (gameData.current_players || 0) + 1;
-        const newFilled = (gameData.spots_filled || 0) + 1;
+        // Re-fetch fresh counts right before updating to minimise race window.
+        const { data: freshGame } = await supabase
+          .from('games')
+          .select('current_players, spots_filled, max_players')
+          .eq('id', gameId)
+          .maybeSingle();
+        const base = freshGame ?? gameData;
+        const newCount = (base.current_players || 0) + 1;
+        const newFilled = (base.spots_filled || 0) + 1;
         await supabase
           .from('games')
           .update({
             current_players: newCount,
             spots_filled: newFilled,
-            status: newCount >= (gameData.max_players || 0) ? 'full' : 'open',
+            status: newCount >= (base.max_players || 0) ? 'full' : 'open',
           })
           .eq('id', gameId);
 
@@ -385,25 +391,41 @@ export const [GamesProvider, useGames] = createContextHook(() => {
         .maybeSingle();
 
       if (action === 'approved') {
-        // Add as participant
-        await supabase.from('game_participants').insert({
-          game_id: gameId,
-          user_id: userId,
-          status: 'joined',
-        });
+        // Guard against double-approve: skip if already a participant.
+        const { data: existing } = await supabase
+          .from('game_participants')
+          .select('id')
+          .eq('game_id', gameId)
+          .eq('user_id', userId)
+          .maybeSingle();
 
-        // Update player count
-        if (gameInfo) {
-          const newCount = (gameInfo.current_players || 0) + 1;
-          const newFilled = (gameInfo.spots_filled || 0) + 1;
-          await supabase
+        if (!existing) {
+          const { error: insertErr } = await supabase.from('game_participants').insert({
+            game_id: gameId,
+            user_id: userId,
+            status: 'joined',
+          });
+          if (insertErr) throw insertErr;
+
+          // Re-fetch fresh counts right before updating to minimise race window.
+          const { data: freshGame } = await supabase
             .from('games')
-            .update({
-              current_players: newCount,
-              spots_filled: newFilled,
-              status: newCount >= gameInfo.max_players ? 'full' : 'open',
-            })
-            .eq('id', gameId);
+            .select('current_players, spots_filled, max_players')
+            .eq('id', gameId)
+            .maybeSingle();
+          const base = freshGame ?? gameInfo;
+          if (base) {
+            const newCount = (base.current_players || 0) + 1;
+            const newFilled = (base.spots_filled || 0) + 1;
+            await supabase
+              .from('games')
+              .update({
+                current_players: newCount,
+                spots_filled: newFilled,
+                status: newCount >= base.max_players ? 'full' : 'open',
+              })
+              .eq('id', gameId);
+          }
         }
 
         // Notify the player they were accepted
@@ -467,13 +489,19 @@ export const [GamesProvider, useGames] = createContextHook(() => {
 
       if (error) throw error;
 
-      // Update player count
-      if (gameInfo) {
+      // Re-fetch fresh counts right before updating to minimise race window.
+      const { data: freshGame } = await supabase
+        .from('games')
+        .select('current_players, spots_filled')
+        .eq('id', gameId)
+        .maybeSingle();
+      const base = freshGame ?? gameInfo;
+      if (base) {
         await supabase
           .from('games')
           .update({
-            current_players: Math.max(0, (gameInfo.current_players || 1) - 1),
-            spots_filled: Math.max(0, (gameInfo.spots_filled || 1) - 1),
+            current_players: Math.max(0, (base.current_players || 1) - 1),
+            spots_filled: Math.max(0, (base.spots_filled || 1) - 1),
             status: 'open',
           })
           .eq('id', gameId);

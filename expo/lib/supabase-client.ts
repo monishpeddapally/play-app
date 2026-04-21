@@ -24,4 +24,10 @@ function getSharedClient(): SupabaseClient {
   return createClient(supabaseUrl, supabaseAnonKey);
 }
 
-export const supabase = getSharedClient();
+// Proxy defers client resolution to first use, so the db.ts singleton is
+// always initialized before we hand out a reference.
+export const supabase = new Proxy({} as SupabaseClient, {
+  get(_target, prop) {
+    return (getSharedClient() as any)[prop];
+  },
+});
